@@ -104,13 +104,15 @@ Other scripts:
 
 ## 3. Point the Flutter apps at the API
 
+Run these from the app folder, e.g. `../alalay-establishment`.
+
 | Device | Command |
 |---|---|
 | Android emulator | `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/v1` |
 | Physical phone (same Wi-Fi) | `flutter run --dart-define=API_BASE_URL=http://<your-computer-LAN-IP>:3000/v1` |
 | iOS simulator | `flutter run --dart-define=API_BASE_URL=http://localhost:3000/v1` |
 
-Find the LAN IP with `ipconfig` (Windows) or `ipconfig getifaddr en0` (macOS). Allow port 3000 through the computer's firewall. Plain `http://` works in Android **debug** builds only (`android/app/src/debug/AndroidManifest.xml` sets `usesCleartextTraffic`); release builds need HTTPS. On iOS, `NSAllowsLocalNetworking` permits `http://localhost` and local-network addresses.
+Find the LAN IP with `ipconfig` (Windows) or `ipconfig getifaddr en0` (macOS). Allow port 3000 through the computer's firewall. Plain `http://` works in Android **debug** builds only (`alalay-establishment/android/app/src/debug/AndroidManifest.xml` sets `usesCleartextTraffic`); release builds need HTTPS. On iOS, `NSAllowsLocalNetworking` permits `http://localhost` and local-network addresses.
 
 ---
 
