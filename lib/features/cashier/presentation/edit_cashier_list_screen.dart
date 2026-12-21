@@ -119,10 +119,18 @@ class _EditCashierListScreenState extends ConsumerState<EditCashierListScreen> {
       _error = null;
     });
     try {
-      await ref.read(cashierListProvider.notifier).replaceAll(_list);
+      await ref.read(cashierListProvider.notifier).applyDraft(_list);
       if (mounted) Navigator.of(context).pop();
-    } on ApiException catch (e) {
+    } on PinRequiredException catch (e) {
       setState(() => _error = e.userMessage);
+    } on ApiException catch (e) {
+      // The list now shows what the server saved; drop the stale draft.
+      setState(() {
+        _draft = null;
+        _error = e.isConnectivity
+            ? 'Changing the cashier list needs a connection. ${e.userMessage}'
+            : e.userMessage;
+      });
     } finally {
       if (mounted) setState(() => _saving = false);
     }

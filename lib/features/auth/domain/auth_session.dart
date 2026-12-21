@@ -33,17 +33,6 @@ class Establishment {
     required this.businessType,
   });
 
-  /// TEMP-BYPASS: establishment details used while login is not validated by
-  /// the backend. Replaced by the server record once `POST /auth/login` is
-  /// live.
-  factory Establishment.provisional(String username) => Establishment(
-    id: 'local-${username.trim().toLowerCase()}',
-    name: username.trim(),
-    branch: '',
-    branchCode: '',
-    businessType: BusinessType.other,
-  );
-
   final String id;
   final String name;
   final String branch;
@@ -73,13 +62,22 @@ class AuthSession {
     required this.establishment,
     required this.username,
     required this.provisional,
+    this.expiresAt,
   });
 
   final Establishment establishment;
   final String username;
 
-  /// True while the login bypass is in use (no backend-issued token).
+  /// True when the server signed in with its temporary bypass
+  /// (`authMode: "bypass"`): the token is real but the password was not
+  /// checked.
   final bool provisional;
+
+  /// When the session token expires, as reported by the server.
+  final DateTime? expiresAt;
+
+  bool get isExpired =>
+      expiresAt != null && !DateTime.now().isBefore(expiresAt!);
 
   factory AuthSession.fromJson(Map<String, dynamic> json) => AuthSession(
     establishment: Establishment.fromJson(
@@ -87,11 +85,13 @@ class AuthSession {
     ),
     username: json['username'] as String,
     provisional: json['provisional'] as bool? ?? false,
+    expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? ''),
   );
 
   Map<String, dynamic> toJson() => {
     'establishment': establishment.toJson(),
     'username': username,
     'provisional': provisional,
+    'expiresAt': expiresAt?.toUtc().toIso8601String(),
   };
 }

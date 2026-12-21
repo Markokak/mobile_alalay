@@ -79,4 +79,13 @@ void main() {
     final restarted = PinLockout(store, clock: () => now);
     expect(restarted.isLocked, isTrue);
   });
+
+  test('a lockout reported by the server is applied as given', () async {
+    await lockout.recordFailure();
+    await lockout.lockFor(const Duration(seconds: 12));
+    expect(lockout.isLocked, isTrue);
+    expect(lockout.failedAttempts, 0);
+    now = now.add(const Duration(seconds: 12));
+    expect(lockout.isLocked, isFalse);
+  });
 }

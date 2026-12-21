@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/auth/data/auth_repository.dart';
 import '../../features/cashier/data/establishment_repository.dart';
 import '../config/app_config.dart';
 import '../network/api_exception.dart';
@@ -11,8 +12,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
 /// Asks for the establishment PIN. Resolves to true when the server accepts
-/// it. Locks input for [AppConfig.pinLockoutDuration] after
-/// [AppConfig.pinMaxAttempts] wrong tries.
+/// it; the server's PIN token is then held by [pinUnlockProvider]. The server
+/// counts wrong tries and locks entry; the dialog shows its countdown.
 Future<bool> showPinDialog(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
@@ -82,25 +83,31 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
       _error = null;
     });
     try {
+      final session = ref.read(authSessionProvider);
+      if (session == null) return;
       final result = await ref
           .read(establishmentRepositoryProvider)
-          .verifyPin(pin);
+          .verifyPin(session.establishment.id, pin);
       if (!mounted) return;
-      if (result == PinCheck.valid) {
-        await lockout.recordSuccess();
-        ref.read(pinUnlockProvider.notifier).unlock();
-        if (mounted) Navigator.of(context).pop(true);
-        return;
+      switch (result) {
+        case PinAccepted():
+          await lockout.recordSuccess();
+          ref.read(pinUnlockProvider.notifier).unlock(result);
+          if (mounted) Navigator.of(context).pop(true);
+        case PinRejected(:final attemptsRemaining):
+          _controller.clear();
+          setState(
+            () => _error = attemptsRemaining == null
+                ? 'Wrong PIN.'
+                : 'Wrong PIN. $attemptsRemaining '
+                      '${attemptsRemaining == 1 ? 'try' : 'tries'} left.',
+          );
+        case PinLocked(:final retryAfter):
+          await lockout.lockFor(retryAfter);
+          _controller.clear();
+          if (mounted) setState(() => _error = null);
+          _startTickerIfLocked();
       }
-      final locked = await lockout.recordFailure();
-      _controller.clear();
-      setState(() {
-        _error = locked
-            ? null
-            : 'Wrong PIN. ${lockout.attemptsLeft} '
-                  '${lockout.attemptsLeft == 1 ? 'try' : 'tries'} left.';
-      });
-      if (locked) _startTickerIfLocked();
     } on ApiException catch (e) {
       // Connection problems do not count as wrong tries.
       if (mounted) setState(() => _error = e.userMessage);

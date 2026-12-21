@@ -38,26 +38,58 @@ class ApiClient {
 
   final Dio _dio;
 
-  Future<T> get<T>(String path, {Map<String, dynamic>? query}) =>
-      _send(() => _dio.get<T>(path, queryParameters: query));
+  Future<T> get<T>(
+    String path, {
+    Map<String, dynamic>? query,
+    Map<String, String>? headers,
+  }) => _send(
+    () => _dio.get<T>(
+      path,
+      queryParameters: query,
+      options: Options(headers: headers),
+    ),
+  );
 
-  Future<T> post<T>(String path, {Object? body}) =>
-      _send(() => _dio.post<T>(path, data: body));
+  Future<T> post<T>(
+    String path, {
+    Object? body,
+    Map<String, String>? headers,
+  }) => _send(
+    () => _dio.post<T>(
+      path,
+      data: body,
+      options: Options(headers: headers),
+    ),
+  );
 
-  Future<T> put<T>(String path, {Object? body}) =>
-      _send(() => _dio.put<T>(path, data: body));
+  Future<T> patch<T>(
+    String path, {
+    Object? body,
+    Map<String, String>? headers,
+  }) => _send(
+    () => _dio.patch<T>(
+      path,
+      data: body,
+      options: Options(headers: headers),
+    ),
+  );
 
-  Future<T> patch<T>(String path, {Object? body}) =>
-      _send(() => _dio.patch<T>(path, data: body));
+  Future<T> delete<T>(String path, {Map<String, String>? headers}) =>
+      _send(() => _dio.delete<T>(path, options: Options(headers: headers)));
 
-  Future<T> postMultipart<T>(String path, FormData form) =>
-      _send(() => _dio.post<T>(path, data: form));
+  Future<T> putMultipart<T>(String path, FormData form) =>
+      _send(() => _dio.put<T>(path, data: form));
 
   /// Absolute URL for a server path, used for authenticated image loads.
+  /// A path starting with `/` is taken from the server root (the server
+  /// returns `/v1/...` paths), anything else is relative to the base URL.
   String resolve(String pathOrUrl) {
     if (pathOrUrl.startsWith('http')) return pathOrUrl;
     final base = _dio.options.baseUrl;
-    final sep = base.endsWith('/') || pathOrUrl.startsWith('/') ? '' : '/';
+    if (pathOrUrl.startsWith('/')) {
+      return Uri.parse(base).resolve(pathOrUrl).toString();
+    }
+    final sep = base.endsWith('/') ? '' : '/';
     return '$base$sep$pathOrUrl';
   }
 

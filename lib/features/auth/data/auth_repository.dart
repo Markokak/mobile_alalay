@@ -1,9 +1,7 @@
-import 'dart:math';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../domain/auth_session.dart';
 
@@ -16,41 +14,34 @@ class AuthRepository {
   static const _sessionKey = 'auth.session';
   static const _rememberKey = 'auth.rememberMe';
 
-  /// Signs in and persists the session.
+  /// Signs in with `POST /auth/login` and persists the session.
   ///
-  /// While [AppConfig.authBypassEnabled] is true, any non-empty username and
-  /// password are accepted without contacting the backend. Switching to the
-  /// real endpoint only needs that flag set to false.
+  /// While the server runs with `ALLOW_BYPASS_AUTH=true` it accepts any
+  /// non-empty username and password and still issues a real token.
   Future<AuthSession> login({
     required String username,
     required String password,
     required bool rememberMe,
   }) async {
-    final AuthSession session;
-    final String token;
-
-    if (AppConfig.authBypassEnabled) {
-      // TEMP-BYPASS: no credential check. Remove with the flag.
-      token = 'local-${_randomToken()}';
-      session = AuthSession(
-        establishment: Establishment.provisional(username),
-        username: username.trim(),
-        provisional: true,
-      );
-    } else {
-      final data = await _api.post<Map<String, dynamic>>(
-        '/auth/login',
-        body: {'username': username.trim(), 'password': password},
-      );
-      token = data['token'] as String;
-      session = AuthSession(
-        establishment: Establishment.fromJson(
-          data['establishment'] as Map<String, dynamic>,
-        ),
-        username: username.trim(),
-        provisional: false,
+    final data = await _api.post<Map<String, dynamic>>(
+      '/auth/login',
+      body: {'username': username.trim(), 'password': password},
+    );
+    final token = data['token'];
+    if (token is! String || token.isEmpty) {
+      throw const ApiException(
+        ApiErrorType.server,
+        message: 'The server did not return a session.',
       );
     }
+    final session = AuthSession(
+      establishment: Establishment.fromJson(
+        data['establishment'] as Map<String, dynamic>,
+      ),
+      username: username.trim(),
+      provisional: data['authMode'] == 'bypass',
+      expiresAt: DateTime.tryParse(data['expiresAt'] as String? ?? ''),
+    );
 
     await _storage.writeSessionToken(token);
     await _storage.setJson(_sessionKey, session.toJson());
@@ -69,23 +60,21 @@ class AuthRepository {
       return null;
     }
     try {
-      return AuthSession.fromJson(json);
+      final session = AuthSession.fromJson(json);
+      if (session.isExpired) {
+        await clear();
+        return null;
+      }
+      return session;
     } on Object {
       await clear();
       return null;
     }
   }
 
-  Future<void> logout() async {
-    if (!AppConfig.authBypassEnabled) {
-      try {
-        await _api.post<void>('/auth/logout');
-      } on Object {
-        // Local sign-out still happens if the server cannot be reached.
-      }
-    }
-    await clear();
-  }
+  /// Session tokens are stateless JWTs: signing out removes them from the
+  /// device. They expire on the server after `JWT_EXPIRES_IN`.
+  Future<void> logout() => clear();
 
   /// Removes the token, session and cashier selection.
   Future<void> clear() async {
@@ -94,11 +83,6 @@ class AuthRepository {
     await _storage.remove(_rememberKey);
     // PIN lockout state is kept on purpose so signing out cannot reset it.
     await _storage.removeWhere('cashier.current.');
-  }
-
-  static String _randomToken() {
-    final r = Random.secure();
-    return List.generate(32, (_) => r.nextInt(16).toRadixString(16)).join();
   }
 }
 
@@ -133,11 +117,7 @@ class AuthSessionNotifier extends Notifier<AuthSession?> {
 
   /// Called by the HTTP client on a 401 response.
   Future<void> handleUnauthorized() async {
-    final current = state;
-    // A provisional (bypass) token is never accepted by the backend; ending
-    // the session on every 401 would make the app unusable until login is
-    // wired to the real endpoint.
-    if (current == null || current.provisional) return;
+    if (state == null) return;
     await ref.read(authRepositoryProvider).clear();
     state = null;
   }

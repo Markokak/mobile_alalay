@@ -13,6 +13,10 @@ class CardRegistryRepository {
 
   final ApiClient _api;
 
+  /// `GET /cards/verify/:idNumber` answers 200 for every check:
+  /// `{ result: "valid", cardholder }` or
+  /// `{ result: "invalid", reason: "notFound" | "inactive" | "unreadable" }`.
+  /// Invalid results are only shown; the server stores nothing about them.
   Future<VerificationResult> verify(String idNumber) async {
     final id = idNumber.trim().toUpperCase();
     final masked = IdMasker.mask(id);
@@ -20,17 +24,22 @@ class CardRegistryRepository {
       final data = await _api.get<Map<String, dynamic>>(
         '/cards/verify/${Uri.encodeComponent(id)}',
       );
-      final cardholder = Cardholder.fromJson(data);
-      if (cardholder.status != CardStatus.active) {
-        return Invalid(InvalidReason.inactive, masked);
+      if (data['result'] == 'valid') {
+        final cardholder = Cardholder.fromJson(
+          data['cardholder'] as Map<String, dynamic>,
+        );
+        if (cardholder.status != CardStatus.active) {
+          return Invalid(InvalidReason.inactive, masked);
+        }
+        return Valid(cardholder);
       }
-      return Valid(cardholder);
-    } on ApiException catch (e) {
-      return switch (e.type) {
-        ApiErrorType.notFound => Invalid(InvalidReason.notFound, masked),
-        ApiErrorType.validation => Invalid(InvalidReason.notFound, masked),
-        _ => Invalid(InvalidReason.networkError, masked),
-      };
+      return Invalid(switch (data['reason']) {
+        'inactive' => InvalidReason.inactive,
+        'unreadable' => InvalidReason.unreadable,
+        _ => InvalidReason.notFound,
+      }, masked);
+    } on ApiException {
+      return Invalid(InvalidReason.networkError, masked);
     } on FormatException {
       return Invalid(InvalidReason.networkError, masked);
     } on TypeError {

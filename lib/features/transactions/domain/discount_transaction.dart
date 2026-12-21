@@ -37,11 +37,10 @@ enum ReceiptStatus {
   String toJson() => name;
 }
 
-/// Flags attached to a transaction.
+/// Flags set by the server on a transaction.
 abstract final class TransactionFlags {
-  static const mixedDiscount = 'mixed_discount';
-  static const bnpcWeeklyCapExceeded = 'bnpc_weekly_cap_exceeded';
-  static const cashierCorrected = 'cashier_corrected';
+  /// The 5% discount went past the cardholder's weekly BNPC cap.
+  static const overBnpcWeeklyCap = 'overBnpcWeeklyCap';
 }
 
 /// A recorded discount transaction as stored and listed.
@@ -110,7 +109,11 @@ class DiscountTransaction {
   factory DiscountTransaction.fromJson(Map<String, dynamic> json) =>
       DiscountTransaction(
         reference: json['reference'] as String,
-        cardholderId: json['cardholderId'] as String,
+        // Server: `cardholderIdNumberMasked`. Local cache: `cardholderId`.
+        // Both are masked.
+        cardholderId:
+            (json['cardholderId'] ?? json['cardholderIdNumberMasked'] ?? '—')
+                as String,
         cardType: CardType.fromJson(json['cardType']),
         establishmentId: json['establishmentId'].toString(),
         cashierName: (json['cashierName'] as String?) ?? '',

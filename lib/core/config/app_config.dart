@@ -31,10 +31,10 @@ abstract final class AppConfig {
   /// Retries for idempotent requests (GET) on timeouts and connection errors.
   static const int maxRetries = 2;
 
-  /// TEMPORARY: the login screen accepts any non-empty username and password
-  /// without backend validation. Set to false once `POST /auth/login` is live;
-  /// `AuthRepository.login` then calls the real endpoint. No UI change needed.
-  static const bool authBypassEnabled = true;
+  // The temporary login bypass lives on the server (`ALLOW_BYPASS_AUTH` in
+  // alalay-backend/.env). The app always calls `POST /auth/login` and gets a
+  // real token either way; the server reports `authMode: "bypass"` while it
+  // is on, and refuses to start with it in production.
 
   // ---------------------------------------------------------------------------
   // Discount rules
@@ -84,6 +84,9 @@ abstract final class AppConfig {
       ItemCategorySource.establishmentBusinessType;
 
   /// Same receipt number at the same establishment. [SUGGESTION]
+  /// Must match `ENABLE_DUPLICATE_RECEIPT_CHECK` on the server, which answers
+  /// the save with 409 `DUPLICATE_RECEIPT`. When on, the app reads the
+  /// receipt number and sends it.
   static const bool enableDuplicateReceiptCheck = false;
 
   /// Pesos. Differences at or below this are treated as equal.
@@ -106,8 +109,8 @@ abstract final class AppConfig {
   // Transactions
   // ---------------------------------------------------------------------------
 
-  /// Allows correcting a transaction on the day it was recorded. Default off.
-  static const bool allowSameDayCorrection = false;
+  // Same-day correction is not offered: the API has no endpoint to change a
+  // recorded transaction.
 
   /// Days of history fetched and cached for offline viewing.
   static const int historyWindowDays = 90;

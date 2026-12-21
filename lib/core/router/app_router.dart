@@ -18,7 +18,6 @@ import '../../features/transactions/presentation/transaction_details_screen.dart
 import '../../features/verify/presentation/verification_flow.dart';
 import '../../features/verify/presentation/verification_result_screen.dart';
 import '../../features/verify/presentation/verify_screen.dart';
-import '../config/app_config.dart';
 import '../widgets/alalay_bottom_nav.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -44,11 +43,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (cashier == null && loc != '/select-cashier') return '/select-cashier';
 
       if (loc == '/settings/cashiers') {
-        final unlockedAt = ref.read(pinUnlockProvider);
-        final unlocked =
-            unlockedAt != null &&
-            DateTime.now().difference(unlockedAt) < AppConfig.pinUnlockWindow;
-        if (!unlocked) return '/settings';
+        final unlock = ref.read(pinUnlockProvider);
+        if (unlock == null || !unlock.isActive) return '/settings';
       }
 
       // Each verify step needs the previous step's data in memory.

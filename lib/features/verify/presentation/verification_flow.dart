@@ -17,7 +17,6 @@ class VerificationFlowState {
     this.ocr,
     this.receiptImagePath,
     this.receiptImageBytes,
-    this.clientReference,
     this.saved,
   });
 
@@ -31,8 +30,6 @@ class VerificationFlowState {
   /// Preview bytes kept in memory when the file was deleted after OCR.
   final Uint8List? receiptImageBytes;
 
-  /// Idempotency key for the save request, fixed for the receipt.
-  final String? clientReference;
   final DiscountTransaction? saved;
 
   Valid? get valid => switch (result) {
@@ -55,7 +52,6 @@ class VerificationFlowNotifier extends Notifier<VerificationFlowState> {
     required OcrResult ocr,
     required String? imagePath,
     required Uint8List? imageBytes,
-    required String clientReference,
   }) {
     state = VerificationFlowState(
       mode: state.mode,
@@ -63,7 +59,6 @@ class VerificationFlowNotifier extends Notifier<VerificationFlowState> {
       ocr: ocr,
       receiptImagePath: imagePath,
       receiptImageBytes: imageBytes,
-      clientReference: clientReference,
     );
   }
 

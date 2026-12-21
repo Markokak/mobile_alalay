@@ -11,7 +11,6 @@ import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/id_masker.dart';
-import '../../../core/utils/reference_generator.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/card_type_badge.dart';
 import '../../../core/widgets/outlined_app_button.dart';
@@ -105,12 +104,7 @@ class _CaptureReceiptScreenState extends ConsumerState<CaptureReceiptScreen> {
           }
           ref
               .read(verificationFlowProvider.notifier)
-              .setReceipt(
-                ocr: result,
-                imagePath: path,
-                imageBytes: bytes,
-                clientReference: ReferenceGenerator.generate(),
-              );
+              .setReceipt(ocr: result, imagePath: path, imageBytes: bytes);
           if (mounted) unawaited(context.push('/verify/receipt/confirm'));
       }
     } finally {

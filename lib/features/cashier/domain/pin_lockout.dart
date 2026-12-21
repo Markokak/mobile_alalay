@@ -59,6 +59,15 @@ class PinLockout {
     return false;
   }
 
+  /// Applies a lockout reported by the server, which is the source of truth.
+  Future<void> lockFor(Duration duration) async {
+    await _store.setInt(
+      _lockedUntilKey,
+      _clock().add(duration).millisecondsSinceEpoch,
+    );
+    await _store.setInt(_failedKey, 0);
+  }
+
   Future<void> recordSuccess() async {
     await _store.remove(_failedKey);
     await _store.remove(_lockedUntilKey);

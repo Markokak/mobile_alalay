@@ -1,13 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/network/api_exception.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -17,7 +15,6 @@ import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/card_type_badge.dart';
 import '../../../core/widgets/info_card.dart';
 import '../../../core/widgets/key_value_row.dart';
-import '../../../core/widgets/outlined_app_button.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/transaction_repository.dart';
@@ -82,9 +79,6 @@ class _Details extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final needsReview = tx.receiptStatus == ReceiptStatus.needsReview;
-    final canCorrect =
-        AppConfig.allowSameDayCorrection &&
-        AppDates.isSameDay(tx.createdAt, DateTime.now());
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -176,90 +170,14 @@ class _Details extends ConsumerWidget {
             child: _ReceiptPhoto(path: tx.receiptImagePath!),
           ),
         ],
-        if (canCorrect) ...[
-          const SizedBox(height: 16),
-          OutlinedAppButton(
-            label: 'Correct values',
-            icon: Icons.edit_outlined,
-            onPressed: () => _correct(context, ref),
-          ),
-        ],
       ],
     );
   }
 
   static String _flagLabel(String flag) => switch (flag) {
-    TransactionFlags.mixedDiscount => 'Mixed 5% and 20%',
-    TransactionFlags.bnpcWeeklyCapExceeded => 'Past weekly BNPC limit',
-    TransactionFlags.cashierCorrected => 'Values corrected',
+    TransactionFlags.overBnpcWeeklyCap => 'Past weekly BNPC limit',
     _ => flag,
   };
-
-  /// Same-day correction, only when [AppConfig.allowSameDayCorrection].
-  Future<void> _correct(BuildContext context, WidgetRef ref) async {
-    final total = TextEditingController(text: Money.toPlain(tx.totalCentavos));
-    final discount = TextEditingController(
-      text: Money.toPlain(tx.discountCentavos),
-    );
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Correct values'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: total,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-              ],
-              decoration: const InputDecoration(labelText: 'Total'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: discount,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-              ],
-              decoration: const InputDecoration(labelText: 'Discount'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    final t = Money.parseToCentavos(total.text)?.abs();
-    final d = Money.parseToCentavos(discount.text)?.abs();
-    total.dispose();
-    discount.dispose();
-    if (ok != true || t == null || d == null || d > t) return;
-    try {
-      final updated = await ref
-          .read(transactionRepositoryProvider)
-          .correct(tx, totalCentavos: t, discountCentavos: d);
-      ref.read(transactionsProvider.notifier).replaceLocal(updated);
-    } on ApiException catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.userMessage)));
-      }
-    }
-  }
 }
 
 class _ReceiptPhoto extends ConsumerWidget {

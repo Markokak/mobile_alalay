@@ -8,18 +8,22 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../auth/data/auth_repository.dart';
 import '../domain/cashier_name.dart';
+import 'establishment_repository.dart';
 
-/// Cashier names for the signed-in establishment. Local storage is the
-/// working copy; the server copy is pulled and pushed when reachable.
+/// Cashier names for the signed-in establishment. The server list is the
+/// source of truth; a local copy lets the picker work offline. Edits need a
+/// connection and a PIN token (`X-Pin-Token`) from [pinUnlockProvider].
 class CashierListRepository {
   CashierListRepository(this._api, this._storage);
 
   final ApiClient _api;
   final LocalStorageService _storage;
 
-  static const _path = '/establishments/me/cashiers';
+  static const _localIdPrefix = 'local-';
+
+  String _path(String estId) =>
+      '/establishments/${Uri.encodeComponent(estId)}/cashiers';
   String _listKey(String estId) => 'cashiers.list.$estId';
-  String _pendingKey(String estId) => 'cashiers.pending.$estId';
 
   List<CashierName> loadLocal(String estId) {
     final json = _storage.getJson(_listKey(estId));
@@ -30,61 +34,89 @@ class CashierListRepository {
         .toList(growable: false);
   }
 
-  bool hasPendingChanges(String estId) =>
-      _storage.getBool(_pendingKey(estId)) ?? false;
-
-  /// Pushes pending local edits, then pulls the server list.
+  /// Pulls the server list and stores it locally.
   /// Throws [ApiException] when the server cannot be reached.
-  Future<List<CashierName>> sync(String estId) async {
-    if (hasPendingChanges(estId)) {
-      return _push(estId, loadLocal(estId));
-    }
-    final data = await _api.get<Map<String, dynamic>>(_path);
-    final list = _parse(data);
-    await _saveLocal(estId, list);
+  Future<List<CashierName>> fetch(String estId) async {
+    final data = await _api.get<Map<String, dynamic>>(_path(estId));
+    final list = (data['cashiers'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(CashierName.fromJson)
+        .toList(growable: false);
+    await _storage.setJson(
+      _listKey(estId),
+      list.map((c) => c.toJson()).toList(),
+    );
     return list;
   }
 
-  /// Saves locally first, then tries the server. Returns the list as stored.
-  Future<List<CashierName>> save(String estId, List<CashierName> list) async {
-    await _saveLocal(estId, list);
-    await _storage.setBool(_pendingKey(estId), true);
-    try {
-      return await _push(estId, list);
-    } on ApiException catch (e) {
-      // The server rejected the values: surface it to the editor.
-      if (e.type == ApiErrorType.validation ||
-          e.type == ApiErrorType.conflict) {
-        rethrow;
-      }
-      return list; // Kept locally; pushed on the next sync.
-    }
-  }
-
-  Future<List<CashierName>> _push(String estId, List<CashierName> list) async {
-    final data = await _api.put<Map<String, dynamic>>(
-      _path,
-      body: {'cashiers': list.map((c) => c.toJson()).toList()},
+  Future<CashierName> create(String estId, String name, String pinToken) async {
+    final data = await _api.post<Map<String, dynamic>>(
+      _path(estId),
+      body: {'name': name.trim()},
+      headers: {'X-Pin-Token': pinToken},
     );
-    final saved = _parse(data);
-    await _saveLocal(estId, saved);
-    await _storage.remove(_pendingKey(estId));
-    return saved;
+    return CashierName.fromJson(data['cashier'] as Map<String, dynamic>);
   }
 
-  List<CashierName> _parse(Map<String, dynamic> data) =>
-      (data['cashiers'] as List? ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .map(CashierName.fromJson)
-          .toList(growable: false);
+  Future<void> rename(
+    String estId,
+    String cashierId,
+    String name,
+    String pinToken,
+  ) => _api.patch<Map<String, dynamic>>(
+    '${_path(estId)}/${Uri.encodeComponent(cashierId)}',
+    body: {'name': name.trim()},
+    headers: {'X-Pin-Token': pinToken},
+  );
 
-  Future<void> _saveLocal(String estId, List<CashierName> list) =>
-      _storage.setJson(_listKey(estId), list.map((c) => c.toJson()).toList());
+  Future<void> remove(String estId, String cashierId, String pinToken) =>
+      _api.delete<void>(
+        '${_path(estId)}/${Uri.encodeComponent(cashierId)}',
+        headers: {'X-Pin-Token': pinToken},
+      );
 
+  /// Applies the editor's draft to the server: removals first (so a freed
+  /// name can be reused), then renames, then additions. Returns the server
+  /// list afterwards. If a step fails the list is reloaded and the error is
+  /// rethrown, so the editor shows what was actually saved.
+  Future<List<CashierName>> applyDraft(
+    String estId, {
+    required List<CashierName> original,
+    required List<CashierName> draft,
+    required String pinToken,
+  }) async {
+    final draftById = {for (final c in draft) c.id: c};
+    try {
+      for (final c in original) {
+        if (!draftById.containsKey(c.id)) await remove(estId, c.id, pinToken);
+      }
+      for (final c in original) {
+        final edited = draftById[c.id];
+        if (edited != null && edited.name != c.name) {
+          await rename(estId, c.id, edited.name, pinToken);
+        }
+      }
+      for (final c in draft) {
+        if (isLocalId(c.id)) await create(estId, c.name, pinToken);
+      }
+    } on ApiException {
+      try {
+        await fetch(estId);
+      } on ApiException {
+        // Keep the original error.
+      }
+      rethrow;
+    }
+    return fetch(estId);
+  }
+
+  /// Draft ids for cashiers not yet on the server.
   static String newLocalId() {
     final r = Random.secure();
-    return 'local-${List.generate(12, (_) => r.nextInt(16).toRadixString(16)).join()}';
+    return '$_localIdPrefix${List.generate(12, (_) => r.nextInt(16).toRadixString(16)).join()}';
   }
+
+  static bool isLocalId(String id) => id.startsWith(_localIdPrefix);
 }
 
 final cashierListRepositoryProvider = Provider<CashierListRepository>(
@@ -93,6 +125,13 @@ final cashierListRepositoryProvider = Provider<CashierListRepository>(
     ref.watch(localStorageProvider),
   ),
 );
+
+/// Thrown when a cashier-list edit is attempted without an active PIN token.
+class PinRequiredException implements Exception {
+  const PinRequiredException();
+
+  String get userMessage => 'Enter the establishment PIN again.';
+}
 
 class CashierListNotifier extends AsyncNotifier<List<CashierName>> {
   @override
@@ -106,7 +145,7 @@ class CashierListNotifier extends AsyncNotifier<List<CashierName>> {
     if (local.isEmpty) {
       // Nothing to show yet: wait for the server list.
       try {
-        return await repo.sync(estId);
+        return await repo.fetch(estId);
       } on ApiException {
         return const [];
       }
@@ -117,38 +156,62 @@ class CashierListNotifier extends AsyncNotifier<List<CashierName>> {
 
   Future<void> _refreshInBackground(String estId) async {
     try {
-      final remote = await ref.read(cashierListRepositoryProvider).sync(estId);
-      if (ref.mounted) state = AsyncData(remote);
+      final remote = await ref.read(cashierListRepositoryProvider).fetch(estId);
+      if (ref.mounted) {
+        state = AsyncData(remote);
+        ref.read(currentCashierProvider.notifier).reconcile(remote);
+      }
     } on ApiException {
       // Offline: keep the local list.
     }
   }
 
-  /// Replaces the whole list. Keeps the on-duty selection consistent.
-  Future<void> replaceAll(List<CashierName> list) async {
-    final session = ref.read(authSessionProvider);
-    if (session == null) return;
-    final saved = await ref
-        .read(cashierListRepositoryProvider)
-        .save(session.establishment.id, list);
-    // Q13: cashier list edits are assumed not to be audit-logged. If a log is
-    // required, record the change here.
-    state = AsyncData(saved);
-    ref.read(currentCashierProvider.notifier).reconcile(saved);
+  String _pinToken() {
+    final token = ref.read(pinUnlockProvider.notifier).activeToken;
+    if (token == null) throw const PinRequiredException();
+    return token;
   }
 
+  /// Saves the editor's draft on the server. Keeps the on-duty selection
+  /// consistent with the result.
+  Future<void> applyDraft(List<CashierName> draft) async {
+    final session = ref.read(authSessionProvider);
+    if (session == null) return;
+    final repo = ref.read(cashierListRepositoryProvider);
+    final estId = session.establishment.id;
+    try {
+      final saved = await repo.applyDraft(
+        estId,
+        original: state.value ?? const [],
+        draft: draft,
+        pinToken: _pinToken(),
+      );
+      _setList(saved);
+    } on ApiException {
+      _setList(repo.loadLocal(estId));
+      rethrow;
+    }
+  }
+
+  /// Adds one cashier (used by the picker when the list is empty).
   Future<CashierName> add(String name) async {
-    final current = state.value ?? const <CashierName>[];
-    final cashier = CashierName(
-      id: CashierListRepository.newLocalId(),
-      name: name.trim(),
-    );
-    await replaceAll([...current, cashier]);
-    final saved = state.value ?? const <CashierName>[];
-    return saved.firstWhere(
-      (c) => c.name == cashier.name,
-      orElse: () => cashier,
-    );
+    final session = ref.read(authSessionProvider);
+    if (session == null) throw StateError('Not signed in.');
+    final repo = ref.read(cashierListRepositoryProvider);
+    final estId = session.establishment.id;
+    final created = await repo.create(estId, name, _pinToken());
+    try {
+      _setList(await repo.fetch(estId));
+    } on ApiException {
+      _setList([...?state.value, created]);
+    }
+    return created;
+  }
+
+  void _setList(List<CashierName> list) {
+    if (!ref.mounted) return;
+    state = AsyncData(list);
+    ref.read(currentCashierProvider.notifier).reconcile(list);
   }
 }
 

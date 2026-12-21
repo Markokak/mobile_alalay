@@ -135,32 +135,8 @@ class _ConfirmReceiptScreenState extends ConsumerState<ConfirmReceiptScreen> {
     final repo = ref.read(transactionRepositoryProvider);
     try {
       final receiptNumber = _ocr.receiptNumber;
-      if (AppConfig.enableDuplicateReceiptCheck &&
-          receiptNumber != null &&
-          await repo.isDuplicateReceipt(receiptNumber)) {
-        setState(
-          () => _blocking = const [
-            RuleIssue(
-              RuleSeverity.blocking,
-              'duplicate_receipt',
-              'This receipt number was already recorded at this store.',
-            ),
-          ],
-        );
-        return;
-      }
-
-      final status = DiscountRules.statusFor(_type);
-      final flags = <String>[
-        if (_type == DiscountType.mixed) TransactionFlags.mixedDiscount,
-        if (issues.any((i) => i.code == 'bnpc_cap'))
-          TransactionFlags.bnpcWeeklyCapExceeded,
-        if (_anyCorrected) TransactionFlags.cashierCorrected,
-      ];
-
-      final saved = await repo.create(
+      final result = await repo.create(
         NewTransaction(
-          clientReference: flow.clientReference!,
           cardholder: cardholder,
           establishmentId: session.establishment.id,
           cashierName: cashier.name,
@@ -170,15 +146,15 @@ class _ConfirmReceiptScreenState extends ConsumerState<ConfirmReceiptScreen> {
           itemCategories: ItemCategory.values
               .where(_categories.contains)
               .toList(),
-          receiptStatus: status,
+          receiptStatus: DiscountRules.statusFor(_type),
           cashierCorrected: _anyCorrected,
-          flags: flags,
           receiptNumber: AppConfig.enableDuplicateReceiptCheck
               ? receiptNumber
               : null,
           receiptImagePath: flow.receiptImagePath,
         ),
       );
+      final saved = result.transaction;
 
       // The picker's temporary file is no longer needed: a kept photo was
       // copied to app storage by the repository.
@@ -193,14 +169,38 @@ class _ConfirmReceiptScreenState extends ConsumerState<ConfirmReceiptScreen> {
 
       ref.read(transactionsProvider.notifier).addLocal(saved);
       ref.read(verificationFlowProvider.notifier).setSaved(saved);
+      if (result.photoPending && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Saved. The receipt photo will be uploaded when the '
+              'connection is back.',
+            ),
+          ),
+        );
+      }
       if (mounted) context.go('/verify/saved');
     } on ApiException catch (e) {
-      final provisional = ref.read(authSessionProvider)?.provisional ?? false;
       setState(() {
-        _saveError = provisional && e.type == ApiErrorType.unauthorized
-            ? 'Saving needs a server sign-in. This build uses the temporary '
-                  'login, which the server does not accept.'
-            : e.userMessage;
+        switch (e.code) {
+          case 'DUPLICATE_RECEIPT':
+            _blocking = const [
+              RuleIssue(
+                RuleSeverity.blocking,
+                'duplicate_receipt',
+                'This receipt number was already recorded at this store.',
+              ),
+            ];
+          case 'CARD_NOT_VALID':
+            _saveError =
+                'The card is no longer valid in ALALAY. Nothing was saved.';
+          case 'UNKNOWN_CASHIER':
+            _saveError =
+                'The cashier on duty is no longer on the store list. '
+                'Choose the cashier again, then save.';
+          default:
+            _saveError = e.userMessage;
+        }
       });
     } finally {
       if (mounted) setState(() => _saving = false);

@@ -50,9 +50,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       // The router redirects once the session is set.
     } on ApiException catch (e) {
       setState(
-        () => _error = e.type == ApiErrorType.unauthorized
-            ? 'Wrong username or password.'
-            : e.userMessage,
+        () => _error = switch (e) {
+          ApiException(code: 'ACCOUNT_SUSPENDED') => 'This store account is suspended. Contact your ALALAY administrator.',
+          ApiException(type: ApiErrorType.unauthorized) =>
+            'Wrong username or password.',
+          _ => e.userMessage,
+        },
       );
     } finally {
       if (mounted) setState(() => _busy = false);

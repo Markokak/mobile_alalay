@@ -12,6 +12,7 @@ import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/cashier_list_repository.dart';
+import '../data/establishment_repository.dart';
 import '../domain/cashier_name.dart';
 import 'edit_cashier_list_screen.dart';
 
@@ -36,21 +37,30 @@ class SelectCashierScreen extends ConsumerWidget {
   }
 
   Future<void> _addFirst(BuildContext context, WidgetRef ref) async {
-    final name = await showCashierNameDialog(
-      context,
-      title: 'Add cashier',
-      existing: const [],
-    );
-    if (name == null || !context.mounted) return;
+    // Adding a cashier is a cashier-list edit: the server needs the PIN.
+    if (!await showPinDialog(context) || !context.mounted) return;
+    final unlock = ref.read(pinUnlockProvider.notifier);
     try {
+      final name = await showCashierNameDialog(
+        context,
+        title: 'Add cashier',
+        existing: const [],
+      );
+      if (name == null || !context.mounted) return;
       final cashier = await ref.read(cashierListProvider.notifier).add(name);
       if (context.mounted) await _select(context, ref, cashier);
+    } on PinRequiredException catch (e) {
+      if (context.mounted) _showError(context, e.userMessage);
     } on ApiException catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.userMessage)));
-      }
+      if (context.mounted) _showError(context, e.userMessage);
+    } finally {
+      unlock.lock();
     }
+  }
+
+  void _showError(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
