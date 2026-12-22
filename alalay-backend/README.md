@@ -208,6 +208,7 @@ Establishment transaction shape:
 | `POST /auth/claim` | `{ idNumber, birthdate: 'YYYY-MM-DD', password (8+), consent: true }` | `201 { token, tokenType, expiresAt, authMode, user: { id, role }, cardholder }` | `400 CLAIM_MISMATCH` (wrong ID, wrong birthdate or inactive card: same answer), `409 ALREADY_CLAIMED`, `400 VALIDATION_ERROR` |
 | `POST /auth/beneficiary/login` | `{ idNumber, password }` | `200`, same shape | `401 INVALID_CREDENTIALS`, `401 ACCOUNT_DISABLED` |
 | `GET /beneficiary/profile` | – | `200 { role, cardholder: { idNumberMasked, cardType, displayName, barangay, status, claimedAt, bnpcWeek } }` | |
+| `GET /beneficiary/card-qr` | – | `200 { qrPayload }`, `Cache-Control: no-store`. Text for the holder's own QR code: the ID number unless the registry set another `qrPayload`. | |
 | `GET /beneficiary/bnpc-usage` | – | `200 { weekStart, weekEnd, usedCentavos, capCentavos, remainingCentavos, transactionCount }` | |
 | `GET /beneficiary/transactions?from&to&page&limit` | `limit` ≤ 100 (default 20) | `200 { items: [{ id, reference, createdAt, cardType, establishment: { name, branch, businessType }, totalCentavos, discountCentavos, discountType, itemCategories, receiptStatus }], page, limit, total }` (no cashier name, no flags) | |
 | `POST /beneficiary/devices` | `{ fcmToken }` | `204` (keeps the 5 most recent) | role `cardholder` only |
@@ -245,14 +246,19 @@ Establishment transaction shape:
 
 Not offered by the API, so not in the app: same-day correction of a saved transaction.
 
----|---|---|
-| `AuthRepository.login` | `POST /auth/login` | Store `token` in secure storage; `establishment` gives name, branch, branch code, business type. |
-| `EstablishmentRepository.verifyPin` | `POST /establishments/:id/verify-pin` | Keep `pinToken` **in memory only** and send it as `X-Pin-Token` on cashier edits. `423` = locked for 30 s (`details.retryAfterSeconds`). |
-| `CashierListRepository` | `GET`/`POST`/`PATCH`/`DELETE /establishments/:id/cashiers[/:cashierId]` | Edits need `X-Pin-Token`. `409 DUPLICATE_CASHIER` on duplicate names. |
-| `CardRegistryRepository.verify` | `GET /cards/verify/:idNumber` | Read `result`; `invalid` + `reason` maps to the invalid screen. Dio connection errors and timeouts map to `networkError`. |
-| BNPC soft warning | `cardholder.currentWeekBnpcDiscountCentavos` from the card check | Compare with `bnpcWeeklyCapCentavos` before saving. |
-| `TransactionRepository.save` | `POST /transactions`, then `PUT /transactions/:reference/receipt-image` | Send the raw `idNumber` (in memory only). Upload the photo after the transaction exists, only when images are kept. |
-| History | `GET /transactions`, `GET /transactions/:reference` | Paged: `{ items, page, limit, total }`. Load photos from `receiptImageUrl` with the `Authorization` header. |
+---
+
+## 6b. Beneficiary App (Flutter) mapping
+
+| Flutter (`alalay-beneficiary`) | API | Notes |
+|---|---|---|
+| `AuthRepository.claim` | `POST /auth/claim` | First-time activation. `400 CLAIM_MISMATCH` is one message for wrong ID, wrong birthdate or inactive card. |
+| `AuthRepository.login` | `POST /auth/beneficiary/login` | Token in secure storage; `expiresAt` checked on app start. Same 401 rule as the Establishment App. |
+| `ProfileRepository.profile` | `GET /beneficiary/profile` | Masked ID only. Cached for offline viewing. |
+| `ProfileRepository.cardQr` | `GET /beneficiary/card-qr` | `qrPayload` kept in secure storage so the QR shows offline at the counter. Removed on logout. |
+| `ProfileRepository.bnpcUsage` | `GET /beneficiary/bnpc-usage` | Cap and week come from the server; the app does not compute usage. |
+| `TransactionsRepository` | `GET /beneficiary/transactions` | Pages of 20, `from`/`to` as Manila dates. |
+| `AnnouncementsRepository` | `GET /announcements` | Pages of 20. |
 
 ---
 
@@ -261,7 +267,7 @@ Not offered by the API, so not in the app: same-day correction of a saved transa
 - Invalid card checks are never stored, and the request log redacts card IDs: `/v1/cards/verify/[redacted]`. Query strings and bodies are never logged.
 - Passwords and PINs are bcrypt hashes (`BCRYPT_COST`, default 12), never returned. `birthdate` is never returned.
 - Only the barangay is stored, never a full address.
-- ID numbers are masked in every response except `GET /cards/verify/:idNumber`.
+- ID numbers are masked in every response except `GET /cards/verify/:idNumber` (the cashier already holds the card) and `GET /beneficiary/card-qr` (the holder's own card, for their QR code).
 - Error messages never echo submitted values.
 
 ---

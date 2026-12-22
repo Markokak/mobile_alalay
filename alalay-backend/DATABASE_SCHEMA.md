@@ -29,7 +29,7 @@ Shared MongoDB Atlas database for the three ALALAY clients:
 | ID numbers | Pattern (configurable, OPEN): `^(SC|PWD)-[A-Z0-9]{4}-\d{4}-\d{4}$`. Stored **uppercase**. |
 | Secrets | Passwords and PINs are stored **only as bcrypt hashes** (cost 12). Use `bcrypt` or `bcryptjs`; `$2a$`/`$2b$` hashes are both accepted. |
 | Addresses | Store the **barangay only**, never a full address. |
-| Masking | Anything shown outside the card check shows ID numbers masked: `SC-DEMO-0187-2041` → `SC-****-****-*041` (prefix, separators and last 3 characters kept). |
+| Masking | Anything shown outside the card check shows ID numbers masked: `SC-DEMO-0187-2041` → `SC-****-****-*041` (prefix, separators and last 3 characters kept). The API returns the unmasked value only in the cashier's card check (`GET /cards/verify/:idNumber`) and to the holder for their own QR code (`GET /beneficiary/card-qr`). |
 | Invalid card checks | **Never stored or logged.** There is no collection for them. |
 
 ---
@@ -49,7 +49,7 @@ The registry of Senior Citizen and PWD cards. Pre-registered by staff on the Web
 | `barangay` | String | yes | Max 80 characters. Barangay only, never a full address. Use one consistent spelling: announcement targeting compares this value exactly. |
 | `birthdate` | Date | yes | Date only, stored as UTC midnight. Used **only** to verify a claim. Never returned by the API. |
 | `status` | String enum `active` \| `inactive` | no | Default `active`. Inactive cards fail verification. |
-| `qrPayload` | String | no | Text encoded in the card's QR code. Defaults to `idNumber`. |
+| `qrPayload` | String | no | Text encoded in the card's QR code. Defaults to `idNumber`. Must contain the ID number: the Establishment App reads the first `SC-…`/`PWD-…` match from the QR and checks it. The Beneficiary App draws its QR from this value. |
 | `userId` | ObjectId → `users` | no | Absent until the cardholder claims the account. **Leave the field out; do not set it to `null`.** |
 | `claimedAt` | Date | no | Set together with `userId`. |
 | `createdAt`, `updatedAt` | Date | yes | |
