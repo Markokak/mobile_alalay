@@ -9,7 +9,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/storage/local_storage_service.dart';
-import '../../../core/utils/date_format.dart';
+import '../../../core/utils/manila_time.dart';
 import '../../../core/utils/id_masker.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../receipt/domain/ocr_result.dart';
@@ -29,6 +29,7 @@ class NewTransaction {
     required this.itemCategories,
     required this.receiptStatus,
     required this.cashierCorrected,
+    required this.clientRequestId,
     this.receiptNumber,
     this.receiptImagePath,
   });
@@ -44,11 +45,17 @@ class NewTransaction {
   final bool cashierCorrected;
   final String? receiptNumber;
 
+  /// One per receipt (a UUID). The same value is sent again when the
+  /// cashier retries after a lost connection; the server then answers with
+  /// the record it already saved instead of saving a second one.
+  final String clientRequestId;
+
   /// Uploaded after the save only when [AppConfig.storeReceiptImage] is true.
   final String? receiptImagePath;
 
   /// Body of `POST /transactions`. The server re-checks the card, sets the
   /// reference, card type and flags, and can only raise `needsReview`.
+  /// `totalCentavos` is the purchase amount before the discount.
   Map<String, dynamic> toRequestJson() => {
     'idNumber': cardholder.idNumber,
     'cashierName': cashierName,
@@ -59,6 +66,7 @@ class NewTransaction {
     'receiptStatus': receiptStatus.toJson(),
     'cashierCorrected': cashierCorrected,
     'receiptNumber': ?receiptNumber,
+    'clientRequestId': clientRequestId,
   };
 }
 
@@ -75,14 +83,18 @@ class TransactionRepository {
   static const _maxPages = 10;
 
   String _cacheKey(String estId) => 'transactions.cache.$estId';
+  String _cachedAtKey(String estId) => 'transactions.cachedAt.$estId';
   String _pendingImagesKey(String estId) => 'transactions.pendingImages.$estId';
 
   /// Records a transaction with `POST /transactions`, then uploads the
   /// receipt photo with `PUT /transactions/:reference/receipt-image`.
   ///
   /// Needs a connection: nothing is queued on the device, so the raw ID
-  /// number is never stored locally. A failed photo upload does not undo the
-  /// save; the photo is kept on the device and retried on the next refresh.
+  /// number is never stored locally. When the connection drops, the cashier
+  /// taps Save again; the same [NewTransaction.clientRequestId] keeps the
+  /// receipt from being recorded twice. A failed photo upload does not undo
+  /// the save; the photo is kept on the device and retried on the next
+  /// refresh.
   Future<SavedTransaction> create(NewTransaction draft) async {
     final data = await _api.post<Map<String, dynamic>>(
       '/transactions',
@@ -95,7 +107,8 @@ class TransactionRepository {
         ? BnpcWeek.fromJson(data['bnpcWeek'] as Map<String, dynamic>)
         : null;
 
-    var photoUploaded = false;
+    // True only when the photo is kept on the phone for a later upload.
+    var photoQueued = false;
     final imagePath = AppConfig.storeReceiptImage
         ? draft.receiptImagePath
         : null;
@@ -104,11 +117,14 @@ class TransactionRepository {
       final uploadFrom = local ?? imagePath;
       try {
         await _uploadImage(saved.reference, uploadFrom);
-        photoUploaded = true;
       } on ApiException catch (e) {
         if (local != null && e.code != 'IMAGES_DISABLED') {
           await _setPendingImage(draft.establishmentId, saved.reference, local);
+          photoQueued = true;
         }
+      } on FileSystemException {
+        // The photo could not be read. The record is already saved, so the
+        // save still succeeds; the photo is reported as not uploaded.
       }
       if (local != null) saved = saved.copyWith(receiptImagePath: local);
     }
@@ -117,7 +133,7 @@ class TransactionRepository {
     return SavedTransaction(
       saved,
       bnpcWeek: bnpcWeek,
-      photoPending: imagePath != null && !photoUploaded,
+      photoPending: photoQueued,
     );
   }
 
@@ -181,8 +197,13 @@ class TransactionRepository {
   /// Fetches the establishment's recent history and refreshes the cache.
   /// Falls back to the cache when offline.
   Future<TransactionPage> fetchRecent(String estId) async {
-    final from = AppDates.startOfDay(DateTime.now())
-        .subtract(const Duration(days: AppConfig.historyWindowDays));
+    // Whole Manila days, as the server reads `YYYY-MM-DD`.
+    final today = ManilaTime.day(DateTime.now());
+    final from = DateTime.utc(
+      today.year,
+      today.month,
+      today.day - AppConfig.historyWindowDays,
+    );
     try {
       await _retryPendingImages(estId);
       final items = <DiscountTransaction>[];
@@ -190,7 +211,7 @@ class TransactionRepository {
         final data = await _api.get<Map<String, dynamic>>(
           '/transactions',
           query: {
-            'from': from.toUtc().toIso8601String(),
+            'from': ManilaTime.queryDate(from),
             'page': page,
             'limit': _pageLimit,
           },
@@ -205,18 +226,28 @@ class TransactionRepository {
         final total = (data['total'] as num?)?.toInt() ?? 0;
         if (batch.length < _pageLimit || page * _pageLimit >= total) break;
       }
-      final merged = _mergeLocalImages(estId, items);
+      final merged = _mergeLocalImages(estId, items)
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       await _writeCache(estId, merged);
+      await _storage.setString(
+        _cachedAtKey(estId),
+        DateTime.now().toUtc().toIso8601String(),
+      );
       return TransactionPage(merged, fromCache: false);
     } on ApiException catch (e) {
-      final cached = readCache(estId);
-      return TransactionPage(cached, fromCache: true, error: e);
+      return TransactionPage(
+        readCache(estId),
+        fromCache: true,
+        error: e,
+        savedAt: _cachedAt(estId),
+      );
     } on TypeError {
       // Unexpected response shape.
       return TransactionPage(
         readCache(estId),
         fromCache: true,
         error: const ApiException(ApiErrorType.server),
+        savedAt: _cachedAt(estId),
       );
     }
   }
@@ -248,6 +279,9 @@ class TransactionRepository {
   }
 
   // --- cache ------------------------------------------------------------------
+
+  DateTime? _cachedAt(String estId) =>
+      DateTime.tryParse(_storage.getString(_cachedAtKey(estId)) ?? '');
 
   List<DiscountTransaction> readCache(String estId) {
     final json = _storage.getJson(_cacheKey(estId));
@@ -300,30 +334,18 @@ class TransactionRepository {
     ];
   }
 
-  /// Guarantees no unmasked ID reaches the cache, whatever the server sends.
+  /// Guarantees no unmasked ID reaches the cache or the screen, whatever
+  /// the server sends.
   DiscountTransaction _sanitize(DiscountTransaction t) {
     if (t.cardholderId.contains('*')) return t;
-    return DiscountTransaction(
-      reference: t.reference,
-      cardholderId: IdMasker.mask(t.cardholderId),
-      cardType: t.cardType,
-      establishmentId: t.establishmentId,
-      cashierName: t.cashierName,
-      createdAt: t.createdAt,
-      totalCentavos: t.totalCentavos,
-      discountCentavos: t.discountCentavos,
-      discountType: t.discountType,
-      itemCategories: t.itemCategories,
-      receiptStatus: t.receiptStatus,
-      cashierCorrected: t.cashierCorrected,
-      flags: t.flags,
-      cardholderName: t.cardholderName,
-      receiptImagePath: t.receiptImagePath,
-    );
+    return t.copyWith(cardholderId: IdMasker.mask(t.cardholderId));
   }
 
+  /// A photo kept on this phone, not one the server serves.
   static bool _isLocalFile(String? path) =>
-      path != null && path.isNotEmpty && !path.startsWith('http');
+      path != null &&
+      path.isNotEmpty &&
+      !DiscountTransaction.isServerImagePath(path);
 
   Future<String?> _keepLocalCopy(String sourcePath, String reference) async {
     try {
@@ -333,7 +355,8 @@ class TransactionRepository {
       final safeRef = reference.replaceAll(RegExp(r'[^A-Za-z0-9-]'), '_');
       final copy = await File(sourcePath).copy('${receipts.path}/$safeRef.jpg');
       return copy.path;
-    } on FileSystemException {
+    } on Exception {
+      // No storage folder or no space: upload from the camera file instead.
       return null;
     }
   }
@@ -376,10 +399,20 @@ class BnpcWeek {
 }
 
 class TransactionPage {
-  const TransactionPage(this.items, {required this.fromCache, this.error});
+  const TransactionPage(
+    this.items, {
+    required this.fromCache,
+    this.error,
+    this.savedAt,
+  });
   final List<DiscountTransaction> items;
   final bool fromCache;
+
+  /// Why the list could not be refreshed (the saved copy is shown).
   final ApiException? error;
+
+  /// When the saved copy was last refreshed.
+  final DateTime? savedAt;
 }
 
 final transactionRepositoryProvider = Provider<TransactionRepository>(
@@ -419,7 +452,12 @@ class TransactionsNotifier extends AsyncNotifier<TransactionPage> {
       ...?current?.items.where((t) => t.reference != tx.reference),
     ];
     state = AsyncData(
-      TransactionPage(items, fromCache: current?.fromCache ?? false),
+      TransactionPage(
+        items,
+        fromCache: current?.fromCache ?? false,
+        error: current?.error,
+        savedAt: current?.savedAt,
+      ),
     );
   }
 }

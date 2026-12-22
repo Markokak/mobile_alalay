@@ -104,6 +104,17 @@ abstract final class AppTextStyles {
     fontWeight: FontWeight.w600,
     height: 1.25,
   );
+
+  /// Tab labels (the Verify and Transactions tabs): one size below [button]
+  /// and without the theme's letter spacing, so "Enter ID number" fits
+  /// beside "Scan ID" on a 360 dp phone.
+  static const TextStyle segment = TextStyle(
+    fontFamily: headingFont,
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    height: 1.25,
+    letterSpacing: 0,
+  );
   static const TextStyle badge = TextStyle(
     fontFamily: headingFont,
     fontSize: 14,

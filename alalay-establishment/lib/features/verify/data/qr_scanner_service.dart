@@ -73,6 +73,9 @@ class MobileScannerQrService implements QrScannerService {
     return MobileScanner(
       controller: _controller,
       fit: BoxFit.cover,
+      // Transparent while the camera starts, so the dark blue scanner area
+      // shows instead of the package's black box.
+      placeholderBuilder: (_) => const SizedBox.expand(),
       errorBuilder: (context, error) =>
           errorBuilder(context, switch (error.errorCode) {
             MobileScannerErrorCode.permissionDenied =>

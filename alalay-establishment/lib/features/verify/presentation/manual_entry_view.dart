@@ -3,12 +3,22 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/form_fields.dart';
+import '../../../core/widgets/info_card.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../../l10n/l10n.dart';
 import 'verify_screen.dart';
 
+/// "Enter ID number" tab (design 05). The typed number stays visible while
+/// typing; it is masked on every result and record.
 class ManualEntryView extends ConsumerStatefulWidget {
-  const ManualEntryView({super.key});
+  const ManualEntryView({super.key, this.header});
+
+  /// Shown above the form, scrolling with it (the Verify tabs).
+  final Widget? header;
 
   @override
   ConsumerState<ManualEntryView> createState() => _ManualEntryViewState();
@@ -46,55 +56,87 @@ class _ManualEntryViewState extends ConsumerState<ManualEntryView> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = context.palette;
+    final header = widget.header;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimens.pagePadding,
+        12,
+        AppDimens.pagePadding,
+        24,
+      ),
       children: [
-        Semantics(
-          header: true,
-          child: Text('Type the ID number', style: AppTextStyles.subtitle),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Use this when the QR code will not scan.',
-          style: AppTextStyles.muted,
-        ),
-        const SizedBox(height: 16),
-        Form(
-          key: _formKey,
-          child: TextFormField(
-            controller: _controller,
-            enabled: !_busy,
-            autocorrect: false,
-            enableSuggestions: false,
-            textCapitalization: TextCapitalization.characters,
-            textInputAction: TextInputAction.done,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9-]')),
-              _UpperCaseFormatter(),
-            ],
-            style: AppTextStyles.subtitle.copyWith(letterSpacing: 1),
-            decoration: const InputDecoration(
-              labelText: 'ID number',
-              hintText: 'SC-XXXX-0000-0000',
-              prefixIcon: Icon(Icons.badge_outlined),
+        if (header != null) ...[header, const SizedBox(height: 16)],
+        InfoCard(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    l10n.typeTitle,
+                    style: AppTextStyles.title.copyWith(color: palette.primary),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  l10n.typeIntro,
+                  style: AppTextStyles.body.copyWith(
+                    color: palette.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                LabeledField(
+                  label: l10n.idNumberLabel,
+                  child: TextFormField(
+                    controller: _controller,
+                    enabled: !_busy,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textCapitalization: TextCapitalization.characters,
+                    textInputAction: TextInputAction.done,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'[A-Za-z0-9-]'),
+                      ),
+                      _UpperCaseFormatter(),
+                    ],
+                    style: AppTextStyles.subtitle.copyWith(
+                      color: palette.text,
+                      letterSpacing: 1,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: AppConfig.idNumberExampleSc,
+                      prefixIcon: Icon(Icons.badge_outlined),
+                    ),
+                    validator: (value) {
+                      final v = (value ?? '').trim().toUpperCase();
+                      if (v.isEmpty) return l10n.idNumberRequired;
+                      if (!AppConfig.idNumberRegExp.hasMatch(v)) {
+                        return l10n.idNumberFormat(
+                          AppConfig.idNumberExampleSc,
+                          AppConfig.idNumberExamplePwd,
+                        );
+                      }
+                      return null;
+                    },
+                    onFieldSubmitted: (_) => _verify(),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                PrimaryButton(
+                  label: l10n.verifyIdButton,
+                  icon: Icons.search,
+                  loading: _busy,
+                  loadingLabel: l10n.verifyChecking,
+                  onPressed: _verify,
+                ),
+              ],
             ),
-            validator: (value) {
-              final v = (value ?? '').trim().toUpperCase();
-              if (v.isEmpty) return 'Enter the ID number.';
-              if (!AppConfig.idNumberRegExp.hasMatch(v)) {
-                return AppConfig.idNumberHint;
-              }
-              return null;
-            },
-            onFieldSubmitted: (_) => _verify(),
           ),
-        ),
-        const SizedBox(height: 20),
-        PrimaryButton(
-          label: 'Verify ID',
-          icon: Icons.verified_user_outlined,
-          loading: _busy,
-          onPressed: _verify,
         ),
       ],
     );

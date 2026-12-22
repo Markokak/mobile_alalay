@@ -1,5 +1,7 @@
 import 'package:capstone_alalay/core/network/api_client.dart';
 import 'package:capstone_alalay/core/network/api_exception.dart';
+import 'package:capstone_alalay/features/receipt/domain/ocr_result.dart';
+import 'package:capstone_alalay/features/transactions/data/transaction_repository.dart';
 import 'package:capstone_alalay/features/transactions/domain/discount_transaction.dart';
 import 'package:capstone_alalay/features/verify/domain/cardholder.dart';
 import 'package:dio/dio.dart';
@@ -76,7 +78,9 @@ void main() {
       expect(t.receiptStatus, ReceiptStatus.needsReview);
       expect(t.flags, [TransactionFlags.overBnpcWeeklyCap]);
       expect(t.receiptImagePath, server['receiptImageUrl']);
-      expect(t.createdAt.isUtc, isFalse);
+      // Kept as the server's instant; screens show it in Manila time.
+      expect(t.createdAt.isUtc, isTrue);
+      expect(t.createdAt, DateTime.utc(2026, 12, 1, 2, 30));
     });
 
     test('round-trips through the local cache format', () {
@@ -93,6 +97,49 @@ void main() {
         'cardholderIdNumberMasked': null,
       });
       expect(t.cardholderId, '—');
+    });
+  });
+
+  group('NewTransaction.toRequestJson (POST /transactions)', () {
+    NewTransaction draft({String? receiptNumber}) => NewTransaction(
+      cardholder: Cardholder.fromJson(const {
+        'idNumber': 'SC-TEST-0187-2041',
+        'cardType': 'sc',
+        'barangay': 'Sample Barangay',
+        'status': 'active',
+      }),
+      establishmentId: 'est-test-1',
+      cashierName: 'SAMPLE Ana Reyes',
+      totalCentavos: 47000,
+      discountCentavos: 8393,
+      discountType: DiscountType.twenty,
+      itemCategories: const [ItemCategory.medicine],
+      receiptStatus: ReceiptStatus.needsReview,
+      cashierCorrected: true,
+      clientRequestId: '0b7e3c1a-5d2f-4a8e-9c61-3f2d8a7b9e10',
+      receiptNumber: receiptNumber,
+      receiptImagePath: '/photos/receipt.jpg',
+    );
+
+    test('sends the server fields, with one clientRequestId per receipt', () {
+      expect(draft().toRequestJson(), {
+        'idNumber': 'SC-TEST-0187-2041',
+        'cashierName': 'SAMPLE Ana Reyes',
+        'totalCentavos': 47000,
+        'discountCentavos': 8393,
+        'discountType': 'twenty',
+        'itemCategories': ['medicine'],
+        'receiptStatus': 'needsReview',
+        'cashierCorrected': true,
+        'clientRequestId': '0b7e3c1a-5d2f-4a8e-9c61-3f2d8a7b9e10',
+      });
+    });
+
+    test('the receipt number is sent only when there is one', () {
+      expect(
+        draft(receiptNumber: '000123456').toRequestJson()['receiptNumber'],
+        '000123456',
+      );
     });
   });
 

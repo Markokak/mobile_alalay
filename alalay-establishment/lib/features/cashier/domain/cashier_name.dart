@@ -20,26 +20,28 @@ class CashierName {
   int get hashCode => Object.hash(id, name);
 }
 
+/// Why a cashier name is not accepted. Words for each live in the language
+/// files.
+enum CashierNameError { empty, tooLong, duplicate }
+
 /// Validation for the cashier list editor.
 abstract final class CashierNameRules {
   static const int maxLength = 40;
 
-  /// Returns an error message, or null when [name] is acceptable.
-  static String? validate(
+  /// Returns why [name] is not accepted, or null when it is.
+  static CashierNameError? validate(
     String name,
     Iterable<CashierName> existing, {
     String? ignoreId,
   }) {
     final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'Enter a name.';
-    if (trimmed.length > maxLength) {
-      return 'Use $maxLength characters or fewer.';
-    }
+    if (trimmed.isEmpty) return CashierNameError.empty;
+    if (trimmed.length > maxLength) return CashierNameError.tooLong;
     final lower = trimmed.toLowerCase();
     final duplicate = existing.any(
       (c) => c.id != ignoreId && c.name.trim().toLowerCase() == lower,
     );
-    if (duplicate) return 'This name is already on the list.';
+    if (duplicate) return CashierNameError.duplicate;
     return null;
   }
 }

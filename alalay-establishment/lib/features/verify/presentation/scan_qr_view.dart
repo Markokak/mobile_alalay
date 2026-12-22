@@ -4,17 +4,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../../l10n/l10n.dart';
 import '../data/qr_scanner_service.dart';
 import 'verification_flow.dart';
 import 'verify_screen.dart';
 
-/// Camera QR scanner. The camera runs only while this view is on screen at
-/// `/verify`, the app is in the foreground and no check is in progress.
+/// "Scan ID" tab (design 03): the camera in a dark frame with yellow
+/// corners. The camera runs only while this view is on screen at `/verify`,
+/// the app is in the foreground and no check is in progress.
 class ScanQrView extends ConsumerStatefulWidget {
-  const ScanQrView({super.key});
+  const ScanQrView({super.key, this.header});
+
+  /// Shown above the camera, scrolling with it (the Verify tabs).
+  final Widget? header;
 
   @override
   ConsumerState<ScanQrView> createState() => _ScanQrViewState();
@@ -73,7 +80,7 @@ class _ScanQrViewState extends ConsumerState<ScanQrView>
   bool get _onVerifyRoot {
     final router = _router;
     if (router == null) return false;
-    return router.state.matchedLocation == '/verify';
+    return router.state.matchedLocation == VerifyRoutes.root;
   }
 
   void _sync() {
@@ -91,12 +98,7 @@ class _ScanQrViewState extends ConsumerState<ScanQrView>
     await _scanner.stop();
     if (!mounted) return;
     try {
-      await runVerification(
-        context,
-        ref,
-        idNumber: idFromQrPayload(payload),
-        unreadablePayload: payload,
-      );
+      await runVerification(context, ref, idNumber: idFromQrPayload(payload));
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -108,68 +110,78 @@ class _ScanQrViewState extends ConsumerState<ScanQrView>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = context.palette;
+    final header = widget.header;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimens.pagePadding,
+        12,
+        AppDimens.pagePadding,
+        24,
+      ),
       children: [
+        if (header != null) ...[header, const SizedBox(height: 12)],
         AspectRatio(
-          aspectRatio: 1,
+          // Design 03: the camera area is a little wider than tall.
+          aspectRatio: 1.1,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppDimens.radiusCard),
+            borderRadius: BorderRadius.circular(16),
             child: ColoredBox(
-              color: AppColors.scannerBackground,
+              color: palette.scanner,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   Semantics(
-                    label: 'Camera view for scanning the card QR code',
+                    label: l10n.scanCameraSemantics,
                     child: _scanner.buildPreview(
                       errorBuilder: (context, failure) =>
                           _ScannerError(failure: failure),
                     ),
                   ),
-                  const IgnorePointer(child: _Viewfinder()),
+                  const IgnorePointer(child: ScanFrame(animate: true)),
                   if (_busy)
                     ColoredBox(
-                      color: AppColors.scannerBackground.withValues(alpha: 0.8),
+                      color: palette.scanner.withValues(alpha: 0.85),
                       child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const CircularProgressIndicator(
-                              color: AppColors.scannerAccent,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'Checking card…',
-                              style: AppTextStyles.subtitle.copyWith(
-                                color: Colors.white,
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircularProgressIndicator(
+                                color: palette.scannerAccent,
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 12),
+                              Text(
+                                l10n.scanChecking,
+                                style: AppTextStyles.subtitle.copyWith(
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  Positioned(
-                    right: 8,
-                    top: 8,
-                    child: IconButton.filledTonal(
-                      tooltip: 'Turn the flashlight on or off',
-                      onPressed: _busy ? null : _scanner.toggleTorch,
-                      icon: const Icon(Icons.flashlight_on_outlined),
-                    ),
-                  ),
                 ],
               ),
             ),
           ),
         ),
-        const SizedBox(height: 20),
-        const _Step(number: 1, text: 'Ask for the Senior Citizen or PWD card.'),
-        const _Step(
-          number: 2,
-          text: 'Point the camera at the QR code on the card.',
+        // Below the camera, so it never covers the yellow corners.
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton.icon(
+            onPressed: _busy ? null : _scanner.toggleTorch,
+            icon: const Icon(Icons.flashlight_on_outlined),
+            label: Text(l10n.scanTorch),
+          ),
         ),
-        const _Step(number: 3, text: 'Hold still until the result appears.'),
+        const SizedBox(height: 8),
+        _Step(number: 1, text: l10n.scanStep1),
+        _Step(number: 2, text: l10n.scanStep2),
+        _Step(number: 3, text: l10n.scanStep3),
       ],
     );
   }
@@ -182,22 +194,38 @@ class _Step extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CircleAvatar(
-            radius: 13,
-            backgroundColor: AppColors.surfaceTint,
-            child: Text(
-              '$number',
-              style: AppTextStyles.badge.copyWith(color: AppColors.primary),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: MergeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: palette.tint,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                '$number',
+                style: AppTextStyles.badge.copyWith(color: palette.primary),
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text, style: AppTextStyles.body)),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  text,
+                  style: AppTextStyles.body.copyWith(color: palette.text),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -209,27 +237,24 @@ class _ScannerError extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final palette = context.palette;
     final message = switch (failure) {
-      QrScannerFailure.permissionDenied =>
-        'Camera access is turned off. Allow camera access for ALALAY in the '
-            'phone settings, or enter the ID number instead.',
-      QrScannerFailure.unsupported =>
-        'This device cannot scan QR codes. Enter the ID number instead.',
-      QrScannerFailure.other =>
-        'The camera could not start. Enter the ID number instead.',
+      QrScannerFailure.permissionDenied => l10n.scanPermissionDenied,
+      QrScannerFailure.unsupported => l10n.scanUnsupported,
+      QrScannerFailure.other => l10n.scanCameraFailed,
     };
     return ColoredBox(
-      color: AppColors.scannerBackground,
+      color: palette.scanner,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
+            Icon(
               Icons.no_photography_outlined,
-              color: AppColors.scannerAccent,
+              color: palette.scannerAccent,
               size: 44,
-              semanticLabel: 'Camera unavailable',
             ),
             const SizedBox(height: 12),
             Text(
@@ -239,7 +264,7 @@ class _ScannerError extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             PrimaryButton(
-              label: 'Enter ID number',
+              label: l10n.verifyTabType,
               icon: Icons.keyboard_outlined,
               onPressed: () => ref
                   .read(verificationFlowProvider.notifier)
@@ -252,15 +277,21 @@ class _ScannerError extends ConsumerWidget {
   }
 }
 
-/// Teal corner brackets with an animated scan line.
-class _Viewfinder extends StatefulWidget {
-  const _Viewfinder();
+/// Yellow corner marks on the dark camera area, with an optional moving
+/// scan line. Used by the QR scanner and the receipt photo frame.
+class ScanFrame extends StatefulWidget {
+  const ScanFrame({super.key, this.animate = false, this.aspectRatio = 1});
+
+  final bool animate;
+
+  /// Width / height of the marked area (receipts are taller than wide).
+  final double aspectRatio;
 
   @override
-  State<_Viewfinder> createState() => _ViewfinderState();
+  State<ScanFrame> createState() => _ScanFrameState();
 }
 
-class _ViewfinderState extends State<_Viewfinder>
+class _ScanFrameState extends State<ScanFrame>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
@@ -271,7 +302,7 @@ class _ViewfinderState extends State<_Viewfinder>
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Respect the system "reduce motion" setting.
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (!widget.animate || MediaQuery.disableAnimationsOf(context)) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
       _controller.repeat(reverse: true);
@@ -286,40 +317,47 @@ class _ViewfinderState extends State<_Viewfinder>
 
   @override
   Widget build(BuildContext context) {
+    final accent = context.palette.scannerAccent;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final size = constraints.biggest.shortestSide * 0.72;
+        final maxW = constraints.maxWidth * 0.78;
+        final maxH = constraints.maxHeight * 0.78;
+        var w = maxW;
+        var h = w / widget.aspectRatio;
+        if (h > maxH) {
+          h = maxH;
+          w = h * widget.aspectRatio;
+        }
         return Center(
           child: SizedBox(
-            width: size,
-            height: size,
+            width: w,
+            height: h,
             child: Stack(
               children: [
-                const Positioned.fill(
-                  child: CustomPaint(painter: _CornerPainter()),
+                Positioned.fill(
+                  child: CustomPaint(painter: _CornerPainter(accent)),
                 ),
-                AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, _) => Positioned(
-                    left: 12,
-                    right: 12,
-                    top: 12 + (size - 24) * _controller.value,
-                    child: Container(
-                      height: 2,
-                      decoration: BoxDecoration(
-                        color: AppColors.scannerAccent,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.scannerAccent.withValues(
-                              alpha: 0.6,
+                if (widget.animate)
+                  AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, _) => Positioned(
+                      left: 12,
+                      right: 12,
+                      top: 12 + (h - 24) * _controller.value,
+                      child: Container(
+                        height: 2,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          boxShadow: [
+                            BoxShadow(
+                              color: accent.withValues(alpha: 0.6),
+                              blurRadius: 8,
                             ),
-                            blurRadius: 8,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -330,12 +368,14 @@ class _ViewfinderState extends State<_Viewfinder>
 }
 
 class _CornerPainter extends CustomPainter {
-  const _CornerPainter();
+  const _CornerPainter(this.color);
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppColors.scannerAccent
+      ..color = color
       ..strokeWidth = 4
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -374,5 +414,6 @@ class _CornerPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _CornerPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

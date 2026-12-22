@@ -5,39 +5,62 @@ import '../../auth/domain/auth_session.dart';
 import '../domain/ocr_result.dart';
 import 'receipt_patterns.dart';
 
-/// Decides which item categories a receipt covers, for the legal-limit
-/// check. [OPEN] The source is chosen by [AppConfig.itemCategorySource].
-abstract interface class ItemCategoryResolver {
-  List<ItemCategory> resolve(Establishment establishment, List<String> rows);
+/// Item categories for one receipt. [suggested] is true when no item on the
+/// receipt matched and the categories come from the store's business type;
+/// the cashier is asked to check them.
+class CategoryResolution {
+  const CategoryResolution(this.categories, {required this.suggested});
+
+  final List<ItemCategory> categories;
+  final bool suggested;
+
+  bool get isEmpty => categories.isEmpty;
 }
 
-/// Pharmacy → medicine, Grocery → BNPC, Restaurant → food.
+/// Decides which item categories a receipt covers. The cashier can always
+/// correct the result on the check screen. The source is chosen by
+/// [AppConfig.itemCategorySource].
+abstract interface class ItemCategoryResolver {
+  CategoryResolution resolve(Establishment establishment, List<String> rows);
+}
+
+/// Pharmacy → medicine, Grocery → BNPC, Restaurant → food, any other store
+/// → general goods. Always a suggestion.
 class BusinessTypeItemCategoryResolver implements ItemCategoryResolver {
   const BusinessTypeItemCategoryResolver();
 
+  static List<ItemCategory> categoriesFor(BusinessType type) => switch (type) {
+    BusinessType.pharmacy => const [ItemCategory.medicine],
+    BusinessType.grocery => const [ItemCategory.bnpc],
+    BusinessType.restaurant => const [ItemCategory.food],
+    BusinessType.other => const [ItemCategory.general],
+  };
+
   @override
-  List<ItemCategory> resolve(Establishment establishment, List<String> rows) =>
-      switch (establishment.businessType) {
-        BusinessType.pharmacy => const [ItemCategory.medicine],
-        BusinessType.grocery => const [ItemCategory.bnpc],
-        BusinessType.restaurant => const [ItemCategory.food],
-        BusinessType.retail => const [ItemCategory.general],
-        BusinessType.other => const [],
-      };
+  CategoryResolution resolve(Establishment establishment, List<String> rows) =>
+      CategoryResolution(
+        categoriesFor(establishment.businessType),
+        suggested: true,
+      );
 }
 
-/// Looks for item keywords printed on the receipt.
+/// Looks for item keywords printed on the receipt. Rows that are not items
+/// (totals, discounts, payment, tax and store details) are skipped. Finds
+/// nothing when no keyword matches.
 class KeywordItemCategoryResolver implements ItemCategoryResolver {
   const KeywordItemCategoryResolver();
 
+  static bool _isItemRow(String row) =>
+      !ReceiptPatterns.metaRow.hasMatch(row) &&
+      !ReceiptPatterns.discountLine.hasMatch(row) &&
+      !ReceiptPatterns.totalKeywords.any((k) => k.hasMatch(row)) &&
+      !ReceiptPatterns.grossKeywords.any((k) => k.hasMatch(row));
+
   @override
-  List<ItemCategory> resolve(Establishment establishment, List<String> rows) {
+  CategoryResolution resolve(Establishment establishment, List<String> rows) {
     final found = <ItemCategory>{};
     for (final row in rows) {
-      if (ReceiptPatterns.totalKeywords.any((k) => k.hasMatch(row)) ||
-          ReceiptPatterns.discountLine.hasMatch(row)) {
-        continue;
-      }
+      if (!_isItemRow(row)) continue;
       if (ReceiptPatterns.medicineKeywords.hasMatch(row)) {
         found.add(ItemCategory.medicine);
       }
@@ -48,8 +71,10 @@ class KeywordItemCategoryResolver implements ItemCategoryResolver {
         found.add(ItemCategory.food);
       }
     }
-    if (found.isEmpty) return const [ItemCategory.general];
-    return ItemCategory.values.where(found.contains).toList(growable: false);
+    return CategoryResolution(
+      ItemCategory.values.where(found.contains).toList(growable: false),
+      suggested: false,
+    );
   }
 }
 
@@ -61,19 +86,19 @@ class FallbackItemCategoryResolver implements ItemCategoryResolver {
   final ItemCategoryResolver fallback;
 
   @override
-  List<ItemCategory> resolve(Establishment establishment, List<String> rows) {
+  CategoryResolution resolve(Establishment establishment, List<String> rows) {
     final first = primary.resolve(establishment, rows);
-    return first.isNotEmpty ? first : fallback.resolve(establishment, rows);
+    return first.isEmpty ? fallback.resolve(establishment, rows) : first;
   }
 }
 
 final itemCategoryResolverProvider = Provider<ItemCategoryResolver>((ref) {
   return switch (AppConfig.itemCategorySource) {
+    ItemCategorySource.receiptKeywords => const FallbackItemCategoryResolver(
+      KeywordItemCategoryResolver(),
+      BusinessTypeItemCategoryResolver(),
+    ),
     ItemCategorySource.establishmentBusinessType =>
-      const FallbackItemCategoryResolver(
-        BusinessTypeItemCategoryResolver(),
-        KeywordItemCategoryResolver(),
-      ),
-    ItemCategorySource.receiptKeywords => const KeywordItemCategoryResolver(),
+      const BusinessTypeItemCategoryResolver(),
   };
 });

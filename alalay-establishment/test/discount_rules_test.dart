@@ -1,5 +1,5 @@
 import 'package:capstone_alalay/core/config/app_config.dart';
-import 'package:capstone_alalay/core/utils/date_format.dart';
+import 'package:capstone_alalay/core/utils/manila_time.dart';
 import 'package:capstone_alalay/features/receipt/domain/discount_rules.dart';
 import 'package:capstone_alalay/features/transactions/domain/discount_transaction.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,13 +21,39 @@ void main() {
       );
     });
 
-    test('only mixed receipts need review', () {
+    test('never assumes 20% when the receipt shows no rate', () {
+      expect(DiscountRules.classify(has5: false, has20: false), isNull);
+    });
+
+    test('mixed receipts need review; single-rate receipts do not', () {
       expect(
         DiscountRules.statusFor(DiscountType.mixed),
         ReceiptStatus.needsReview,
       );
       expect(DiscountRules.statusFor(DiscountType.twenty), ReceiptStatus.ok);
       expect(DiscountRules.statusFor(DiscountType.five), ReceiptStatus.ok);
+    });
+
+    test('typed values (unclear photo) need review', () {
+      expect(
+        DiscountRules.statusFor(DiscountType.twenty, typedByCashier: true),
+        ReceiptStatus.needsReview,
+      );
+      expect(
+        DiscountRules.statusFor(DiscountType.five, typedByCashier: true),
+        ReceiptStatus.needsReview,
+      );
+    });
+
+    test('more than one 20% line needs review', () {
+      expect(
+        DiscountRules.statusFor(DiscountType.twenty, twentyPercentLineCount: 2),
+        ReceiptStatus.needsReview,
+      );
+      expect(
+        DiscountRules.statusFor(DiscountType.twenty, twentyPercentLineCount: 1),
+        ReceiptStatus.ok,
+      );
     });
   });
 
@@ -47,6 +73,17 @@ void main() {
           newBnpcCentavos: 2500,
         ),
         isFalse,
+      );
+    });
+
+    test('the cap sent with the card check is used when present', () {
+      expect(
+        DiscountRules.exceedsBnpcWeeklyCap(
+          usedThisWeekCentavos: 0,
+          newBnpcCentavos: 6000,
+          capCentavos: 5000,
+        ),
+        isTrue,
       );
     });
 
@@ -102,7 +139,7 @@ void main() {
     List<RuleIssue> run({
       int total = 47000,
       int discount = 8393,
-      DiscountType type = DiscountType.twenty,
+      DiscountType? type = DiscountType.twenty,
       int twentyLines = 1,
       int usedBnpc = 0,
       int bnpcPortion = 0,
@@ -117,7 +154,8 @@ void main() {
       cardCount: cards,
     );
 
-    Iterable<String> codes(List<RuleIssue> issues) => issues.map((i) => i.code);
+    Iterable<RuleCode> codes(List<RuleIssue> issues) =>
+        issues.map((i) => i.code);
 
     test('a normal 20% receipt passes', () {
       expect(run(), isEmpty);
@@ -125,23 +163,31 @@ void main() {
 
     test('discount above total is blocking', () {
       final issues = run(total: 1000, discount: 2000);
-      expect(codes(issues), contains('discount_above_total'));
+      expect(codes(issues), contains(RuleCode.discountAboveTotal));
       expect(issues.first.severity, RuleSeverity.blocking);
     });
 
     test('missing values are blocking', () {
       expect(
         codes(run(total: 0, discount: 0)),
-        containsAll(['total_missing', 'discount_missing']),
+        containsAll([RuleCode.totalMissing, RuleCode.discountMissing]),
       );
     });
 
-    test('more than one 20% discount is blocking', () {
-      expect(codes(run(twentyLines: 2)), contains('single_twenty'));
+    test('typed values without a discount type are blocking', () {
+      final issues = run(type: null);
+      expect(codes(issues), [RuleCode.discountTypeMissing]);
+      expect(issues.single.blocking, isTrue);
+    });
+
+    test('more than one 20% line is a warning, not a block', () {
+      final issues = run(twentyLines: 2);
+      expect(codes(issues), [RuleCode.multipleTwenty]);
+      expect(issues.single.severity, RuleSeverity.warning);
     });
 
     test('more than one card is blocking', () {
-      expect(codes(run(cards: 2)), contains('single_card'));
+      expect(codes(run(cards: 2)), contains(RuleCode.singleCard));
     });
 
     test('BNPC cap overrun is only a warning', () {
@@ -153,35 +199,38 @@ void main() {
         bnpcPortion: 5000,
       );
       expect(issues, hasLength(1));
-      expect(issues.single.code, 'bnpc_cap');
+      expect(issues.single.code, RuleCode.bnpcCap);
       expect(issues.single.severity, RuleSeverity.warning);
     });
   });
 
-  group('week definition', () {
+  group('week definition (Monday to Sunday, Manila time)', () {
     test('week starts on AppConfig.weekStartsOn (Monday)', () {
-      // 25 Nov 2026 is a Wednesday.
+      expect(AppConfig.weekStartsOn, DateTime.monday);
+      // 25 Nov 2026 is a Wednesday; 15:00 in Manila is 07:00 UTC.
       expect(
-        AppDates.startOfWeek(DateTime(2026, 11, 25, 15)),
-        DateTime(2026, 11, 23),
+        ManilaTime.weekStartDay(DateTime.utc(2026, 11, 25, 7)),
+        DateTime.utc(2026, 11, 23),
       );
+      // 00:00 Monday in Manila is 16:00 UTC on Sunday.
       expect(
-        AppDates.startOfWeek(DateTime(2026, 11, 23)),
-        DateTime(2026, 11, 23),
+        ManilaTime.weekStartDay(DateTime.utc(2026, 11, 22, 16)),
+        DateTime.utc(2026, 11, 23),
       );
+      // 23:59 Sunday in Manila still belongs to the same week.
       expect(
-        AppDates.startOfWeek(DateTime(2026, 11, 29, 23, 59)),
-        DateTime(2026, 11, 23),
+        ManilaTime.weekStartDay(DateTime.utc(2026, 11, 29, 15, 59)),
+        DateTime.utc(2026, 11, 23),
       );
     });
 
     test('another start day can be configured', () {
       expect(
-        AppDates.startOfWeek(
-          DateTime(2026, 11, 25),
+        ManilaTime.weekStartDay(
+          DateTime.utc(2026, 11, 25, 7),
           weekStartsOn: DateTime.sunday,
         ),
-        DateTime(2026, 11, 22),
+        DateTime.utc(2026, 11, 22),
       );
     });
   });

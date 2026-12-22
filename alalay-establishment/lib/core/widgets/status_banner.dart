@@ -30,15 +30,17 @@ class StatusBanner extends StatelessWidget {
   const StatusBanner({
     super.key,
     required this.tone,
-    required this.title,
+    this.title,
     this.message,
     this.icon,
     this.action,
     this.liveRegion = false,
-  });
+  }) : assert(title != null || message != null);
 
   final BannerTone tone;
-  final String title;
+
+  /// Left out when the page title already says it (Check before saving).
+  final String? title;
   final String? message;
 
   /// Defaults to the tone's icon.
@@ -80,14 +82,15 @@ class StatusBanner extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: AppTextStyles.subtitle.copyWith(
-                      color: colors.foreground,
+                  if (title case final title?)
+                    Text(
+                      title,
+                      style: AppTextStyles.subtitle.copyWith(
+                        color: colors.foreground,
+                      ),
                     ),
-                  ),
                   if (message != null) ...[
-                    const SizedBox(height: 4),
+                    if (title != null) const SizedBox(height: 4),
                     Text(
                       message!,
                       style: AppTextStyles.body.copyWith(

@@ -9,8 +9,17 @@ import 'image_quality_checker.dart';
 import 'item_category_resolver.dart';
 import 'receipt_patterns.dart';
 
-const String kReceiptRetakeMessage =
-    'The receipt is not clear or complete. Retake the photo.';
+/// Why a receipt photo could not be read. The screen picks its advice from
+/// it.
+enum UnclearReason {
+  tooDark,
+  tooBright,
+  tooSmall,
+  unreadable,
+  notEnoughText,
+  valuesMissing,
+  discountAboveTotal,
+}
 
 sealed class ReceiptOcrOutcome {
   const ReceiptOcrOutcome();
@@ -21,9 +30,13 @@ final class OcrSuccess extends ReceiptOcrOutcome {
   final OcrResult result;
 }
 
-final class OcrNeedsRetake extends ReceiptOcrOutcome {
-  const OcrNeedsRetake([this.message = kReceiptRetakeMessage]);
-  final String message;
+/// The photo is not clear or complete enough. Amounts read from it are not
+/// trusted; [categories] (from what could be read, or from the store type)
+/// still helps when the cashier types the values.
+final class OcrUnclear extends ReceiptOcrOutcome {
+  const OcrUnclear(this.reason, {required this.categories});
+  final UnclearReason reason;
+  final CategoryResolution categories;
 }
 
 /// Reads a receipt photo on the device with ML Kit (Latin script). No image
@@ -34,12 +47,24 @@ class ReceiptOcrService {
   final ImageQualityChecker _quality;
   final ItemCategoryResolver _categoryResolver;
 
+  static UnclearReason _reasonFor(ImageQualityIssue issue) => switch (issue) {
+    ImageQualityIssue.tooDark => UnclearReason.tooDark,
+    ImageQualityIssue.tooBright => UnclearReason.tooBright,
+    ImageQualityIssue.tooSmall => UnclearReason.tooSmall,
+    ImageQualityIssue.unreadable => UnclearReason.unreadable,
+  };
+
   Future<ReceiptOcrOutcome> process(
     String imagePath,
     Establishment establishment,
   ) async {
     final quality = await _quality.checkImage(imagePath);
-    if (!quality.ok) return const OcrNeedsRetake();
+    if (!quality.ok) {
+      return OcrUnclear(
+        _reasonFor(quality.issue!),
+        categories: _categoryResolver.resolve(establishment, const []),
+      );
+    }
 
     final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     final RecognizedText recognized;
@@ -48,7 +73,10 @@ class ReceiptOcrService {
         InputImage.fromFilePath(imagePath),
       );
     } on PlatformException {
-      return const OcrNeedsRetake();
+      return OcrUnclear(
+        UnclearReason.unreadable,
+        categories: _categoryResolver.resolve(establishment, const []),
+      );
     } finally {
       await recognizer.close();
     }
@@ -64,24 +92,49 @@ class ReceiptOcrService {
             bottom: line.boundingBox.bottom,
           ),
     ];
-    if (!_quality.hasEnoughText(lines.length)) return const OcrNeedsRetake();
-
     final rows = ReceiptTextParser.groupIntoRows(lines);
+    return interpret(
+      rows,
+      lineCount: lines.length,
+      establishment: establishment,
+    );
+  }
+
+  /// Turns recognised rows into an outcome. Separate from [process] so it
+  /// can be tested without ML Kit.
+  ReceiptOcrOutcome interpret(
+    List<String> rows, {
+    required int lineCount,
+    required Establishment establishment,
+  }) {
+    final categories = _categoryResolver.resolve(establishment, rows);
+    if (!_quality.hasEnoughText(lineCount)) {
+      return OcrUnclear(UnclearReason.notEnoughText, categories: categories);
+    }
+
     final parsed = ReceiptTextParser.parse(
       rows,
       captureReceiptNumber: AppConfig.enableDuplicateReceiptCheck,
     );
-    final total = parsed.totalCentavos;
+    final purchase = parsed.purchaseCentavos;
     final discount = parsed.discountCentavos;
-    if (total == null || discount == null || discount > total) {
-      return const OcrNeedsRetake();
+    if (purchase == null || discount == null) {
+      return OcrUnclear(UnclearReason.valuesMissing, categories: categories);
+    }
+    if (discount > purchase) {
+      return OcrUnclear(
+        UnclearReason.discountAboveTotal,
+        categories: categories,
+      );
     }
 
     return OcrSuccess(
       OcrResult(
-        totalCentavos: total,
+        purchaseCentavos: purchase,
         discountCentavos: discount,
-        categories: _categoryResolver.resolve(establishment, rows),
+        purchaseEstimated: parsed.purchaseEstimated,
+        categories: categories.categories,
+        categoriesSuggested: categories.suggested,
         has5: parsed.has5,
         has20: parsed.has20,
         confidence: parsed.confidence,
@@ -122,7 +175,9 @@ class OcrLine {
 
 class ParsedReceipt {
   const ParsedReceipt({
-    this.totalCentavos,
+    this.purchaseCentavos,
+    this.amountDueCentavos,
+    this.purchaseEstimated = false,
     this.discountCentavos,
     this.has5 = false,
     this.has20 = false,
@@ -132,7 +187,15 @@ class ParsedReceipt {
     this.confidence = 0,
   });
 
-  final int? totalCentavos;
+  /// Purchase amount before discounts: the subtotal (or total sales, or a
+  /// plain TOTAL printed before the discount lines). When the receipt has
+  /// none, the amount due plus the discount, and [purchaseEstimated] is set.
+  final int? purchaseCentavos;
+
+  /// What the customer pays. Not the purchase amount minus the discount
+  /// when the VAT exemption applies, so the app never shows it as such.
+  final int? amountDueCentavos;
+  final bool purchaseEstimated;
   final int? discountCentavos;
   final bool has5;
   final bool has20;
@@ -193,8 +256,11 @@ abstract final class ReceiptTextParser {
     List<String> rows, {
     bool captureReceiptNumber = false,
   }) {
-    int? total;
-    var totalPriority = ReceiptPatterns.totalKeywords.length;
+    int? due;
+    var duePriority = ReceiptPatterns.totalKeywords.length;
+    int? grossBeforeDiscount;
+    int? plainTotalBeforeDiscount;
+    var discountSeen = false;
 
     final twentyAmounts = <int>[];
     var fiveSum = 0;
@@ -222,16 +288,27 @@ abstract final class ReceiptTextParser {
             ?.toUpperCase();
       }
 
-      // Total: the strongest keyword wins; on a tie the later line wins
-      // (the amount due is printed after the subtotal and discounts).
+      // Purchase amount: the first subtotal before any discount line.
+      if (!discountSeen &&
+          grossBeforeDiscount == null &&
+          ReceiptPatterns.grossKeywords.any((k) => k.hasMatch(row)) &&
+          !ReceiptPatterns.grossExclusions.hasMatch(row)) {
+        grossBeforeDiscount = amountOnOrAfter(i);
+      }
+
+      // Amount due: the strongest keyword wins; on a tie the later line wins
+      // (it is printed after the subtotal and discounts). A plain TOTAL
+      // before any discount line is the purchase amount.
       if (!ReceiptPatterns.totalExclusions.hasMatch(row)) {
         for (var p = 0; p < ReceiptPatterns.totalKeywords.length; p++) {
           if (!ReceiptPatterns.totalKeywords[p].hasMatch(row)) continue;
-          if (p <= totalPriority) {
-            final amount = amountOnOrAfter(i);
-            if (amount != null) {
-              total = amount;
-              totalPriority = p;
+          final amount = amountOnOrAfter(i);
+          if (amount != null) {
+            if (p == ReceiptPatterns.plainTotal && !discountSeen) {
+              plainTotalBeforeDiscount ??= amount;
+            } else if (p <= duePriority) {
+              due = amount;
+              duePriority = p;
             }
           }
           break;
@@ -244,6 +321,7 @@ abstract final class ReceiptTextParser {
           !ReceiptPatterns.totalKeywords.any((k) => k.hasMatch(row))) {
         final amount = amountOnOrAfter(i);
         if (amount == null || amount == 0) continue;
+        discountSeen = true;
         if (ReceiptPatterns.fivePercent.hasMatch(row)) {
           fiveFound = true;
           fiveSum += amount;
@@ -268,15 +346,33 @@ abstract final class ReceiptTextParser {
     final has20 = distinctTwenty.isNotEmpty;
     final discount = has20 || fiveFound ? twentySum + fiveSum : null;
 
-    var confidence = 0.0;
-    if (total != null) confidence += 0.45;
-    if (discount != null) confidence += 0.45;
-    if (total != null && discount != null && discount < total) {
-      confidence += 0.10;
+    var gross = grossBeforeDiscount ?? plainTotalBeforeDiscount;
+    // The purchase amount is never less than what is paid.
+    if (gross != null && due != null && due > gross) gross = null;
+
+    int? purchase;
+    var estimated = false;
+    if (gross != null) {
+      purchase = gross;
+    } else if (due != null && discount != null) {
+      purchase = due + discount;
+      estimated = true;
+    } else {
+      purchase = due;
     }
 
+    var confidence = 0.0;
+    if (purchase != null) confidence += 0.45;
+    if (discount != null) confidence += 0.45;
+    if (purchase != null && discount != null && discount < purchase) {
+      confidence += 0.10;
+    }
+    if (estimated) confidence -= 0.10;
+
     return ParsedReceipt(
-      totalCentavos: total,
+      purchaseCentavos: purchase,
+      amountDueCentavos: due,
+      purchaseEstimated: estimated,
       discountCentavos: discount,
       has5: fiveFound,
       has20: has20,

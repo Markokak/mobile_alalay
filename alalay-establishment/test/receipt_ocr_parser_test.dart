@@ -39,7 +39,10 @@ void main() {
         'CHANGE  113.93',
       ], captureReceiptNumber: true);
 
-      expect(r.totalCentavos, 38607);
+      // The purchase amount before the discount, not the amount due.
+      expect(r.purchaseCentavos, 47000);
+      expect(r.purchaseEstimated, isFalse);
+      expect(r.amountDueCentavos, 38607);
       expect(r.discountCentavos, 8393);
       expect(r.has20, isTrue);
       expect(r.has5, isFalse);
@@ -55,7 +58,8 @@ void main() {
         'BNPC 5% DISCOUNT  62.50',
         'TOTAL  1,187.50',
       ]);
-      expect(r.totalCentavos, 118750);
+      expect(r.purchaseCentavos, 125000);
+      expect(r.amountDueCentavos, 118750);
       expect(r.discountCentavos, 6250);
       expect(r.has5, isTrue);
       expect(r.has20, isFalse);
@@ -69,7 +73,8 @@ void main() {
         'BNPC 5% DISC  25.00',
         'AMOUNT DUE  1,775.00',
       ]);
-      expect(r.totalCentavos, 177500);
+      expect(r.purchaseCentavos, 200000);
+      expect(r.amountDueCentavos, 177500);
       expect(r.discountCentavos, 22500);
       expect(r.has5, isTrue);
       expect(r.has20, isTrue);
@@ -83,7 +88,40 @@ void main() {
         'TOTAL ITEMS  3',
         'TOTAL  200.00',
       ]);
-      expect(r.totalCentavos, 16000);
+      expect(r.amountDueCentavos, 16000);
+      // No subtotal: the purchase is the amount due plus the discount, and
+      // the cashier is asked to check it.
+      expect(r.purchaseCentavos, 20000);
+      expect(r.purchaseEstimated, isTrue);
+    });
+
+    test('a plain TOTAL before the discount lines is the purchase', () {
+      final r = ReceiptTextParser.parse(const [
+        'ITEM A  250.00',
+        'TOTAL  250.00',
+        'SC DISC 20%  41.67',
+        'AMOUNT DUE  208.33',
+      ]);
+      expect(r.purchaseCentavos, 25000);
+      expect(r.purchaseEstimated, isFalse);
+      expect(r.amountDueCentavos, 20833);
+      expect(r.discountCentavos, 4167);
+    });
+
+    test('BIR format: total sales, VAT line, SC/PWD discount, amount due', () {
+      final r = ReceiptTextParser.parse(const [
+        'TOTAL SALES (VAT INCLUSIVE)  470.00',
+        'LESS: VAT  50.36',
+        'LESS: SC/PWD DISCOUNT  83.93',
+        'AMOUNT DUE  335.71',
+      ]);
+      expect(r.purchaseCentavos, 47000);
+      // "LESS: VAT" is not a discount.
+      expect(r.discountCentavos, 8393);
+      expect(r.amountDueCentavos, 33571);
+      expect(r.has20, isTrue);
+      expect(r.purchaseEstimated, isFalse);
+      expect(r.confidence, 1.0);
     });
 
     test('label and amount printed on separate lines', () {
@@ -93,8 +131,10 @@ void main() {
         'TOTAL AMOUNT DUE',
         '₱ 386.07',
       ]);
-      expect(r.totalCentavos, 38607);
+      expect(r.amountDueCentavos, 38607);
       expect(r.discountCentavos, 8393);
+      expect(r.purchaseCentavos, 47000);
+      expect(r.purchaseEstimated, isTrue);
       expect(r.has20, isTrue);
     });
 
@@ -124,7 +164,7 @@ void main() {
         'TOTAL  470.00',
       ]);
       expect(r.discountCentavos, isNull);
-      expect(r.totalCentavos, 47000);
+      expect(r.purchaseCentavos, 47000);
     });
 
     test('incomplete receipt: no discount found', () {
@@ -132,7 +172,7 @@ void main() {
         'ITEM 1  100.00',
         'TOTAL  100.00',
       ]);
-      expect(r.totalCentavos, 10000);
+      expect(r.purchaseCentavos, 10000);
       expect(r.discountCentavos, isNull);
       expect(r.confidence, lessThan(1));
     });

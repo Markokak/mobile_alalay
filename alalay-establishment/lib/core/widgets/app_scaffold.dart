@@ -39,10 +39,19 @@ class AppScaffold extends StatelessWidget {
   /// keep it; full-screen camera views do not).
   final bool header;
 
+  /// From this text size up, [bottom] scrolls with the page instead of
+  /// staying fixed, so the buttons do not squeeze the content.
+  static const double _scrollBottomFromTextScale = 1.5;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final hasTitleRow = title != null || onBack != null;
+    final bottomScrolls =
+        scrollable &&
+        bottom != null &&
+        MediaQuery.textScalerOf(context).scale(16) >=
+            16 * _scrollBottomFromTextScale;
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -85,17 +94,29 @@ class AppScaffold extends StatelessWidget {
           Expanded(
             child: scrollable
                 ? SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
+                    padding: EdgeInsets.fromLTRB(
                       AppDimens.pagePadding,
                       16,
                       AppDimens.pagePadding,
-                      24,
+                      24 +
+                          (bottomScrolls
+                              ? MediaQuery.paddingOf(context).bottom
+                              : 0),
                     ),
-                    child: body,
+                    child: bottomScrolls
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              body,
+                              const SizedBox(height: 24),
+                              bottom!,
+                            ],
+                          )
+                        : body,
                   )
                 : body,
           ),
-          if (bottom != null)
+          if (bottom != null && !bottomScrolls)
             SafeArea(
               top: false,
               child: Padding(

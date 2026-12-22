@@ -129,8 +129,6 @@ final cashierListRepositoryProvider = Provider<CashierListRepository>(
 /// Thrown when a cashier-list edit is attempted without an active PIN token.
 class PinRequiredException implements Exception {
   const PinRequiredException();
-
-  String get userMessage => 'Enter the establishment PIN again.';
 }
 
 class CashierListNotifier extends AsyncNotifier<List<CashierName>> {

@@ -1,25 +1,28 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
-import '../../../core/network/api_client.dart';
-import '../../../core/storage/local_storage_service.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_text_styles.dart';
-import '../../../core/utils/date_format.dart';
+import '../../../core/router/app_router.dart';
+import '../../../core/utils/id_masker.dart';
+import '../../../core/utils/manila_time.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/card_type_badge.dart';
 import '../../../core/widgets/info_card.dart';
 import '../../../core/widgets/key_value_row.dart';
+import '../../../core/widgets/outlined_app_button.dart';
+import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/status_banner.dart';
+import '../../../l10n/l10n.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/transaction_repository.dart';
 import '../domain/discount_transaction.dart';
 
+/// One record: from the loaded list when it is there, otherwise from the
+/// API (or the copy saved on this phone when offline). Null when not found.
 final transactionDetailsProvider = FutureProvider.autoDispose
     .family<DiscountTransaction?, String>((ref, reference) async {
       final session = ref.watch(authSessionProvider);
@@ -36,191 +39,148 @@ final transactionDetailsProvider = FutureProvider.autoDispose
           .fetchOne(session.establishment.id, reference);
     });
 
-/// Read-only record of one transaction.
+/// Transaction details (design 17), with item categories, discount type and
+/// status added. The card number is masked.
 class TransactionDetailsScreen extends ConsumerWidget {
-  const TransactionDetailsScreen({super.key, required this.reference});
+  const TransactionDetailsScreen({
+    super.key,
+    required this.reference,
+    this.fromHome = false,
+  });
 
   final String reference;
 
+  /// Opened from Home, so the receipt photo opens under Home too.
+  final bool fromHome;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final details = ref.watch(transactionDetailsProvider(reference));
 
     return AppScaffold(
-      title: 'Transaction details',
+      title: l10n.detailsTitle,
       onBack: () => context.pop(),
       body: details.when(
-        loading: () => const Padding(
-          padding: EdgeInsets.all(40),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-        error: (e, _) => const StatusBanner(
-          tone: BannerTone.error,
-          title: 'Could not load this transaction.',
+        skipLoadingOnReload: true,
+        loading: () => const LoadingView(),
+        error: (e, _) => ErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(transactionDetailsProvider(reference)),
         ),
         data: (tx) => tx == null
-            ? const StatusBanner(
+            ? StatusBanner(
                 tone: BannerTone.info,
-                title: 'Transaction not found',
-                message:
-                    'It may belong to another establishment or be older '
-                    'than the saved history.',
+                icon: Icons.search_off,
+                title: l10n.detailsNotFoundTitle,
+                message: l10n.detailsNotFoundBody,
               )
-            : _Details(tx: tx),
+            : _Details(tx: tx, fromHome: fromHome),
       ),
     );
   }
 }
 
-class _Details extends ConsumerWidget {
-  const _Details({required this.tx});
+class _Details extends StatelessWidget {
+  const _Details({required this.tx, required this.fromHome});
+
   final DiscountTransaction tx;
+  final bool fromHome;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final needsReview = tx.receiptStatus == ReceiptStatus.needsReview;
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final name = AppConfig.showCardholderName ? tx.cardholderName : null;
+    final orNumber = tx.receiptNumber;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SelectableText(tx.reference, style: AppTextStyles.title),
-            if (needsReview)
-              AppBadge.needsReview()
-            else
-              const AppBadge(
-                label: 'Recorded',
-                background: AppColors.successBackground,
-                foreground: AppColors.successForeground,
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
+        if (tx.needsReview) ...[
+          StatusBanner(
+            tone: BannerTone.warning,
+            icon: Icons.flag_outlined,
+            title: l10n.receiptNeedsReview,
+            message: l10n.savedNeedsReviewBody,
+          ),
+          const SizedBox(height: 12),
+        ],
+        for (final flag in tx.flags) ...[
+          StatusBanner(
+            tone: BannerTone.info,
+            title: l10n.flagTitle(flag),
+            message: l10n.flagBody(flag),
+          ),
+          const SizedBox(height: 12),
+        ],
         InfoCard(
-          heading: 'Cardholder',
+          heading: tx.reference,
           child: Column(
             children: [
-              if (AppConfig.showCardholderName && tx.cardholderName != null)
-                KeyValueRow(label: 'Cardholder', value: tx.cardholderName!),
-              KeyValueRow(label: 'ID number', value: tx.cardholderId),
+              if (name != null)
+                KeyValueRow(label: l10n.resultCardholder, value: name),
               KeyValueRow(
-                label: 'Card type',
+                label: l10n.resultCardType,
                 valueWidget: CardTypeBadge(cardType: tx.cardType),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        InfoCard(
-          heading: 'Receipt',
-          child: Column(
-            children: [
               KeyValueRow(
-                label: 'Total',
+                label: l10n.resultCardNumber,
+                value: tx.cardholderId,
+                semanticValue: l10n.maskedNumberSemantics(
+                  IdMasker.visibleTail(tx.cardholderId),
+                ),
+              ),
+              const CardDivider(space: 8),
+              KeyValueRow(
+                label: l10n.labelPurchase,
                 value: Money.format(tx.totalCentavos),
               ),
               KeyValueRow(
-                label: 'Discount',
+                label: l10n.labelDiscount,
                 value: '− ${Money.format(tx.discountCentavos)}',
-                valueStyle: AppTextStyles.bodyStrong.copyWith(
-                  color: AppColors.successForeground,
-                ),
               ),
-              KeyValueRow(label: 'Discount type', value: tx.discountType.label),
               KeyValueRow(
-                label: 'Item categories',
-                value: tx.itemCategories.isEmpty
-                    ? '—'
-                    : tx.itemCategories.map((c) => c.label).join(', '),
+                label: l10n.labelDiscountType,
+                valueWidget: DiscountTypeBadge(type: tx.discountType),
               ),
-              KeyValueRow(label: 'Status', value: tx.receiptStatus.label),
               KeyValueRow(
-                label: 'Corrected by cashier',
-                value: tx.cashierCorrected ? 'Yes' : 'No',
+                label: l10n.labelCategories,
+                value: l10n.categories(tx.itemCategories),
               ),
-              if (tx.flags.isNotEmpty)
-                KeyValueRow(
-                  label: 'Flags',
-                  value: tx.flags.map(_flagLabel).join(', '),
-                ),
+              KeyValueRow(
+                label: l10n.labelStatus,
+                valueWidget: ReceiptStatusBadge(status: tx.receiptStatus),
+              ),
+              KeyValueRow(
+                label: l10n.labelValues,
+                value: tx.cashierCorrected
+                    ? l10n.valuesCorrected
+                    : l10n.valuesAsRead,
+              ),
+              const CardDivider(space: 8),
+              KeyValueRow(
+                label: l10n.labelDateTime,
+                value: ManilaTime.dateTime(tx.createdAt),
+              ),
+              KeyValueRow(label: l10n.labelCashier, value: tx.cashierName),
+              if (orNumber != null)
+                KeyValueRow(label: l10n.labelOrNumber, value: orNumber),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        InfoCard(
-          heading: 'Recorded',
-          child: Column(
-            children: [
-              KeyValueRow(label: 'Cashier', value: tx.cashierName),
-              KeyValueRow(
-                label: 'Date and time',
-                value: AppDates.dateTime(tx.createdAt),
+        if (tx.hasReceiptImage) ...[
+          const SizedBox(height: 16),
+          OutlinedAppButton(
+            label: l10n.detailsViewReceipt,
+            icon: Icons.receipt_long_outlined,
+            onPressed: () => unawaited(
+              context.push(
+                TransactionRoutes.receipt(tx.reference, fromHome: fromHome),
               ),
-            ],
-          ),
-        ),
-        if (tx.receiptImagePath != null) ...[
-          const SizedBox(height: 12),
-          InfoCard(
-            heading: 'Receipt photo',
-            child: _ReceiptPhoto(path: tx.receiptImagePath!),
+            ),
           ),
         ],
       ],
-    );
-  }
-
-  static String _flagLabel(String flag) => switch (flag) {
-    TransactionFlags.overBnpcWeeklyCap => 'Past weekly BNPC limit',
-    _ => flag,
-  };
-}
-
-class _ReceiptPhoto extends ConsumerWidget {
-  const _ReceiptPhoto({required this.path});
-  final String path;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    Widget image;
-    if (!path.startsWith('http') && File(path).existsSync()) {
-      image = Image.file(File(path), semanticLabel: 'Receipt photo');
-    } else if (path.startsWith('http') || path.startsWith('/')) {
-      final url = ref.read(apiClientProvider).resolve(path);
-      image = FutureBuilder<String?>(
-        future: ref.read(localStorageProvider).readSessionToken(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const SizedBox(
-              height: 120,
-              child: Center(child: CircularProgressIndicator()),
-            );
-          }
-          final token = snapshot.data;
-          return Image.network(
-            url,
-            semanticLabel: 'Receipt photo',
-            headers: token == null ? null : {'Authorization': 'Bearer $token'},
-            errorBuilder: (_, _, _) => Text(
-              'The photo could not be loaded.',
-              style: AppTextStyles.muted,
-            ),
-          );
-        },
-      );
-    } else {
-      image = Text(
-        'The photo is no longer on this device.',
-        style: AppTextStyles.muted,
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppDimens.radiusInput),
-      child: image,
     );
   }
 }

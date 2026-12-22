@@ -5,11 +5,10 @@ import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
 
 class ChoiceOption<T> {
-  const ChoiceOption(this.value, this.label, {this.icon});
+  const ChoiceOption(this.value, this.label);
 
   final T value;
   final String label;
-  final IconData? icon;
 }
 
 /// One-of-several choice drawn as joined segments (the Verify tabs, the
@@ -30,22 +29,24 @@ class ChoiceSegments<T> extends StatelessWidget {
 
   static const double _outer = 4;
   static const double _gap = 4;
-  static const double _hPad = 12;
-  static const double _iconSpace = 30;
+  static const double _hPad = 8;
 
   bool _fitsInRow(BuildContext context, double maxWidth) {
     final n = options.length;
     final segment = (maxWidth - 2 * _outer - (n - 1) * _gap) / n - 2 * _hPad;
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
+    // As the segment's Text draws it, with the inherited letter spacing.
+    final style = DefaultTextStyle.of(context).style
+        .merge(AppTextStyles.segment);
     for (final option in options) {
       final painter = TextPainter(
-        text: TextSpan(text: option.label, style: AppTextStyles.button),
+        text: TextSpan(text: option.label, style: style),
         textDirection: direction,
         textScaler: scaler,
         maxLines: 1,
       )..layout();
-      final width = painter.width + (option.icon == null ? 0 : _iconSpace);
+      final width = painter.width;
       painter.dispose();
       if (width > segment) return false;
     }
@@ -62,7 +63,6 @@ class ChoiceSegments<T> extends StatelessWidget {
           for (final option in options)
             _Segment(
               label: option.label,
-              icon: option.icon,
               selected: option.value == selected,
               onTap: () => onChanged(option.value),
             ),
@@ -103,18 +103,15 @@ class _Segment extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.icon,
   });
 
   final String label;
-  final IconData? icon;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final color = selected ? palette.onPrimary : palette.primary;
     return Semantics(
       button: true,
       selected: selected,
@@ -135,21 +132,12 @@ class _Segment extends StatelessWidget {
                   horizontal: ChoiceSegments._hPad,
                   vertical: 10,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 22, color: color),
-                      const SizedBox(width: 8),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: AppTextStyles.button.copyWith(color: color),
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.segment.copyWith(
+                    color: selected ? palette.onPrimary : palette.primary,
+                  ),
                 ),
               ),
             ),

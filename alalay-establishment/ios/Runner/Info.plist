@@ -31,8 +31,6 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>ALALAY uses the camera to scan the QR code on Senior Citizen and PWD cards and to photograph receipts.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>ALALAY lets you choose a receipt photo from your library when the camera cannot be used.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -70,5 +68,7 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<key>UIStatusBarHidden</key>
+	<false/>
 </dict>
 </plist>

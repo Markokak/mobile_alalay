@@ -43,4 +43,11 @@ abstract final class IdMasker {
     }
     return out.toString();
   }
+
+  /// The characters left visible at the end of a masked number, so a screen
+  /// reader can say "ends in 234" instead of reading every star.
+  static String visibleTail(String masked) {
+    final i = masked.lastIndexOf('*');
+    return i < 0 ? masked : masked.substring(i + 1);
+  }
 }

@@ -1,76 +1,35 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/utils/date_format.dart';
+import '../../../core/utils/clock.dart';
+import '../../../core/utils/manila_time.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_scaffold.dart';
-import '../../../core/widgets/card_type_badge.dart';
+import '../../../core/widgets/choice_segments.dart';
+import '../../../core/widgets/form_fields.dart';
+import '../../../core/widgets/key_value_row.dart';
 import '../../../core/widgets/outlined_app_button.dart';
-import '../../../core/widgets/status_banner.dart';
+import '../../../core/widgets/state_views.dart';
+import '../../../l10n/l10n.dart';
 import '../../verify/domain/cardholder.dart';
 import '../data/transaction_repository.dart';
 import '../domain/discount_transaction.dart';
+import '../domain/transaction_filters.dart';
+import 'widgets/transaction_tiles.dart';
 
-enum DateFilter {
-  all('All dates'),
-  today('Today'),
-  thisWeek('This week'),
-  last7('Last 7 days'),
-  last30('Last 30 days');
+enum HistoryTab { receipts, discounts }
 
-  const DateFilter(this.label);
-  final String label;
-
-  bool matches(DateTime dt, DateTime now) {
-    final today = AppDates.startOfDay(now);
-    return switch (this) {
-      DateFilter.all => true,
-      DateFilter.today => AppDates.isSameDay(dt, now),
-      DateFilter.thisWeek => !dt.isBefore(AppDates.startOfWeek(now)),
-      DateFilter.last7 => !dt.isBefore(
-        DateTime(today.year, today.month, today.day - 6),
-      ),
-      DateFilter.last30 => !dt.isBefore(
-        DateTime(today.year, today.month, today.day - 29),
-      ),
-    };
-  }
-}
-
-enum CardFilter {
-  all('All cards'),
-  sc('SC'),
-  pwd('PWD');
-
-  const CardFilter(this.label);
-  final String label;
-
-  bool matches(CardType t) => switch (this) {
-    CardFilter.all => true,
-    CardFilter.sc => t == CardType.sc,
-    CardFilter.pwd => t == CardType.pwd,
-  };
-}
-
-enum StatusFilter {
-  all('All statuses'),
-  ok('OK'),
-  needsReview('Needs review');
-
-  const StatusFilter(this.label);
-  final String label;
-
-  bool matches(ReceiptStatus s) => switch (this) {
-    StatusFilter.all => true,
-    StatusFilter.ok => s == ReceiptStatus.ok,
-    StatusFilter.needsReview => s == ReceiptStatus.needsReview,
-  };
-}
-
+/// Transactions (designs 14 and 15): the Receipts tab lists records with a
+/// receipt photo; the Discount History tab lists every discount by Manila
+/// day with date, card type and status filters.
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
 
@@ -79,375 +38,440 @@ class HistoryScreen extends ConsumerStatefulWidget {
 }
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
-  final _search = TextEditingController();
-  DateFilter _date = DateFilter.all;
-  CardFilter _card = CardFilter.all;
-  StatusFilter _status = StatusFilter.all;
+  HistoryTab _tab = HistoryTab.receipts;
+  final _receiptSearch = TextEditingController();
+  final _discountSearch = TextEditingController();
+  TransactionFilter _receiptFilter = const TransactionFilter();
+  TransactionFilter _discountFilter = const TransactionFilter();
 
   @override
   void dispose() {
-    _search.dispose();
+    _receiptSearch.dispose();
+    _discountSearch.dispose();
     super.dispose();
   }
 
-  List<DiscountTransaction> _apply(List<DiscountTransaction> items) {
-    final now = DateTime.now();
-    final q = _search.text.trim().toLowerCase();
-    return items.where((t) {
-      if (!_date.matches(t.createdAt, now)) return false;
-      if (!_card.matches(t.cardType)) return false;
-      if (!_status.matches(t.receiptStatus)) return false;
-      if (q.isEmpty) return true;
-      if (t.reference.toLowerCase().contains(q)) return true;
-      return AppConfig.showCardholderName &&
-          (t.cardholderName?.toLowerCase().contains(q) ?? false);
-    }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  bool get _receipts => _tab == HistoryTab.receipts;
+  TransactionFilter get _filter => _receipts ? _receiptFilter : _discountFilter;
+
+  void _setFilter(TransactionFilter f) => setState(() {
+    if (_receipts) {
+      _receiptFilter = f;
+    } else {
+      _discountFilter = f;
+    }
+  });
+
+  void _clearFilters() => setState(() {
+    if (_receipts) {
+      _receiptSearch.clear();
+      _receiptFilter = const TransactionFilter();
+    } else {
+      _discountSearch.clear();
+      _discountFilter = const TransactionFilter();
+    }
+  });
+
+  /// A bottom sheet with one choice per row; returns the chosen index.
+  Future<int?> _pickIndex(String title, List<String> labels, int selected) {
+    return showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) {
+        final palette = context.palette;
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: AppTextStyles.title.copyWith(
+                        color: palette.primary,
+                      ),
+                    ),
+                  ),
+                ),
+                for (var i = 0; i < labels.length; i++)
+                  Semantics(
+                    selected: i == selected,
+                    inMutuallyExclusiveGroup: true,
+                    button: true,
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).pop(i),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 56),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                i == selected
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_unchecked,
+                                color: i == selected
+                                    ? palette.primary
+                                    : palette.textSecondary,
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Text(
+                                  labels[i],
+                                  style: AppTextStyles.body.copyWith(
+                                    color: palette.text,
+                                    fontWeight: i == selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w400,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
-  Future<T?> _pick<T>(
-    String title,
-    List<T> values,
-    T current,
-    String Function(T) label,
-  ) {
-    return showModalBottomSheet<T>(
+  Future<void> _pickDates() async {
+    final l10n = context.l10n;
+    final current = _filter;
+    const presets = DatePreset.values;
+    final index = await _pickIndex(l10n.filterDatesTitle, [
+      for (final p in presets) _presetLabel(l10n, p),
+    ], presets.indexOf(current.dates.preset));
+    if (index == null || !mounted) return;
+    final preset = presets[index];
+    if (preset != DatePreset.custom) {
+      _setFilter(current.copyWith(dates: DateFilter(preset)));
+      return;
+    }
+    final today = ManilaTime.day(ref.read(clockProvider)());
+    DateTime local(DateTime d) => DateTime(d.year, d.month, d.day);
+    final range = await showDateRangePicker(
       context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(title, style: AppTextStyles.subtitle),
-            ),
-            for (final v in values)
-              ListTile(
-                minTileHeight: 52,
-                title: Text(label(v), style: AppTextStyles.body),
-                trailing: v == current
-                    ? const Icon(Icons.check, color: AppColors.primary)
-                    : null,
-                selected: v == current,
-                onTap: () => Navigator.of(context).pop(v),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
+      firstDate: DateTime(
+        today.year,
+        today.month,
+        today.day - AppConfig.historyWindowDays,
+      ),
+      lastDate: local(today),
+      initialDateRange: current.dates.preset == DatePreset.custom
+          ? DateTimeRange(
+              start: local(current.dates.from!),
+              end: local(current.dates.to!),
+            )
+          : null,
+    );
+    if (range == null || !mounted) return;
+    DateTime day(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+    _setFilter(
+      current.copyWith(
+        dates: DateFilter.custom(day(range.start), day(range.end)),
       ),
     );
   }
 
+  Future<void> _pickCardType() async {
+    final l10n = context.l10n;
+    final options = <CardType?>[null, CardType.sc, CardType.pwd];
+    final index = await _pickIndex(l10n.historyCardType, [
+      l10n.filterAll,
+      l10n.cardTypeSc,
+      l10n.cardTypePwdLong,
+    ], options.indexOf(_discountFilter.cardType));
+    if (index == null) return;
+    final type = options[index];
+    _setFilter(
+      _discountFilter.copyWith(cardType: type, clearCardType: type == null),
+    );
+  }
+
+  Future<void> _pickStatus() async {
+    final l10n = context.l10n;
+    final options = <ReceiptStatus?>[
+      null,
+      ReceiptStatus.ok,
+      ReceiptStatus.needsReview,
+    ];
+    final index = await _pickIndex(l10n.historyStatus, [
+      l10n.filterAll,
+      l10n.receiptRecorded,
+      l10n.receiptNeedsReview,
+    ], options.indexOf(_discountFilter.status));
+    if (index == null) return;
+    final status = options[index];
+    _setFilter(
+      _discountFilter.copyWith(status: status, clearStatus: status == null),
+    );
+  }
+
+  static String _presetLabel(AppLocalizations l10n, DatePreset p) =>
+      switch (p) {
+        DatePreset.all => l10n.filterAll,
+        DatePreset.today => l10n.filterToday,
+        DatePreset.last7 => l10n.filterLast7,
+        DatePreset.last30 => l10n.filterLast30,
+        DatePreset.custom => l10n.filterCustom,
+      };
+
+  String? _datesValue(AppLocalizations l10n, DateFilter dates) =>
+      switch (dates.preset) {
+        DatePreset.all => null,
+        DatePreset.custom =>
+          dates.from == dates.to
+              ? ManilaTime.calendarDate(dates.from!)
+              : '${ManilaTime.calendarDate(dates.from!)} – '
+                    '${ManilaTime.calendarDate(dates.to!)}',
+        final p => _presetLabel(l10n, p),
+      };
+
   @override
   Widget build(BuildContext context) {
-    final page = ref.watch(transactionsProvider);
-    final searchHint = AppConfig.showCardholderName
-        ? 'Name or reference'
-        : 'Reference';
+    final l10n = context.l10n;
+    final async = ref.watch(transactionsProvider);
+    final page = async.value;
+
+    final Widget content;
+    if (page == null && async.hasError) {
+      content = ErrorView(
+        error: async.error!,
+        onRetry: () => ref.invalidate(transactionsProvider),
+      );
+    } else if (page == null) {
+      content = const LoadingView();
+    } else {
+      content = RefreshIndicator(
+        onRefresh: () => ref.read(transactionsProvider.notifier).refresh(),
+        child: _buildList(context, page),
+      );
+    }
 
     return AppScaffold(
-      title: 'Transactions',
       scrollable: false,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: searchHint,
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        icon: const Icon(Icons.clear),
-                        onPressed: () => setState(_search.clear),
-                      ),
-              ),
+            padding: const EdgeInsets.fromLTRB(
+              AppDimens.pagePadding,
+              16,
+              AppDimens.pagePadding,
+              4,
             ),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                _FilterChip(
-                  label: _date.label,
-                  active: _date != DateFilter.all,
-                  onTap: () async {
-                    final v = await _pick(
-                      'Date',
-                      DateFilter.values,
-                      _date,
-                      (d) => d.label,
-                    );
-                    if (v != null) setState(() => _date = v);
-                  },
-                ),
-                const SizedBox(width: 8),
-                _FilterChip(
-                  label: _card.label,
-                  active: _card != CardFilter.all,
-                  onTap: () async {
-                    final v = await _pick(
-                      'Card type',
-                      CardFilter.values,
-                      _card,
-                      (c) => c.label,
-                    );
-                    if (v != null) setState(() => _card = v);
-                  },
-                ),
-                const SizedBox(width: 8),
-                _FilterChip(
-                  label: _status.label,
-                  active: _status != StatusFilter.all,
-                  onTap: () async {
-                    final v = await _pick(
-                      'Receipt status',
-                      StatusFilter.values,
-                      _status,
-                      (s) => s.label,
-                    );
-                    if (v != null) setState(() => _status = v);
-                  },
-                ),
+            child: ChoiceSegments<HistoryTab>(
+              options: [
+                ChoiceOption(HistoryTab.receipts, l10n.historyTabReceipts),
+                ChoiceOption(HistoryTab.discounts, l10n.historyTabDiscounts),
               ],
+              selected: _tab,
+              onChanged: (t) => setState(() => _tab = t),
             ),
           ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: page.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    const StatusBanner(
-                      tone: BannerTone.error,
-                      title: 'Could not load transactions.',
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedAppButton(
-                      label: 'Try again',
-                      icon: Icons.refresh,
-                      onPressed: () => ref.invalidate(transactionsProvider),
-                    ),
-                  ],
-                ),
-              ),
-              data: (data) => _HistoryList(
-                page: data,
-                items: _apply(data.items),
-                onRefresh: () =>
-                    ref.read(transactionsProvider.notifier).refresh(),
-              ),
-            ),
-          ),
+          Expanded(child: content),
         ],
       ),
     );
   }
-}
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
+  Widget _buildList(BuildContext context, TransactionPage page) {
+    final l10n = context.l10n;
+    final palette = context.palette;
+    final now = ref.watch(clockProvider)();
+    final filter = _filter;
+    final items = _receipts
+        ? filter.receipts(page.items, now)
+        : filter.discounts(page.items, now);
+    final anyAtAll = _receipts
+        ? page.items.any((t) => t.hasReceiptImage)
+        : page.items.isNotEmpty;
+    final stacked = useStackedRows(context);
+    final today = ManilaTime.day(now);
+    final yesterday = DateTime.utc(today.year, today.month, today.day - 1);
 
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Filter: $label',
-      excludeSemantics: true,
-      child: Material(
-        color: active ? AppColors.surfaceTint : AppColors.background,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: active ? AppColors.primary : AppColors.border,
-          ),
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    style: AppTextStyles.bodyStrong.copyWith(
-                      color: active ? AppColors.primary : AppColors.text,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.expand_more,
-                    size: 20,
-                    color: active ? AppColors.primary : AppColors.textMuted,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HistoryList extends StatelessWidget {
-  const _HistoryList({
-    required this.page,
-    required this.items,
-    required this.onRefresh,
-  });
-
-  final TransactionPage page;
-  final List<DiscountTransaction> items;
-  final Future<void> Function() onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    // Group by local day, newest first.
-    final groups = <DateTime, List<DiscountTransaction>>{};
-    for (final t in items) {
-      groups.putIfAbsent(AppDates.startOfDay(t.createdAt), () => []).add(t);
+    String dayLabel(DateTime day) {
+      if (day == today) return l10n.filterToday;
+      if (day == yesterday) return l10n.historyYesterday;
+      return ManilaTime.calendarDate(day);
     }
 
-    final children = <Widget>[
-      if (page.fromCache)
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: StatusBanner(
-            tone: BannerTone.warning,
-            title: 'Showing saved data',
-            message: 'ALALAY could not be reached. Pull down to try again.',
-          ),
-        ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-        child: Text(
-          '${items.length} ${items.length == 1 ? 'transaction' : 'transactions'}',
-          style: AppTextStyles.muted,
-        ),
-      ),
-      if (items.isEmpty)
-        Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            'No transactions match.',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.muted,
-          ),
-        ),
-      for (final entry in groups.entries) ...[
-        Container(
-          color: AppColors.surfaceTint,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: Semantics(
-            header: true,
-            child: Text(
-              '${AppDates.dayLabel(entry.key)} · '
-              '${Money.format(entry.value.fold<int>(0, (s, t) => s + t.discountCentavos))} discounts',
-              style: AppTextStyles.bodyStrong.copyWith(
-                color: AppColors.primary,
-              ),
-            ),
-          ),
-        ),
-        for (final t in entry.value) _TransactionRow(tx: t),
-      ],
-      const SizedBox(height: 24),
-    ];
+    void openDetails(DiscountTransaction t) =>
+        unawaited(context.push(TransactionRoutes.details(t.reference)));
+    void openReceipt(DiscountTransaction t) =>
+        unawaited(context.push(TransactionRoutes.receipt(t.reference)));
 
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: children,
+    final datesPicker = PickerField(
+      label: l10n.historyDateRange,
+      placeholder: l10n.filterAll,
+      value: _datesValue(l10n, filter.dates),
+      icon: Icons.calendar_month_outlined,
+      onTap: _pickDates,
+      onClear: () => _setFilter(filter.copyWith(dates: const DateFilter())),
+      clearTooltip: l10n.filterClear,
+    );
+
+    final search = TextField(
+      controller: _receipts ? _receiptSearch : _discountSearch,
+      onChanged: (q) => _setFilter(filter.copyWith(query: q)),
+      textInputAction: TextInputAction.search,
+      style: AppTextStyles.body.copyWith(color: palette.text),
+      decoration: InputDecoration(
+        hintText: _receipts
+            ? l10n.historySearchReceipts
+            : l10n.historySearchDiscounts,
+        prefixIcon: Icon(Icons.search, color: palette.textSecondary),
+        suffixIcon: filter.query.isEmpty
+            ? null
+            : IconButton(
+                tooltip: l10n.clearSearch,
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  (_receipts ? _receiptSearch : _discountSearch).clear();
+                  _setFilter(filter.copyWith(query: ''));
+                },
+              ),
       ),
     );
-  }
-}
 
-class _TransactionRow extends StatelessWidget {
-  const _TransactionRow({required this.tx});
-  final DiscountTransaction tx;
+    final filters = <Widget>[
+      datesPicker,
+      if (!_receipts) ...[
+        const SizedBox(height: 12),
+        if (stacked) ...[
+          _cardTypePicker(l10n),
+          const SizedBox(height: 12),
+          _statusPicker(l10n),
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _cardTypePicker(l10n)),
+              const SizedBox(width: 12),
+              Expanded(child: _statusPicker(l10n)),
+            ],
+          ),
+      ],
+    ];
 
-  @override
-  Widget build(BuildContext context) {
-    final title = AppConfig.showCardholderName && tx.cardholderName != null
-        ? tx.cardholderName!
-        : tx.cardholderId;
-    return InkWell(
-      onTap: () =>
-          context.push('/transactions/${Uri.encodeComponent(tx.reference)}'),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 72),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.border)),
+    final List<Widget> results;
+    if (items.isEmpty) {
+      final noMatch = anyAtAll && filter.isActive;
+      results = [
+        ListNotice(
+          text: noMatch
+              ? (_receipts ? l10n.receiptsNoMatch : l10n.historyNoMatch)
+              : (_receipts ? l10n.receiptsEmpty : l10n.historyEmpty),
+          icon: noMatch ? Icons.filter_alt_off_outlined : null,
         ),
-        child: Row(
+        if (noMatch) ...[
+          const SizedBox(height: 12),
+          OutlinedAppButton(
+            label: l10n.filterClear,
+            icon: Icons.filter_alt_off_outlined,
+            onPressed: _clearFilters,
+          ),
+        ],
+      ];
+    } else if (_receipts) {
+      results = [
+        GroupCard(
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppTextStyles.bodyStrong),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${AppDates.time(tx.createdAt)} · ${tx.reference}',
-                    style: AppTextStyles.muted,
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      CardTypeBadge(cardType: tx.cardType),
-                      if (tx.receiptStatus == ReceiptStatus.needsReview)
-                        AppBadge.needsReview(),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  Money.format(tx.totalCentavos),
-                  style: AppTextStyles.bodyStrong,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '− ${Money.format(tx.discountCentavos)}',
-                  style: AppTextStyles.bodyStrong.copyWith(
-                    color: AppColors.successForeground,
-                  ),
-                ),
-              ],
-            ),
+            for (final t in items)
+              ReceiptTile(tx: t, onTap: () => openReceipt(t)),
           ],
         ),
+      ];
+    } else {
+      results = [
+        for (final (day, dayItems) in groupByManilaDay(items)) ...[
+          GroupCard(
+            title: dayLabel(day),
+            trailing: l10n.historyDayTotal(
+              Money.format(
+                dayItems.fold<int>(0, (s, t) => s + t.discountCentavos),
+              ),
+            ),
+            children: [
+              for (final t in dayItems)
+                TransactionTile(tx: t, onTap: () => openDetails(t)),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+      ];
+    }
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimens.pagePadding,
+        12,
+        AppDimens.pagePadding,
+        24,
       ),
+      children: [
+        search,
+        const SizedBox(height: 12),
+        ...filters,
+        const SizedBox(height: 16),
+        if (page.error case final error?) ...[
+          StaleBanner(error: error, savedAt: page.savedAt),
+          const SizedBox(height: 12),
+        ],
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            _receipts
+                ? l10n.receiptCount(items.length)
+                : l10n.transactionCount(items.length),
+            style: AppTextStyles.body.copyWith(color: palette.textSecondary),
+          ),
+        ),
+        Text(
+          l10n.historyWindowNote(AppConfig.historyWindowDays),
+          style: AppTextStyles.caption.copyWith(color: palette.textSecondary),
+        ),
+        const SizedBox(height: 12),
+        ...results,
+      ],
+    );
+  }
+
+  Widget _cardTypePicker(AppLocalizations l10n) {
+    final type = _discountFilter.cardType;
+    return PickerField(
+      label: l10n.historyCardType,
+      placeholder: l10n.filterAll,
+      value: type == null ? null : l10n.cardTypeLong(type),
+      icon: Icons.badge_outlined,
+      onTap: _pickCardType,
+    );
+  }
+
+  Widget _statusPicker(AppLocalizations l10n) {
+    final status = _discountFilter.status;
+    return PickerField(
+      label: l10n.historyStatus,
+      placeholder: l10n.filterAll,
+      value: status == null ? null : l10n.receiptStatus(status),
+      icon: Icons.flag_outlined,
+      onTap: _pickStatus,
     );
   }
 }

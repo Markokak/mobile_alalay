@@ -3,12 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/widgets/alalay_header.dart';
+import '../../../core/widgets/form_fields.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/status_banner.dart';
+import '../../../l10n/l10n.dart';
 import '../data/auth_repository.dart';
+import 'widgets/auth_hero.dart';
 
+/// Sign-in, step 1 of 2: the establishment account. Step 2 is choosing the
+/// cashier on duty (SelectCashierScreen); the router moves on once the
+/// session is set.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -33,6 +39,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    final l10n = context.l10n;
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
     setState(() {
@@ -47,14 +54,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             password: _password.text,
             rememberMe: _remember,
           );
-      // The router redirects once the session is set.
+      // The router moves to step 2 once the session is set.
     } on ApiException catch (e) {
+      if (!mounted) return;
       setState(
         () => _error = switch (e) {
-          ApiException(code: 'ACCOUNT_SUSPENDED') => 'This store account is suspended. Contact your ALALAY administrator.',
-          ApiException(type: ApiErrorType.unauthorized) =>
-            'Wrong username or password.',
-          _ => e.userMessage,
+          ApiException(code: 'ACCOUNT_SUSPENDED') => l10n.signInSuspended,
+          ApiException(type: ApiErrorType.unauthorized) => l10n.signInWrong,
+          _ => l10n.apiError(e),
         },
       );
     } finally {
@@ -63,15 +70,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _forgotPassword() {
+    final l10n = context.l10n;
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Forgot password?'),
-        content: const Text('Contact your ALALAY administrator.'),
+        title: Text(l10n.forgotPassword),
+        content: Text(l10n.forgotPasswordBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
+            child: Text(l10n.ok),
           ),
         ],
       ),
@@ -80,54 +88,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final topInset = MediaQuery.paddingOf(context).top;
+    final l10n = context.l10n;
+    final palette = context.palette;
     return Scaffold(
+      backgroundColor: palette.background,
       body: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ClipPath(
-              clipper: WaveClipper(),
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: AppColors.heroGradient,
-                ),
-                padding: EdgeInsets.fromLTRB(24, topInset + 48, 24, 84),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 96,
-                      height: 96,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.volunteer_activism,
-                        size: 52,
-                        color: Colors.white,
-                        semanticLabel: 'ALALAY logo',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const AlalayLogo(size: 30),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Establishment app',
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.body.copyWith(color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            AuthHero(caption: l10n.signInStep(1, 2)),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimens.pagePadding + 12,
-                8,
-                AppDimens.pagePadding + 12,
-                32,
+              padding: EdgeInsets.fromLTRB(
+                AppDimens.pagePadding + 4,
+                4,
+                AppDimens.pagePadding + 4,
+                24 + MediaQuery.paddingOf(context).bottom,
               ),
               child: AutofillGroup(
                 child: Form(
@@ -137,84 +113,120 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text('Sign in', style: AppTextStyles.title),
+                        child: Text(
+                          l10n.signInTitle,
+                          style: AppTextStyles.headline.copyWith(
+                            color: palette.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.signInIntro,
+                        style: AppTextStyles.body.copyWith(
+                          color: palette.textSecondary,
+                        ),
                       ),
                       const SizedBox(height: 20),
                       if (_error != null) ...[
-                        StatusBanner(tone: BannerTone.error, title: _error!),
+                        StatusBanner(
+                          tone: BannerTone.error,
+                          title: l10n.signInFailedTitle,
+                          message: _error,
+                          liveRegion: true,
+                        ),
                         const SizedBox(height: 16),
                       ],
-                      TextFormField(
-                        controller: _username,
-                        enabled: !_busy,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.username],
-                        decoration: const InputDecoration(
-                          labelText: 'Establishment username',
-                          prefixIcon: Icon(Icons.person_outline),
+                      LabeledField(
+                        label: l10n.usernameLabel,
+                        child: TextFormField(
+                          controller: _username,
+                          enabled: !_busy,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.username],
+                          decoration: InputDecoration(
+                            hintText: l10n.usernameHint,
+                            prefixIcon: const Icon(Icons.storefront_outlined),
+                          ),
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? l10n.usernameRequired
+                              : null,
                         ),
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Enter the username.'
-                            : null,
                       ),
                       const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _password,
-                        enabled: !_busy,
-                        obscureText: _obscure,
-                        textInputAction: TextInputAction.done,
-                        autofillHints: const [AutofillHints.password],
-                        onFieldSubmitted: (_) => _submit(),
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            tooltip: _obscure
-                                ? 'Show password'
-                                : 'Hide password',
-                            icon: Icon(
-                              _obscure
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
+                      LabeledField(
+                        label: l10n.passwordLabel,
+                        child: TextFormField(
+                          controller: _password,
+                          enabled: !_busy,
+                          obscureText: _obscure,
+                          textInputAction: TextInputAction.done,
+                          autofillHints: const [AutofillHints.password],
+                          onFieldSubmitted: (_) => _submit(),
+                          decoration: InputDecoration(
+                            hintText: l10n.passwordHint,
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              tooltip: _obscure
+                                  ? l10n.showPassword
+                                  : l10n.hidePassword,
+                              icon: Icon(
+                                _obscure
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _obscure = !_obscure),
                             ),
-                            onPressed: () =>
-                                setState(() => _obscure = !_obscure),
                           ),
+                          validator: (v) => (v == null || v.isEmpty)
+                              ? l10n.passwordRequired
+                              : null,
                         ),
-                        validator: (v) => (v == null || v.isEmpty)
-                            ? 'Enter the password.'
-                            : null,
                       ),
                       const SizedBox(height: 8),
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () => setState(() => _remember = !_remember),
+                      MergeSemantics(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: _busy
+                              ? null
+                              : () => setState(() => _remember = !_remember),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
                             child: Row(
-                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Checkbox(
                                   value: _remember,
-                                  onChanged: (v) =>
-                                      setState(() => _remember = v ?? false),
+                                  onChanged: _busy
+                                      ? null
+                                      : (v) => setState(
+                                          () => _remember = v ?? false,
+                                        ),
                                 ),
-                                Text('Remember me', style: AppTextStyles.body),
-                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    l10n.rememberMe,
+                                    style: AppTextStyles.body,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                          TextButton(
-                            onPressed: _forgotPassword,
-                            child: const Text('Forgot password?'),
-                          ),
-                        ],
+                        ),
                       ),
-                      const SizedBox(height: 16),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _forgotPassword,
+                          child: Text(l10n.forgotPassword),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       PrimaryButton(
-                        label: 'Sign in',
+                        label: l10n.signInButton,
+                        icon: Icons.login,
                         loading: _busy,
                         onPressed: _submit,
                       ),
@@ -228,22 +240,4 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
     );
   }
-}
-
-/// Wavy bottom edge for the login hero.
-class WaveClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final h = size.height;
-    final w = size.width;
-    return Path()
-      ..lineTo(0, h - 50)
-      ..cubicTo(w * 0.25, h, w * 0.45, h - 70, w * 0.65, h - 35)
-      ..cubicTo(w * 0.8, h - 10, w * 0.9, h - 20, w, h - 45)
-      ..lineTo(w, 0)
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

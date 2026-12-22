@@ -8,19 +8,37 @@ import '../theme/app_text_styles.dart';
 /// A visible label above a field, as in the design. The label is not cut
 /// off at large text (it wraps), and screen readers still read it as the
 /// field's name. Buttons inside the field (show password, clear) keep their
-/// own labels.
+/// own labels. [labelTrailing] sits after the label (a "Changed by cashier"
+/// marker) and is read on its own.
 class LabeledField extends StatelessWidget {
-  const LabeledField({super.key, required this.label, required this.child});
+  const LabeledField({
+    super.key,
+    required this.label,
+    required this.child,
+    this.labelTrailing,
+  });
 
   final String label;
   final Widget child;
+  final Widget? labelTrailing;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ExcludeSemantics(child: FieldLabel(label)),
+        if (labelTrailing == null)
+          ExcludeSemantics(child: FieldLabel(label))
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ExcludeSemantics(child: FieldLabel(label)),
+              labelTrailing!,
+            ],
+          ),
         const SizedBox(height: 6),
         Semantics(label: label, child: child),
       ],
@@ -271,10 +289,12 @@ class AmountField extends StatelessWidget {
     this.onChanged,
     this.textInputAction = TextInputAction.next,
     this.focusNode,
+    this.labelTrailing,
   });
 
   final String label;
   final String? helper;
+  final Widget? labelTrailing;
   final TextEditingController controller;
   final FormFieldValidator<String>? validator;
   final bool enabled;
@@ -289,6 +309,7 @@ class AmountField extends StatelessWidget {
     final palette = context.palette;
     return LabeledField(
       label: label,
+      labelTrailing: labelTrailing,
       child: TextFormField(
         controller: controller,
         focusNode: focusNode,

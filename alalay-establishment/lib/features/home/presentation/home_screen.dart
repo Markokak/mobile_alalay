@@ -1,137 +1,152 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/utils/date_format.dart';
+import '../../../core/utils/clock.dart';
+import '../../../core/utils/manila_time.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/info_card.dart';
-import '../../../core/widgets/key_value_row.dart';
-import '../../../core/widgets/outlined_app_button.dart';
-import '../../../core/widgets/status_banner.dart';
+import '../../../core/widgets/initials_avatar.dart';
+import '../../../core/widgets/primary_button.dart';
+import '../../../core/widgets/state_views.dart';
+import '../../../l10n/l10n.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../auth/domain/auth_session.dart';
 import '../../cashier/data/cashier_list_repository.dart';
 import '../../transactions/data/transaction_repository.dart';
+import '../../transactions/domain/discount_transaction.dart';
+import '../../transactions/presentation/widgets/transaction_tiles.dart';
 import 'widgets/discount_trend_chart.dart';
 
+/// Home (design 02): the cashier on duty and the store, today's count and
+/// today's total discount, a large Verify card button, today's transactions
+/// and the 7-day chart. "Today" is the Manila day, whatever the phone's time
+/// zone. The total has no "20%" beside it: it can include 5% discounts.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final session = ref.watch(authSessionProvider);
     final cashier = ref.watch(currentCashierProvider);
-    final transactions = ref.watch(transactionsProvider);
-    final establishment = session?.establishment;
+    final async = ref.watch(transactionsProvider);
+    final now = ref.watch(clockProvider)();
+    final page = async.value;
+    final loading = page == null && async.isLoading;
+    final failed = page == null && async.hasError;
 
-    String orNotSet(String? v) => (v == null || v.isEmpty) ? 'Not set' : v;
+    final today = [
+      for (final t in page?.items ?? const <DiscountTransaction>[])
+        if (ManilaTime.isSameDay(t.createdAt, now)) t,
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final todayDiscount = today.fold<int>(
+      0,
+      (sum, t) => sum + t.discountCentavos,
+    );
+
+    Future<void> refresh() => ref.read(transactionsProvider.notifier).refresh();
+
+    final Widget todayList;
+    if (loading) {
+      todayList = const LoadingView();
+    } else if (failed) {
+      todayList = SectionError(
+        message: l10n.homeTodayError,
+        onRetry: () => ref.invalidate(transactionsProvider),
+      );
+    } else if (today.isEmpty) {
+      todayList = ListNotice(text: l10n.homeTodayEmpty);
+    } else {
+      todayList = GroupCard(
+        children: [
+          for (final t in today)
+            TransactionTile(
+              tx: t,
+              onTap: () => unawaited(
+                context.push(
+                  TransactionRoutes.details(t.reference, fromHome: true),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
 
     return AppScaffold(
       scrollable: false,
       body: RefreshIndicator(
-        onRefresh: () => ref.read(transactionsProvider.notifier).refresh(),
+        onRefresh: refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(
             AppDimens.pagePadding,
-            16,
+            20,
             AppDimens.pagePadding,
             24,
           ),
           children: [
-            InfoCard(
-              color: AppColors.surfaceTint,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    orNotSet(establishment?.name),
-                    style: AppTextStyles.title,
-                  ),
-                  const SizedBox(height: 6),
-                  KeyValueRow(
-                    label: 'Branch',
-                    value: orNotSet(establishment?.branch),
-                  ),
-                  KeyValueRow(
-                    label: 'Business type',
-                    value: establishment?.businessType.label ?? 'Not set',
-                  ),
-                  KeyValueRow(
-                    label: 'Cashier on duty',
-                    value: cashier?.name ?? '—',
-                  ),
-                ],
-              ),
+            _DutyCard(
+              cashierName: cashier?.name,
+              establishment: session?.establishment,
+            ),
+            const SizedBox(height: 20),
+            if (page?.error case final error?) ...[
+              StaleBanner(error: error, savedAt: page?.savedAt),
+              const SizedBox(height: 16),
+            ],
+            _StatCard(
+              label: l10n.homeTodayCount,
+              value: loading || failed ? '—' : '${today.length}',
+              caption: ManilaTime.date(now),
             ),
             const SizedBox(height: 16),
-            transactions.when(
-              loading: () => const _StatsRow(loading: true),
-              error: (e, _) => const StatusBanner(
-                tone: BannerTone.error,
-                title: 'Could not load transactions.',
-              ),
-              data: (page) {
-                final now = DateTime.now();
-                final today = page.items
-                    .where((t) => AppDates.isSameDay(t.createdAt, now))
-                    .toList();
-                final todayDiscount = today.fold<int>(
-                  0,
-                  (sum, t) => sum + t.discountCentavos,
-                );
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (page.fromCache) ...[
-                      const StatusBanner(
-                        tone: BannerTone.warning,
-                        title: 'Showing saved data',
-                        message: 'ALALAY could not be reached. Pull down to try again.',
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    _StatsRow(
-                      count: today.length,
-                      discountCentavos: todayDiscount,
-                    ),
-                    if (AppConfig.showHomeChart) ...[
-                      const SizedBox(height: 16),
-                      InfoCard(
-                        heading: 'Discounts per day, last 7 days',
-                        child: Builder(
-                          builder: (context) {
-                            final series = DailyDiscountSeries.lastDays(
-                              page.items,
-                            );
-                            if (series.isEmpty) {
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 24,
-                                ),
-                                child: Text(
-                                  'No discounts recorded in the last 7 days.',
-                                  style: AppTextStyles.muted,
-                                ),
-                              );
-                            }
-                            return DiscountTrendChart(series: series);
-                          },
-                        ),
-                      ),
-                    ],
-                  ],
-                );
-              },
+            _StatCard(
+              label: l10n.homeTodayDiscount,
+              value: loading || failed ? '—' : Money.format(todayDiscount),
+              caption: l10n.homeToday,
+              emphasize: true,
             ),
-            if (transactions.hasError) ...[
-              const SizedBox(height: 12),
-              OutlinedAppButton(
-                label: 'Try again',
-                icon: Icons.refresh,
-                onPressed: () => ref.invalidate(transactionsProvider),
+            const SizedBox(height: 20),
+            PrimaryButton(
+              label: l10n.homeVerifyCard,
+              icon: Icons.qr_code_scanner,
+              onPressed: () => context.go(VerifyRoutes.root),
+            ),
+            const SizedBox(height: 28),
+            SectionTitle(l10n.homeTodayCount),
+            const SizedBox(height: 12),
+            todayList,
+            if (AppConfig.showHomeChart && page != null) ...[
+              const SizedBox(height: 28),
+              InfoCard(
+                heading: l10n.homeChartTitle(AppConfig.homeChartDays),
+                child: Builder(
+                  builder: (context) {
+                    final series = DailyDiscountSeries.lastDays(
+                      page.items,
+                      now: now,
+                      days: AppConfig.homeChartDays,
+                    );
+                    if (series.isEmpty) {
+                      return Text(
+                        l10n.homeChartEmpty(AppConfig.homeChartDays),
+                        style: AppTextStyles.body.copyWith(
+                          color: context.palette.textSecondary,
+                        ),
+                      );
+                    }
+                    return DiscountTrendChart(series: series);
+                  },
+                ),
               ),
             ],
           ],
@@ -141,89 +156,137 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _StatsRow extends StatelessWidget {
-  const _StatsRow({
-    this.count = 0,
-    this.discountCentavos = 0,
-    this.loading = false,
-  });
+/// The cashier and store box at the top of Home. The design's lane and
+/// cashier ID are left out: the API has neither.
+class _DutyCard extends StatelessWidget {
+  const _DutyCard({required this.cashierName, required this.establishment});
 
-  final int count;
-  final int discountCentavos;
-  final bool loading;
+  final String? cashierName;
+  final Establishment? establishment;
 
   @override
   Widget build(BuildContext context) {
-    final cards = [
-      _StatCard(
-        label: "TODAY'S TRANSACTIONS",
-        value: loading ? '—' : '$count',
-        icon: Icons.receipt_long,
-      ),
-      _StatCard(
-        label: 'TOTAL DISCOUNTS TODAY',
-        value: loading ? '—' : Money.format(discountCentavos),
-        icon: Icons.savings_outlined,
-      ),
-    ];
-    // Stack the cards when large text would squeeze them.
-    final scaled = MediaQuery.textScalerOf(context).scale(14) > 20;
-    if (scaled) {
-      return Column(children: [cards[0], const SizedBox(height: 12), cards[1]]);
-    }
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: cards[0]),
-          const SizedBox(width: 12),
-          Expanded(child: cards[1]),
-        ],
+    final l10n = context.l10n;
+    final palette = context.palette;
+    final est = establishment;
+    final store = est == null
+        ? null
+        : [
+            est.name,
+            if (est.branch.isNotEmpty) est.branch,
+            if (est.branchCode.isNotEmpty) est.branchCode,
+          ].join(' · ');
+    final name = cashierName ?? l10n.notSet;
+
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(AppDimens.cardPadding),
+        decoration: BoxDecoration(
+          color: palette.tint,
+          borderRadius: BorderRadius.circular(AppDimens.radiusCard),
+        ),
+        child: Row(
+          children: [
+            InitialsAvatar(name: name),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: AppTextStyles.title.copyWith(color: palette.text),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    l10n.homeOnDuty,
+                    style: AppTextStyles.body.copyWith(
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                  if (store != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      store,
+                      style: AppTextStyles.body.copyWith(
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
+/// A tinted figure card of the design: an upper-case label, a large value
+/// and a caption (today's date, or "Today").
 class _StatCard extends StatelessWidget {
   const _StatCard({
     required this.label,
     required this.value,
-    required this.icon,
+    required this.caption,
+    this.emphasize = false,
   });
 
   final String label;
   final String value;
-  final IconData icon;
+  final String caption;
+
+  /// The value in the primary color (the discount total).
+  final bool emphasize;
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Semantics(
-      label: '$label: $value',
+      container: true,
+      label: '$label: $value. $caption',
       excludeSemantics: true,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
         decoration: BoxDecoration(
-          gradient: AppColors.heroGradient,
+          color: palette.tint,
           borderRadius: BorderRadius.circular(AppDimens.radiusCard),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: Colors.white, size: 26),
-            const SizedBox(height: 12),
-            Text(
-              label,
-              style: AppTextStyles.label.copyWith(color: Colors.white),
-            ),
-            const SizedBox(height: 6),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                style: AppTextStyles.statValue.copyWith(color: Colors.white),
-              ),
+            OverlineLabel(label),
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 16,
+              runSpacing: 6,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    style: AppTextStyles.statValue.copyWith(
+                      color: emphasize ? palette.primary : palette.text,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    caption,
+                    style: AppTextStyles.subtitle.copyWith(
+                      color: palette.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

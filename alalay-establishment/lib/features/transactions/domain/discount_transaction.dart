@@ -90,27 +90,34 @@ class DiscountTransaction {
   bool get hasReceiptImage =>
       receiptImagePath != null && receiptImagePath!.isNotEmpty;
 
+  /// True for a photo the API serves (`/v1/transactions/:ref/receipt-image`
+  /// or a full URL); false for a file kept on this phone.
+  static bool isServerImagePath(String path) =>
+      path.startsWith('http') || path.contains('/transactions/');
+
   bool get needsReview => receiptStatus == ReceiptStatus.needsReview;
 
-  DiscountTransaction copyWith({String? receiptImagePath, String? cardholderId}) =>
-      DiscountTransaction(
-        reference: reference,
-        cardholderId: cardholderId ?? this.cardholderId,
-        cardType: cardType,
-        establishmentId: establishmentId,
-        cashierName: cashierName,
-        createdAt: createdAt,
-        totalCentavos: totalCentavos,
-        discountCentavos: discountCentavos,
-        discountType: discountType,
-        itemCategories: itemCategories,
-        receiptStatus: receiptStatus,
-        cashierCorrected: cashierCorrected,
-        flags: flags,
-        cardholderName: cardholderName,
-        receiptImagePath: receiptImagePath ?? this.receiptImagePath,
-        receiptNumber: receiptNumber,
-      );
+  DiscountTransaction copyWith({
+    String? receiptImagePath,
+    String? cardholderId,
+  }) => DiscountTransaction(
+    reference: reference,
+    cardholderId: cardholderId ?? this.cardholderId,
+    cardType: cardType,
+    establishmentId: establishmentId,
+    cashierName: cashierName,
+    createdAt: createdAt,
+    totalCentavos: totalCentavos,
+    discountCentavos: discountCentavos,
+    discountType: discountType,
+    itemCategories: itemCategories,
+    receiptStatus: receiptStatus,
+    cashierCorrected: cashierCorrected,
+    flags: flags,
+    cardholderName: cardholderName,
+    receiptImagePath: receiptImagePath ?? this.receiptImagePath,
+    receiptNumber: receiptNumber,
+  );
 
   factory DiscountTransaction.fromJson(Map<String, dynamic> json) {
     final receiptNumber = json['receiptNumber'];

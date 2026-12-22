@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_palette.dart';
@@ -34,55 +36,80 @@ class KeyValueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final labelText = Text(
-      label,
-      style:
-          labelStyle ??
-          AppTextStyles.body.copyWith(color: palette.textSecondary),
-    );
+    final resolvedLabelStyle =
+        labelStyle ?? AppTextStyles.body.copyWith(color: palette.textSecondary);
+    final labelText = Text(label, style: resolvedLabelStyle);
     final style =
         valueStyle ?? AppTextStyles.value.copyWith(color: palette.text);
 
-    final Widget row;
-    if (useStackedRows(context)) {
-      row = Padding(
-        padding: padding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            labelText,
-            const SizedBox(height: 2),
-            valueWidget ?? Text(value!, style: style),
-          ],
-        ),
-      );
-    } else {
-      row = Padding(
-        padding: padding,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(child: labelText),
-            const SizedBox(width: 12),
-            Flexible(
-              flex: 2,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child:
-                    valueWidget ??
-                    Text(value!, textAlign: TextAlign.end, style: style),
-              ),
+    Widget stacked() => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        labelText,
+        const SizedBox(height: 2),
+        valueWidget ?? Text(value!, style: style),
+      ],
+    );
+
+    final row = Padding(
+      padding: padding,
+      child: useStackedRows(context)
+          ? stacked()
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                // The value takes the width it needs, up to two thirds of
+                // the row, and the label gets the rest. A word of the label
+                // is never split: when the longest one does not fit beside
+                // the value, the label goes above the value instead.
+                const gap = 12.0;
+                final available = constraints.maxWidth - gap;
+                final valueMax = math.min(
+                  available * 2 / 3,
+                  available - _longestWordWidth(context, resolvedLabelStyle),
+                );
+                if (valueMax < available / 3) return stacked();
+                return Row(
+                  children: [
+                    Expanded(child: labelText),
+                    const SizedBox(width: gap),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: valueMax),
+                      child:
+                          valueWidget ??
+                          Text(value!, textAlign: TextAlign.end, style: style),
+                    ),
+                  ],
+                );
+              },
             ),
-          ],
-        ),
-      );
-    }
+    );
     if (semanticValue == null) return row;
     return Semantics(
       label: '$label: $semanticValue',
       excludeSemantics: true,
       child: row,
     );
+  }
+
+  double _longestWordWidth(BuildContext context, TextStyle style) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    // As the label's Text draws it: merged with the inherited style, which
+    // brings the theme's letter spacing.
+    final effective = DefaultTextStyle.of(context).style.merge(style);
+    var longest = 0.0;
+    for (final word in label.split(RegExp(r'\s+'))) {
+      if (word.isEmpty) continue;
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: effective),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      longest = math.max(longest, painter.width.ceilToDouble() + 1);
+      painter.dispose();
+    }
+    return longest;
   }
 }
 

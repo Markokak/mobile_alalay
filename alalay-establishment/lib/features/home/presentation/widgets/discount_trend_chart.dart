@@ -3,18 +3,20 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/utils/date_format.dart';
+import '../../../../core/utils/manila_time.dart';
 import '../../../../core/utils/money.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../transactions/domain/discount_transaction.dart';
 import '../../../verify/domain/cardholder.dart';
 
-/// Daily discount totals per card type. Computed from recorded transactions
-/// only; no projections.
+/// Daily discount totals per card type over the last [days] Manila days.
+/// Counts recorded transactions only; no projections.
 class DailyDiscountSeries {
   const DailyDiscountSeries(this.days, this.sc, this.pwd);
 
+  /// Manila calendar days (date-only UTC values), oldest first.
   final List<DateTime> days;
   final List<int> sc;
   final List<int> pwd;
@@ -23,19 +25,18 @@ class DailyDiscountSeries {
 
   factory DailyDiscountSeries.lastDays(
     List<DiscountTransaction> items, {
+    required DateTime now,
     int days = 7,
-    DateTime? now,
   }) {
-    final today = AppDates.startOfDay(now ?? DateTime.now());
+    final today = ManilaTime.day(now);
     final dayList = [
       for (var i = days - 1; i >= 0; i--)
-        DateTime(today.year, today.month, today.day - i),
+        DateTime.utc(today.year, today.month, today.day - i),
     ];
     final sc = List<int>.filled(days, 0);
     final pwd = List<int>.filled(days, 0);
     for (final t in items) {
-      final day = AppDates.startOfDay(t.createdAt);
-      final index = dayList.indexWhere((d) => d == day);
+      final index = dayList.indexOf(ManilaTime.day(t.createdAt));
       if (index == -1) continue;
       if (t.cardType == CardType.sc) {
         sc[index] += t.discountCentavos;
@@ -47,6 +48,9 @@ class DailyDiscountSeries {
   }
 }
 
+/// Line chart of [DailyDiscountSeries]. Senior Citizen is a solid line and
+/// PWD a dashed one, with a legend, so the lines never differ by color
+/// alone. Screen readers get the values day by day.
 class DiscountTrendChart extends StatelessWidget {
   const DiscountTrendChart({super.key, required this.series});
 
@@ -54,30 +58,38 @@ class DiscountTrendChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = context.palette;
+    final scColor = palette.success;
+    final pwdColor = palette.warning;
     final maxCentavos = [...series.sc, ...series.pwd].fold<int>(0, math.max);
     final maxY = maxCentavos == 0 ? 100.0 : (maxCentavos / 100) * 1.2;
+    final axisStyle = AppTextStyles.caption.copyWith(
+      color: palette.textSecondary,
+    );
 
     List<FlSpot> spots(List<int> values) => [
       for (var i = 0; i < values.length; i++)
         FlSpot(i.toDouble(), values[i] / 100),
     ];
 
-    final semantic = StringBuffer('Discounts per day, last 7 days. ');
-    for (var i = 0; i < series.days.length; i++) {
-      semantic.write(
-        '${AppDates.weekday(series.days[i])}: '
-        'SC ${Money.format(series.sc[i])}, PWD ${Money.format(series.pwd[i])}. ',
-      );
-    }
+    final semantic = [
+      for (var i = 0; i < series.days.length; i++)
+        l10n.homeChartDay(
+          ManilaTime.calendarDate(series.days[i]),
+          Money.format(series.sc[i]),
+          Money.format(series.pwd[i]),
+        ),
+    ].join(' ');
 
-    return Semantics(
-      label: semantic.toString(),
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 190,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          label: semantic,
+          excludeSemantics: true,
+          child: SizedBox(
+            height: 200,
             child: LineChart(
               LineChartData(
                 minX: 0,
@@ -87,8 +99,10 @@ class DiscountTrendChart extends StatelessWidget {
                 gridData: FlGridData(
                   drawVerticalLine: false,
                   horizontalInterval: maxY / 4,
-                  getDrawingHorizontalLine: (_) =>
-                      const FlLine(color: AppColors.border, strokeWidth: 1),
+                  getDrawingHorizontalLine: (_) => FlLine(
+                    color: palette.border.withValues(alpha: 0.4),
+                    strokeWidth: 1,
+                  ),
                 ),
                 borderData: FlBorderData(show: false),
                 titlesData: FlTitlesData(
@@ -97,17 +111,11 @@ class DiscountTrendChart extends StatelessWidget {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 44,
+                      reservedSize: 52,
                       interval: maxY / 4,
                       getTitlesWidget: (value, meta) => SideTitleWidget(
                         meta: meta,
-                        child: Text(
-                          '₱${value.round()}',
-                          style: AppTextStyles.badge.copyWith(
-                            color: AppColors.textMuted,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
+                        child: Text('₱${value.round()}', style: axisStyle),
                       ),
                     ),
                   ),
@@ -115,7 +123,7 @@ class DiscountTrendChart extends StatelessWidget {
                     sideTitles: SideTitles(
                       showTitles: true,
                       interval: 1,
-                      reservedSize: 28,
+                      reservedSize: 32,
                       getTitlesWidget: (value, meta) {
                         final i = value.round();
                         if (i < 0 || i >= series.days.length) {
@@ -124,11 +132,8 @@ class DiscountTrendChart extends StatelessWidget {
                         return SideTitleWidget(
                           meta: meta,
                           child: Text(
-                            AppDates.weekday(series.days[i]),
-                            style: AppTextStyles.badge.copyWith(
-                              color: AppColors.textMuted,
-                              fontWeight: FontWeight.w500,
-                            ),
+                            ManilaTime.weekdayShort(series.days[i]),
+                            style: axisStyle,
                           ),
                         );
                       },
@@ -137,11 +142,11 @@ class DiscountTrendChart extends StatelessWidget {
                 ),
                 lineTouchData: LineTouchData(
                   touchTooltipData: LineTouchTooltipData(
-                    getTooltipColor: (_) => AppColors.text,
+                    getTooltipColor: (_) => palette.text,
                     getTooltipItems: (spots) => [
                       for (final s in spots)
                         LineTooltipItem(
-                          '${s.barIndex == 0 ? 'SC' : 'PWD'} '
+                          '${s.barIndex == 0 ? l10n.cardTypeSc : l10n.cardTypePwd} '
                           '${Money.format((s.y * 100).round())}',
                           AppTextStyles.badge.copyWith(color: Colors.white),
                         ),
@@ -151,16 +156,14 @@ class DiscountTrendChart extends StatelessWidget {
                 lineBarsData: [
                   LineChartBarData(
                     spots: spots(series.sc),
-                    color: AppColors.scForeground,
+                    color: scColor,
                     barWidth: 3,
-                    isCurved: false,
                     dotData: const FlDotData(show: true),
                   ),
                   LineChartBarData(
                     spots: spots(series.pwd),
-                    color: AppColors.pwdForeground,
+                    color: pwdColor,
                     barWidth: 3,
-                    isCurved: false,
                     dashArray: const [6, 4],
                     dotData: const FlDotData(show: true),
                   ),
@@ -168,24 +171,23 @@ class DiscountTrendChart extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          const Wrap(
+        ),
+        const SizedBox(height: 12),
+        ExcludeSemantics(
+          child: Wrap(
             spacing: 20,
             runSpacing: 8,
             children: [
+              _LegendItem(label: l10n.cardTypeSc, color: scColor),
               _LegendItem(
-                label: 'Senior Citizen',
-                color: AppColors.scForeground,
-              ),
-              _LegendItem(
-                label: 'PWD',
-                color: AppColors.pwdForeground,
+                label: l10n.cardTypePwd,
+                color: pwdColor,
                 dashed: true,
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -217,10 +219,16 @@ class _LegendItem extends StatelessWidget {
                     (_) => Container(width: 6, height: 3, color: color),
                   ),
                 )
-              : Container(color: color),
+              : ColoredBox(color: color),
         ),
         const SizedBox(width: 8),
-        Text(label, style: AppTextStyles.body),
+        // Wraps instead of running off a narrow screen with large text.
+        Flexible(
+          child: Text(
+            label,
+            style: AppTextStyles.body.copyWith(color: context.palette.text),
+          ),
+        ),
       ],
     );
   }
