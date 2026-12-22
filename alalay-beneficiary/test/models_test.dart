@@ -1,15 +1,23 @@
 import 'package:alalay_beneficiary/core/network/page_result.dart';
 import 'package:alalay_beneficiary/features/announcements/domain/announcement.dart';
 import 'package:alalay_beneficiary/features/auth/domain/beneficiary_session.dart';
+import 'package:alalay_beneficiary/features/establishments/domain/business_type.dart';
+import 'package:alalay_beneficiary/features/establishments/domain/participating_establishment.dart';
 import 'package:alalay_beneficiary/features/profile/domain/bnpc_week.dart';
 import 'package:alalay_beneficiary/features/profile/domain/card_type.dart';
 import 'package:alalay_beneficiary/features/profile/domain/cardholder_profile.dart';
+import 'package:alalay_beneficiary/features/settings/domain/app_settings.dart';
 import 'package:alalay_beneficiary/features/transactions/domain/beneficiary_transaction.dart';
+import 'package:alalay_beneficiary/features/transactions/domain/savings_summary.dart';
+import 'package:alalay_beneficiary/l10n/l10n.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fixtures.dart';
 
 void main() {
+  final en = lookupAppLocalizations(const Locale('en'));
+
   group('LoginResponse / AuthSession', () {
     test('reads the claim and login answer', () {
       final login = LoginResponse.fromJson(loginJson());
@@ -57,7 +65,8 @@ void main() {
     test('PWD card type', () {
       final p = CardholderProfile.fromJson(profileJson(cardType: 'pwd'));
       expect(p.cardType, CardType.pwd);
-      expect(p.cardType.shortLabel, 'PWD');
+      expect(en.cardType(p.cardType), 'PWD');
+      expect(en.office(p.cardType), 'PDAO');
     });
 
     test('an unmasked ID from the server is masked before display', () {
@@ -112,7 +121,8 @@ void main() {
       final t = BeneficiaryTransaction.fromJson(transactionJson());
       expect(t.reference, 'ALY-26-0000042');
       expect(t.establishment?.name, 'Botika Demo');
-      expect(t.establishment?.businessTypeLabel, 'Pharmacy');
+      expect(t.establishment?.businessType, BusinessType.pharmacy);
+      expect(en.businessType(t.establishment!.businessType), 'Pharmacy');
       expect(t.discountType, DiscountType.twenty);
       expect(t.paidCentavos, 100040);
       expect(t.receiptStatus, ReceiptStatus.ok);
@@ -133,7 +143,7 @@ void main() {
 
   test('Announcement', () {
     final a = Announcement.fromJson(announcementJson());
-    expect(a.sourceLabel, 'OSCA');
+    expect(en.announcementSource(a.source), 'OSCA');
     expect(a.barangay, isNull);
     expect(Announcement.fromJson(a.toJson()).title, a.title);
   });
@@ -147,5 +157,109 @@ void main() {
     }, BeneficiaryTransaction.fromJson);
     expect(page.items, hasLength(1));
     expect(page.hasMore, isTrue);
+  });
+
+  group('card expiry and state', () {
+    CardholderProfile card({
+      String status = 'active',
+      String? expiryDate,
+      bool expired = false,
+    }) => CardholderProfile.fromJson(
+      profileJson(status: status, expiryDate: expiryDate, expired: expired),
+    );
+
+    test('no expiry date means the card does not expire', () {
+      final p = card();
+      expect(p.expiryDate, isNull);
+      expect(p.isExpired(DateTime.utc(2099)), isFalse);
+      expect(p.state(DateTime.utc(2099)), CardState.valid);
+    });
+
+    test('valid through the end of the expiry date in Manila', () {
+      final p = card(expiryDate: '2026-12-31');
+      expect(p.expiryDate, DateTime.utc(2026, 12, 31));
+      // 31 Dec 23:59 Manila = 31 Dec 15:59 UTC.
+      expect(p.state(DateTime.utc(2026, 12, 31, 15, 59)), CardState.valid);
+      // 1 Jan 00:00 Manila = 31 Dec 16:00 UTC.
+      expect(p.state(DateTime.utc(2026, 12, 31, 16)), CardState.expired);
+    });
+
+    test('the server flag wins', () {
+      final p = card(expiryDate: '2099-01-01', expired: true);
+      expect(p.state(DateTime.utc(2026, 1, 1)), CardState.expired);
+    });
+
+    test('inactive comes before expired', () {
+      final p = card(status: 'inactive', expiryDate: '2020-01-01');
+      expect(p.state(DateTime.utc(2026, 1, 1)), CardState.inactive);
+    });
+
+    test('expiry survives the offline cache', () {
+      final p = card(expiryDate: '2030-06-15', expired: false);
+      final again = CardholderProfile.fromJson(p.toJson());
+      expect(again.expiryDate, DateTime.utc(2030, 6, 15));
+      expect(again.expiredOnServer, isFalse);
+    });
+
+    test('a malformed date is treated as missing, not guessed', () {
+      expect(card(expiryDate: '31/12/2030').expiryDate, isNull);
+    });
+  });
+
+  group('SavingsSummary', () {
+    test('reads totals and per-type totals', () {
+      final s = SavingsSummary.fromJson(savingsSummaryJson());
+      expect(s.totalDiscountCentavos, 30010);
+      expect(s.transactionCount, 2);
+      expect(s.forType(DiscountType.twenty).discountCentavos, 25010);
+      expect(s.forType(DiscountType.five).transactionCount, 1);
+      expect(s.totalFor(null).discountCentavos, 30010);
+      expect(s.totalFor(DiscountType.mixed).discountCentavos, 0);
+    });
+
+    test('a missing type reads as zero', () {
+      final s = SavingsSummary.fromJson({
+        'totalDiscountCentavos': 100,
+        'transactionCount': 1,
+        'byDiscountType': {
+          'twenty': {'discountCentavos': 100, 'transactionCount': 1},
+        },
+      });
+      expect(s.forType(DiscountType.five).discountCentavos, 0);
+      expect(SavingsSummary.fromJson(s.toJson()).totalDiscountCentavos, 100);
+    });
+  });
+
+  group('stores', () {
+    test('ParticipatingEstablishment reads name, branch and type', () {
+      final e = ParticipatingEstablishment.fromJson(establishmentJson());
+      expect(e.name, 'Botika Demo');
+      expect(e.branch, 'Commonwealth');
+      expect(e.businessType, BusinessType.pharmacy);
+      expect(e.key, 'Botika Demo\u0000Commonwealth');
+    });
+
+    test('an unknown store type reads as other', () {
+      expect(BusinessType.fromJson('bakery'), BusinessType.other);
+      expect(BusinessType.fromJson(null), BusinessType.other);
+    });
+  });
+
+  group('settings', () {
+    test('language for a first start follows the phone', () {
+      expect(AppLanguage.forDevice(const Locale('fil')), AppLanguage.filipino);
+      expect(AppLanguage.forDevice(const Locale('tl')), AppLanguage.filipino);
+      expect(
+        AppLanguage.forDevice(const Locale('en', 'PH')),
+        AppLanguage.english,
+      );
+      expect(AppLanguage.forDevice(null), AppLanguage.english);
+    });
+
+    test('unknown saved values fall back to the defaults', () {
+      expect(AppLanguage.fromCode('xx'), isNull);
+      expect(TextSizeOption.fromName('huge'), TextSizeOption.standard);
+      expect(TextSizeOption.largest.factor, greaterThan(1));
+    });
   });
 }

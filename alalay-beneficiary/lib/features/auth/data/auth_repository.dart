@@ -38,17 +38,33 @@ class AuthRepository {
     return _store(data);
   }
 
-  /// `POST /auth/beneficiary/login`.
+  /// `POST /auth/beneficiary/login`. After a successful login,
+  /// [rememberId] true keeps the ID number on the phone (secure storage) for
+  /// the next login, false forgets it, and null leaves it as it is. The
+  /// password is never kept.
   Future<LoginResponse> login({
     required String idNumber,
     required String password,
+    bool? rememberId,
   }) async {
+    final normalized = normalizeIdNumber(idNumber);
     final data = await _api.post<Map<String, dynamic>>(
       '/auth/beneficiary/login',
-      body: {'idNumber': normalizeIdNumber(idNumber), 'password': password},
+      body: {'idNumber': normalized, 'password': password},
     );
-    return _store(data);
+    final login = await _store(data);
+    if (rememberId == true) {
+      await _storage.writeRememberedId(normalized);
+    } else if (rememberId == false) {
+      await _storage.deleteRememberedId();
+    }
+    return login;
   }
+
+  /// ID number saved by "Remember my ID number", or null.
+  Future<String?> rememberedIdNumber() => _storage.readRememberedId();
+
+  Future<void> forgetIdNumber() => _storage.deleteRememberedId();
 
   Future<LoginResponse> _store(Map<String, dynamic> data) async {
     final login = parseResponse(() => LoginResponse.fromJson(data));
@@ -80,7 +96,8 @@ class AuthRepository {
   }
 
   /// Tokens are stateless JWTs: signing out removes everything from the
-  /// device, including the QR text and cached lists.
+  /// device, including the QR text and cached lists. Settings and a
+  /// remembered ID number (Remember me) stay.
   Future<void> clear() async {
     await _storage.clearSecure();
     await _storage.remove(_sessionKey);
@@ -105,10 +122,11 @@ class AuthSessionNotifier extends Notifier<AuthSession?> {
   Future<void> login({
     required String idNumber,
     required String password,
+    bool? rememberId,
   }) async {
     final login = await ref
         .read(authRepositoryProvider)
-        .login(idNumber: idNumber, password: password);
+        .login(idNumber: idNumber, password: password, rememberId: rememberId);
     state = AuthSession.fromLogin(login);
   }
 

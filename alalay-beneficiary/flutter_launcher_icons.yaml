@@ -1,0 +1,18 @@
+# App icon. flutter_launcher_icons cannot be a dev dependency next to
+# flutter_svg (they need different cli_util versions), so run it as a global
+# tool from this folder:
+#
+#   dart pub global activate flutter_launcher_icons 0.14.4
+#   dart pub global run flutter_launcher_icons
+#
+# Source files come from design/logo/ (copied to assets/branding/, which is
+# not bundled in the app).
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/branding/icon_beneficiary.png"
+  min_sdk_android: 24
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/branding/icon_beneficiary_foreground.png"
+  adaptive_icon_monochrome: "assets/branding/icon_monochrome.png"
+  remove_alpha_ios: true

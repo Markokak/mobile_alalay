@@ -20,18 +20,11 @@ class Announcement {
   /// Null for every barangay.
   final String? barangay;
 
-  /// `lgu`, `osca` or `pdao`.
+  /// `lgu`, `osca` or `pdao`. Labels are in the language files.
   final String? source;
 
   /// UTC instant.
   final DateTime createdAt;
-
-  String? get sourceLabel => switch (source) {
-    'lgu' => 'Quezon City LGU',
-    'osca' => 'OSCA',
-    'pdao' => 'PDAO',
-    _ => null,
-  };
 
   factory Announcement.fromJson(Map<String, dynamic> json) => Announcement(
     id: json['id'].toString(),

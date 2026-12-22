@@ -5,11 +5,15 @@ This is a Flutter app for Senior Citizens and PWDs. One app serves both. The bad
 With the app, a cardholder can:
 
 - activate their card once,
-- sign in,
-- show a digital ID with a QR code for the cashier to scan,
-- see how much of this week's BNPC discount is used,
-- browse their discount history,
-- read announcements.
+- sign in, optionally keeping the ID number on the phone ("Remember my ID number"),
+- see on Home: the card status, the total discounts received, the latest 3 discounts and announcements, and this week's BNPC balance,
+- show a digital card (number masked) with a QR code for the cashier to scan, also full screen,
+- browse their discount history with search and filters (date, store, discount type, store type), and open a digital receipt for each purchase,
+- read announcements,
+- see the participating stores,
+- change the language (English or Filipino), the text size and high contrast in Settings.
+
+The four tabs are Home, My Card, History and Profile.
 
 The app talks only to the ALALAY API in [`../alalay-backend`](../alalay-backend/).
 
@@ -39,7 +43,7 @@ Plain `http://` works only in Android **debug** builds (`android/app/src/debug/A
 
 ### Sample cards
 
-These cards exist after `npm run seed` in the backend. All data is synthetic. Activate a card with **Activate my card**:
+These cards exist after `npm run seed` in the backend. All data is synthetic. Activate a card with **Activate your Account** on the login screen:
 
 | ID number | Birthdate | Type |
 |---|---|---|
@@ -58,7 +62,44 @@ flutter build apk --release --dart-define=API_BASE_URL=https://<your-api-host>/v
 Before a real release:
 
 - Replace the debug signing config and the `com.example.alalay_beneficiary` application id in `android/app/build.gradle.kts`.
-- Review the privacy notice text in `lib/features/auth/presentation/privacy_notice_screen.dart`. It is a draft.
+- Review the privacy notice text (the `privacy...` messages in `lib/l10n/app_en.arb` and `app_fil.arb`). It is a draft.
+- Have a fluent speaker check the Filipino text. See [`lib/l10n/FILIPINO_REVIEW.md`](lib/l10n/FILIPINO_REVIEW.md).
+
+## Languages
+
+All screen text is in `lib/l10n/app_en.arb` (English, the template) and `lib/l10n/app_fil.arb` (Filipino). Screens read it with `context.l10n`. Words for API values (card type, office, discount type, store type, errors) are in `lib/l10n/l10n.dart`.
+
+After changing an `.arb` file, regenerate the Dart code:
+
+```bash
+flutter gen-l10n
+```
+
+The generated `lib/l10n/app_localizations*.dart` files are committed. A first start uses Filipino when the phone is set to Filipino, otherwise English. The holder can change it in Settings.
+
+## Fonts, logo and app icon
+
+- **Font:** Montserrat, bundled in `assets/fonts/montserrat/` so it works offline (licence: `OFL.txt` there).
+- **Logo:** `assets/logo/*.svg` are unchanged copies of `design/logo/`. Show them only through `AlalayLogo` and `AlalayHeaderLogo` (`lib/core/widgets/alalay_logo.dart`), which never stretch or recolor them. The one allowed recolor is the wordmark in white in the top bar.
+- **App icon:** made from `assets/branding/` (copies of the design PNGs, not bundled in the app). `flutter_launcher_icons` cannot be a dev dependency next to `flutter_svg`, so run it as a global tool:
+
+  ```bash
+  dart pub global activate flutter_launcher_icons 0.14.4
+  dart pub global run flutter_launcher_icons
+  ```
+
+- **Splash:** the white symbol on #0038A8, Android 12 included:
+
+  ```bash
+  dart run flutter_native_splash:create
+  ```
+
+After running either tool, check `git diff` before committing. In this project:
+
+- `flutter_native_splash` removed `android:screenOrientation="portrait"` from `android/app/src/main/AndroidManifest.xml` and re-indented the manifest and `ios/Runner/Info.plist`;
+- `flutter_launcher_icons` changed `ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES` to `= AppIcon` in `ios/Runner.xcodeproj/project.pbxproj`.
+
+Both were undone by hand. Only the `UIStatusBarHidden` key was kept in `Info.plist`.
 
 ## Test
 
@@ -67,7 +108,12 @@ flutter analyze
 flutter test
 ```
 
-`flutter test` runs the unit tests: models, ID masking, Manila week math and repositories (against a fake HTTP adapter). The contract tests in `test/contract/` are skipped unless you point them at a backend.
+`flutter test` runs:
+
+- unit tests: models (card expiry and state, savings summary, stores, settings), ID masking, Manila time, repositories against a fake HTTP adapter (filters, totals, stores, Remember me), History search and filters, settings, the text scaler, and the language files (same messages and placeholders in both);
+- screen tests that run the whole app against a fake backend: Home, My Card, History (filters, search, details, receipt), and every screen at 360 dp wide, scrolled to the end, with standard text and with the largest text (phone at 2.0 times the "Largest" setting, capped at 2.0), in standard colors, in high contrast and in Filipino.
+
+The test font draws every letter as a full square, wider than Montserrat, so a screen that fits in the tests also fits on a phone. The contract tests in `test/contract/` are skipped unless you point them at a backend.
 
 ### Contract test against a real backend
 
@@ -102,13 +148,15 @@ flutter test
 Business values live in [`lib/core/config/app_config.dart`](lib/core/config/app_config.dart):
 
 - the API address and timeouts,
-- the ID number format and masking,
+- the ID number format, the example in the hint (`idNumberExample`) and masking,
 - Manila time and the week start,
 - the fallback BNPC cap (the server's value is used when it is available),
-- the discount-rule text for each card type,
 - the password length,
-- page sizes,
-- whether the Home screen raises the brightness.
+- whether the My Card tab raises the brightness (`boostBrightnessOnCardTab`, off) and the full-screen QR brightness (`qrBrightness`),
+- the text size factors (`textSizeLargeFactor`, `textSizeLargestFactor`), the cap on the combined text scale (`maxTextScale`) and on the tab labels (`maxNavLabelTextScale`),
+- page sizes, the number of recent items on Home (`homeRecentCount`), the History search limits (`historySearchPageSize`, `historySearchMaxItems`), the search delay (`searchDebounce`) and the first year in the History date picker (`historyFirstYear`).
+
+Screen text, including the discount-rule text, is in the language files, not in `AppConfig`.
 
 The full-screen QR always uses maximum brightness.
 
@@ -118,12 +166,14 @@ The full-screen QR always uses maximum brightness.
 lib/
   core/        config, network (Dio client, errors, cache), router, storage, theme, utils, shared widgets
   features/
-    auth/           activate card (claim), sign in, privacy notice, session
-    profile/        Home: digital ID, QR code, BNPC week, discount rules; full-screen QR
-    transactions/   history with date filter, details
+    auth/           activate card (claim), sign in, Remember me, privacy notice, session
+    profile/        Home, My Card (digital card, QR code, discount rules), full-screen QR, Profile
+    transactions/   History (total, search, filters), details, digital receipt
     announcements/  list and details
-    account/        card details and sign-out
-test/          unit tests; test/contract/ for the live-backend test
+    establishments/ participating stores
+    settings/       language, text size, high contrast, help, about, log out
+  l10n/        English and Filipino text (.arb) and the generated Dart code
+test/          unit and screen tests; test/contract/ for the live-backend test
 tool/qr_interop/  QR check against the Establishment App parser
 ```
 
@@ -132,12 +182,16 @@ The endpoints each repository calls are listed in [`../alalay-backend/README.md`
 ## How it behaves
 
 - **Session:** the JWT is kept in secure storage. An expired session is cleared when the app starts. The app signs out only when the server says the session ended (`AUTH_REQUIRED`, `TOKEN_EXPIRED`, `TOKEN_INVALID`). There is no refresh token, so the holder signs in again when the session expires.
-- **Offline:** the profile, the BNPC week and the first history and announcement pages are cached. When a refresh fails, the app shows the saved copy with the time it was saved. The QR text is kept in secure storage, so the card can be shown without a connection once it has been loaded online.
-- **Not built:** push notifications (the backend's `/beneficiary/devices` is ready for them), NFC, and analytics.
+- **Offline:** the profile, the BNPC week, the all-time savings total, the latest discounts and announcements, and the first pages of history, announcements and stores are cached. When a refresh fails, the app shows the saved copy with the time it was saved. The QR text is kept in secure storage, so the card can be shown without a connection once it has been loaded online.
+- **History filters:** dates, discount type and store type are sent to the server. The API has no text search or store filter, so search (store name, branch, reference number) and the store filter run on the phone over the whole history, loaded 100 at a time up to 1,000 purchases. The total comes from `GET /beneficiary/savings-summary`, which counts dates only; the card says so when other filters are on.
+- **Retries:** the API client retries failed reads, and every screen has a "Try again" button, so Riverpod's own automatic retry is turned off (`ProviderScope(retry: ...)` in `main.dart`).
+- **Settings:** language, text size and high contrast are saved on the phone and stay after logout.
+- **Not built:** push notifications (the backend's `/beneficiary/devices` is ready for them), NFC, analytics, editing contact details and changing the password (no API for either yet).
 
 ## Privacy rules built in
 
 - ID numbers are always masked in the UI. The raw number appears only inside the QR code, which the cashier scans. It is read from `GET /beneficiary/card-qr` and kept in secure storage.
 - The app does not store or show an address, only the barangay. It does not handle birthdates except for the one-time card activation request.
+- "Remember my ID number" keeps only the ID number, in secure storage, and shows it masked. The password is never stored.
 - The app has no request logging and no analytics.
-- Signing out deletes the token, the cached QR text and all cached data.
+- Signing out deletes the token, the cached QR text and all cached data. The remembered ID number (if the holder chose it) and the settings stay.

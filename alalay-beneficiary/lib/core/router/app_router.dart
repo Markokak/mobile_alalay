@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/account/presentation/account_screen.dart';
 import '../../features/announcements/domain/announcement.dart';
 import '../../features/announcements/presentation/announcement_details_screen.dart';
 import '../../features/announcements/presentation/announcements_screen.dart';
@@ -10,11 +9,19 @@ import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/claim_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/privacy_notice_screen.dart';
+import '../../features/establishments/presentation/stores_screen.dart';
 import '../../features/profile/presentation/home_screen.dart';
+import '../../features/profile/presentation/my_card_screen.dart';
+import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/qr_fullscreen_screen.dart';
+import '../../features/settings/presentation/about_screen.dart';
+import '../../features/settings/presentation/help_screen.dart';
+import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/transactions/domain/beneficiary_transaction.dart';
+import '../../features/transactions/presentation/digital_receipt_screen.dart';
 import '../../features/transactions/presentation/history_screen.dart';
 import '../../features/transactions/presentation/transaction_details_screen.dart';
+import '../theme/app_palette.dart';
 import '../widgets/alalay_bottom_nav.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -22,6 +29,17 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 /// Screens reachable without a session.
 const _publicPaths = {'/login', '/claim', '/privacy'};
 
+BeneficiaryTransaction? _transaction(GoRouterState state) =>
+    state.extra is BeneficiaryTransaction
+    ? state.extra! as BeneficiaryTransaction
+    : null;
+
+Announcement? _announcement(GoRouterState state) =>
+    state.extra is Announcement ? state.extra! as Announcement : null;
+
+/// Four tabs: Home, My Card, History and Profile. Screens opened from a tab
+/// stay inside it, under the bottom bar; the privacy notice and the
+/// full-screen QR cover the whole screen.
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.listen(authSessionProvider, (_, _) => refresh.value++);
@@ -55,7 +73,48 @@ final routerProvider = Provider<GoRouter>((ref) {
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
+              GoRoute(
+                path: '/home',
+                builder: (_, _) => const HomeScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'announcements',
+                    builder: (_, _) => const AnnouncementsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'details',
+                        builder: (_, state) => AnnouncementDetailsScreen(
+                          announcement: _announcement(state),
+                        ),
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'stores',
+                    builder: (_, _) => const StoresScreen(),
+                  ),
+                  GoRoute(
+                    path: 'transaction',
+                    builder: (_, state) => TransactionDetailsScreen(
+                      transaction: _transaction(state),
+                      origin: DetailsOrigin.home,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'receipt',
+                        builder: (_, state) => DigitalReceiptScreen(
+                          transaction: _transaction(state),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/card', builder: (_, _) => const MyCardScreen()),
             ],
           ),
           StatefulShellBranch(
@@ -67,10 +126,17 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'details',
                     builder: (_, state) => TransactionDetailsScreen(
-                      transaction: state.extra is BeneficiaryTransaction
-                          ? state.extra! as BeneficiaryTransaction
-                          : null,
+                      transaction: _transaction(state),
+                      origin: DetailsOrigin.history,
                     ),
+                    routes: [
+                      GoRoute(
+                        path: 'receipt',
+                        builder: (_, state) => DigitalReceiptScreen(
+                          transaction: _transaction(state),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -79,26 +145,24 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/news',
-                builder: (_, _) => const AnnouncementsScreen(),
+                path: '/profile',
+                builder: (_, _) => const ProfileScreen(),
                 routes: [
                   GoRoute(
-                    path: 'details',
-                    builder: (_, state) => AnnouncementDetailsScreen(
-                      announcement: state.extra is Announcement
-                          ? state.extra! as Announcement
-                          : null,
-                    ),
+                    path: 'settings',
+                    builder: (_, _) => const SettingsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'help',
+                        builder: (_, _) => const HelpScreen(),
+                      ),
+                      GoRoute(
+                        path: 'about',
+                        builder: (_, _) => const AboutScreen(),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/account',
-                builder: (_, _) => const AccountScreen(),
               ),
             ],
           ),
@@ -122,6 +186,7 @@ class _AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.palette.background,
       body: shell,
       bottomNavigationBar: AlalayBottomNav(
         currentIndex: shell.currentIndex,

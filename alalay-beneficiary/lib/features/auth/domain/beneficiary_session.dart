@@ -6,7 +6,7 @@ class BeneficiaryUser {
 
   final String id;
 
-  /// `cardholder` or `companion`.
+  /// Always `cardholder`: the only beneficiary role.
   final String role;
 
   factory BeneficiaryUser.fromJson(Map<String, dynamic> json) =>

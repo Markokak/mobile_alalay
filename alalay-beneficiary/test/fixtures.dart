@@ -14,16 +14,54 @@ Map<String, dynamic> bnpcWeekJson({int used = 5000, int cap = 12500}) => {
   'transactionCount': 1,
 };
 
-Map<String, dynamic> profileJson({String cardType = 'sc'}) => {
+Map<String, dynamic> profileJson({
+  String cardType = 'sc',
+  String status = 'active',
+  String? expiryDate,
+  bool expired = false,
+}) => {
   'idNumberMasked': cardType == 'sc'
       ? 'SC-****-****-*041'
       : 'PWD-****-****-*566',
   'cardType': cardType,
   'displayName': 'SAMPLE Rosa Dela Cruz',
   'barangay': 'Batasan Hills',
-  'status': 'active',
+  'status': status,
+  'expiryDate': expiryDate,
+  'expired': expired,
   'claimedAt': '2026-12-01T03:00:00.000Z',
   'bnpcWeek': bnpcWeekJson(),
+};
+
+/// `GET /beneficiary/savings-summary`.
+Map<String, dynamic> savingsSummaryJson() => {
+  'totalDiscountCentavos': 30010,
+  'transactionCount': 2,
+  'byDiscountType': {
+    'twenty': {'discountCentavos': 25010, 'transactionCount': 1},
+    'five': {'discountCentavos': 5000, 'transactionCount': 1},
+    'mixed': {'discountCentavos': 0, 'transactionCount': 0},
+  },
+};
+
+/// One item of `GET /beneficiary/establishments`.
+Map<String, dynamic> establishmentJson({
+  String name = 'Botika Demo',
+  String branch = 'Commonwealth',
+  String businessType = 'pharmacy',
+}) => {'name': name, 'branch': branch, 'businessType': businessType};
+
+/// A list page as the API sends it.
+Map<String, dynamic> pageJson(
+  List<Map<String, dynamic>> items, {
+  int page = 1,
+  int limit = 20,
+  int? total,
+}) => {
+  'items': items,
+  'page': page,
+  'limit': limit,
+  'total': total ?? items.length,
 };
 
 Map<String, dynamic> loginJson({
@@ -41,21 +79,28 @@ Map<String, dynamic> loginJson({
 Map<String, dynamic> transactionJson({
   String id = '665f1c2b9a1e4b0012345678',
   String createdAt = '2026-12-21T02:30:00.000Z',
+  String reference = 'ALY-26-0000042',
+  String storeName = 'Botika Demo',
+  String branch = 'Commonwealth',
+  String businessType = 'pharmacy',
+  int discountCentavos = 25010,
+  String discountType = 'twenty',
+  String receiptStatus = 'ok',
 }) => {
   'id': id,
-  'reference': 'ALY-26-0000042',
+  'reference': reference,
   'createdAt': createdAt,
   'cardType': 'sc',
   'establishment': {
-    'name': 'Botika Demo',
-    'branch': 'Commonwealth',
-    'businessType': 'pharmacy',
+    'name': storeName,
+    'branch': branch,
+    'businessType': businessType,
   },
   'totalCentavos': 125050,
-  'discountCentavos': 25010,
-  'discountType': 'twenty',
+  'discountCentavos': discountCentavos,
+  'discountType': discountType,
   'itemCategories': ['medicine'],
-  'receiptStatus': 'ok',
+  'receiptStatus': receiptStatus,
 };
 
 Map<String, dynamic> announcementJson() => {

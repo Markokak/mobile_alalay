@@ -1,82 +1,82 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/widgets/alalay_header.dart';
+import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/alalay_logo.dart';
+import '../../../../l10n/l10n.dart';
 
-/// Gradient hero with a wavy bottom edge, used by sign-in and activation.
+/// Blue gradient with a wavy bottom edge and the white logo, used by login
+/// and activation. [compact] draws a shorter wave for forms that need the
+/// room.
 class AuthHero extends StatelessWidget {
-  const AuthHero({super.key, required this.subtitle, this.onBack});
+  const AuthHero({super.key, this.onBack, this.compact = false});
 
-  final String subtitle;
   final VoidCallback? onBack;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final topInset = MediaQuery.paddingOf(context).top;
-    return ClipPath(
-      clipper: WaveClipper(),
-      child: Container(
-        decoration: const BoxDecoration(gradient: AppColors.heroGradient),
-        padding: EdgeInsets.fromLTRB(24, topInset + 32, 24, 76),
-        child: Stack(
-          children: [
-            Center(
-              child: Column(
-                children: [
-                  Container(
-                    width: 84,
-                    height: 84,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.volunteer_activism,
-                      size: 46,
-                      color: Colors.white,
-                      semanticLabel: 'ALALAY logo',
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const AlalayLogo(size: 28),
-                  const SizedBox(height: 6),
-                  Text(
-                    subtitle,
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.body.copyWith(color: Colors.white),
-                  ),
-                ],
-              ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final logoHeight = compact
+            ? 96.0
+            : math.min(180.0, constraints.maxWidth * 0.42);
+        return ClipPath(
+          clipper: WaveClipper(),
+          child: Container(
+            decoration: BoxDecoration(gradient: palette.headerGradient),
+            padding: EdgeInsets.fromLTRB(
+              24,
+              topInset + (compact ? 20 : 48),
+              24,
+              compact ? 64 : 96,
             ),
-            if (onBack != null)
-              Positioned(
-                left: -12,
-                top: -12,
-                child: IconButton(
-                  tooltip: 'Back',
-                  onPressed: onBack,
-                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Center(
+                  child: AlalayLogo(
+                    AlalayLogoAsset.fullWhite,
+                    height: logoHeight,
+                  ),
                 ),
-              ),
-          ],
-        ),
-      ),
+                if (onBack != null)
+                  Positioned(
+                    left: -12,
+                    top: -8,
+                    child: IconButton(
+                      tooltip: context.l10n.back,
+                      onPressed: onBack,
+                      icon: Icon(
+                        Icons.arrow_back,
+                        color: context.palette.onPrimary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-/// Wavy bottom edge for the hero.
+/// Wavy bottom edge, after the login design.
 class WaveClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final h = size.height;
     final w = size.width;
     return Path()
-      ..lineTo(0, h - 50)
-      ..cubicTo(w * 0.25, h, w * 0.45, h - 70, w * 0.65, h - 35)
-      ..cubicTo(w * 0.8, h - 10, w * 0.9, h - 20, w, h - 45)
+      ..lineTo(0, h - 18)
+      ..cubicTo(w * 0.18, h - 40, w * 0.3, h - 92, w * 0.4, h - 70)
+      ..cubicTo(w * 0.45, h - 58, w * 0.4, h - 4, w * 0.55, h - 12)
+      ..cubicTo(w * 0.75, h - 24, w * 0.92, h - 70, w, h - 120)
       ..lineTo(w, 0)
       ..close();
   }

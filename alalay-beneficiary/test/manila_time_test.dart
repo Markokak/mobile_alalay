@@ -1,5 +1,7 @@
 import 'package:alalay_beneficiary/core/utils/manila_time.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 
 void main() {
   // Server week: Monday 21 Dec 00:00 Manila = 20 Dec 16:00 UTC, to the next
@@ -21,20 +23,36 @@ void main() {
     expect(ManilaTime.date(instant.toLocal()), '21 Dec 2026');
   });
 
-  test('day labels', () {
-    final now = DateTime.utc(2026, 12, 21, 4); // 12:00 noon Manila
+  test('date-only API values (expiryDate) are read as calendar dates', () {
+    expect(ManilaTime.parseDateOnly('2030-12-31'), DateTime.utc(2030, 12, 31));
+    expect(ManilaTime.parseDateOnly(' 2030-01-05 '), DateTime.utc(2030, 1, 5));
+    expect(ManilaTime.parseDateOnly(null), isNull);
+    expect(ManilaTime.parseDateOnly(''), isNull);
+    expect(ManilaTime.parseDateOnly('2030-12-31T00:00:00Z'), isNull);
     expect(
-      ManilaTime.dayLabel(DateTime.utc(2026, 12, 21, 1), now: now),
-      'Today',
+      ManilaTime.parseDateOnly('2026-02-31'),
+      isNull,
+      reason: 'no rollover',
     );
-    expect(
-      ManilaTime.dayLabel(DateTime.utc(2026, 12, 20, 15), now: now),
-      'Yesterday',
-    );
-    expect(
-      ManilaTime.dayLabel(DateTime.utc(2026, 12, 18, 1), now: now),
-      '18 Dec 2026',
-    );
+    expect(ManilaTime.parseDateOnly(20301231), isNull);
+  });
+
+  test('calendar dates display without a time zone shift', () {
+    expect(ManilaTime.calendarDate(DateTime.utc(2030, 12, 31)), '31 Dec 2030');
+    expect(ManilaTime.calendarDate(DateTime(2030, 1, 1)), '1 Jan 2030');
+  });
+
+  test('month names follow the app language', () {
+    addTearDown(() => Intl.defaultLocale = null);
+    Intl.defaultLocale = 'fil';
+    // Material's Filipino date symbols are loaded by the app at start; here
+    // they are loaded by hand.
+    return initializeDateFormatting('fil').then((_) {
+      expect(
+        ManilaTime.calendarDate(DateTime.utc(2030, 12, 31)),
+        '31 Dis 2030',
+      );
+    });
   });
 
   test('picked calendar dates become YYYY-MM-DD query values', () {

@@ -5,10 +5,14 @@ import 'package:go_router/go_router.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/id_masker.dart';
+import '../../../core/widgets/form_fields.dart';
 import '../../../core/widgets/outlined_app_button.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/status_banner.dart';
+import '../../../l10n/l10n.dart';
 import '../data/auth_repository.dart';
 import 'widgets/auth_hero.dart';
 
@@ -27,6 +31,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _busy = false;
   String? _error;
 
+  /// "Remember my ID number": the ID kept in secure storage (never the
+  /// password), shown masked.
+  bool _remember = false;
+  String? _rememberedId;
+  bool _useRemembered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRememberedId();
+  }
+
+  Future<void> _loadRememberedId() async {
+    final id = await ref.read(authRepositoryProvider).rememberedIdNumber();
+    if (!mounted || id == null) return;
+    setState(() {
+      _rememberedId = id;
+      _useRemembered = true;
+      _remember = true;
+    });
+  }
+
   @override
   void dispose() {
     _idNumber.dispose();
@@ -37,6 +63,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
+    final l10n = context.l10n;
     setState(() {
       _busy = true;
       _error = null;
@@ -44,17 +71,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       await ref
           .read(authSessionProvider.notifier)
-          .login(idNumber: _idNumber.text, password: _password.text);
+          .login(
+            idNumber: _useRemembered ? _rememberedId! : _idNumber.text,
+            password: _password.text,
+            rememberId: _remember,
+          );
       // The router moves to Home once the session is set.
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(
         () => _error = switch (e.code) {
-          'INVALID_CREDENTIALS' => 'Wrong ID number or password.',
-          'ACCOUNT_DISABLED' =>
-            'This account is disabled. Contact OSCA (senior citizens) or '
-                'PDAO (persons with disability).',
-          _ => e.userMessage,
+          'INVALID_CREDENTIALS' => l10n.loginInvalidCredentials,
+          'ACCOUNT_DISABLED' => l10n.loginAccountDisabled,
+          _ => l10n.apiError(e),
         },
       );
     } finally {
@@ -62,20 +91,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  void _useAnotherId() {
+    setState(() {
+      _useRemembered = false;
+      _idNumber.clear();
+    });
+  }
+
   void _forgotPassword() {
+    final l10n = context.l10n;
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Forgot your password?'),
-        content: const Text(
-          'Ask OSCA (senior citizens) or PDAO (persons with disability) to '
-          'reset your ALALAY account. Then activate your card again in this '
-          'app.',
-        ),
+        icon: const Icon(Icons.support_agent, size: 36),
+        title: Text(l10n.forgotPasswordTitle),
+        content: Text(l10n.forgotPasswordBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
+            child: Text(l10n.ok),
           ),
         ],
       ),
@@ -84,19 +118,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = context.palette;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AuthHero(subtitle: 'For senior citizens and PWDs'),
+            const AuthHero(),
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppDimens.pagePadding + 12,
+                AppDimens.pagePadding + 4,
                 8,
-                AppDimens.pagePadding + 12,
+                AppDimens.pagePadding + 4,
                 32,
               ),
               child: AutofillGroup(
@@ -105,81 +141,110 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Semantics(
-                        header: true,
-                        child: Text('Sign in', style: AppTextStyles.title),
-                      ),
-                      const SizedBox(height: 20),
                       if (_error != null) ...[
-                        StatusBanner(tone: BannerTone.error, title: _error!),
+                        StatusBanner(
+                          tone: BannerTone.error,
+                          title: _error!,
+                          liveRegion: true,
+                        ),
                         const SizedBox(height: 16),
                       ],
-                      TextFormField(
-                        controller: _idNumber,
-                        enabled: !_busy,
-                        textInputAction: TextInputAction.next,
-                        textCapitalization: TextCapitalization.characters,
-                        inputFormatters: [UpperCaseFormatter()],
-                        autofillHints: const [AutofillHints.username],
-                        decoration: const InputDecoration(
-                          labelText: 'ID number',
-                          helperText: AppConfig.idNumberHint,
-                          prefixIcon: Icon(Icons.badge_outlined),
-                        ),
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Enter your ID number.'
-                            : null,
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _password,
-                        enabled: !_busy,
-                        obscureText: _obscure,
-                        textInputAction: TextInputAction.done,
-                        autofillHints: const [AutofillHints.password],
-                        onFieldSubmitted: (_) => _submit(),
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            tooltip: _obscure
-                                ? 'Show password'
-                                : 'Hide password',
-                            icon: Icon(
-                              _obscure
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
+                      if (_useRemembered && _rememberedId != null)
+                        _RememberedId(
+                          maskedId: IdMasker.mask(_rememberedId),
+                          onUseAnother: _busy ? null : _useAnotherId,
+                        )
+                      else
+                        LabeledField(
+                          label: l10n.loginIdLabel,
+                          child: TextFormField(
+                            controller: _idNumber,
+                            enabled: !_busy,
+                            textInputAction: TextInputAction.next,
+                            textCapitalization: TextCapitalization.characters,
+                            inputFormatters: [UpperCaseFormatter()],
+                            autofillHints: const [AutofillHints.username],
+                            style: AppTextStyles.body,
+                            decoration: InputDecoration(
+                              hintText: AppConfig.idNumberExample,
+                              helperText: l10n.loginIdHint(
+                                AppConfig.idNumberExample,
+                              ),
+                              prefixIcon: const Icon(Icons.badge_outlined),
                             ),
-                            onPressed: () =>
-                                setState(() => _obscure = !_obscure),
+                            validator: (v) => (v == null || v.trim().isEmpty)
+                                ? l10n.loginIdRequired
+                                : null,
                           ),
                         ),
-                        validator: (v) => (v == null || v.isEmpty)
-                            ? 'Enter your password.'
-                            : null,
-                      ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: _forgotPassword,
-                          child: const Text('Forgot password?'),
+                      const SizedBox(height: 16),
+                      LabeledField(
+                        label: l10n.loginPasswordLabel,
+                        child: TextFormField(
+                          controller: _password,
+                          enabled: !_busy,
+                          obscureText: _obscure,
+                          textInputAction: TextInputAction.done,
+                          autofillHints: const [AutofillHints.password],
+                          onFieldSubmitted: (_) => _submit(),
+                          style: AppTextStyles.body,
+                          decoration: InputDecoration(
+                            hintText: l10n.loginPasswordHint,
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              tooltip: _obscure
+                                  ? l10n.showPassword
+                                  : l10n.hidePassword,
+                              icon: Icon(
+                                _obscure
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _obscure = !_obscure),
+                            ),
+                          ),
+                          validator: (v) => (v == null || v.isEmpty)
+                              ? l10n.loginPasswordRequired
+                              : null,
                         ),
                       ),
                       const SizedBox(height: 8),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        runSpacing: 4,
+                        children: [
+                          _RememberCheckbox(
+                            value: _remember,
+                            enabled: !_busy,
+                            label: l10n.loginRememberMe,
+                            onChanged: (v) => setState(() => _remember = v),
+                          ),
+                          TextButton(
+                            onPressed: _busy ? null : _forgotPassword,
+                            child: Text(l10n.loginForgotPassword),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
                       PrimaryButton(
-                        label: 'Sign in',
+                        label: l10n.loginButton,
+                        icon: Icons.login,
                         loading: _busy,
                         onPressed: _submit,
                       ),
                       const SizedBox(height: 28),
                       Text(
-                        'First time using ALALAY?',
+                        l10n.loginFirstTime,
                         textAlign: TextAlign.center,
-                        style: AppTextStyles.muted,
+                        style: AppTextStyles.body.copyWith(
+                          color: palette.textSecondary,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       OutlinedAppButton(
-                        label: 'Activate my card',
+                        label: l10n.loginActivateButton,
                         icon: Icons.how_to_reg_outlined,
                         onPressed: _busy ? null : () => context.push('/claim'),
                       ),
@@ -189,6 +254,110 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The remembered ID number, masked, with a way to type another one.
+class _RememberedId extends StatelessWidget {
+  const _RememberedId({required this.maskedId, required this.onUseAnother});
+
+  final String maskedId;
+  final VoidCallback? onUseAnother;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(AppDimens.radiusInput),
+        border: Border.fromBorderSide(palette.borderSide),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            label: l10n.loginRememberedSemantics(maskedId),
+            excludeSemantics: true,
+            child: Row(
+              children: [
+                Icon(Icons.badge_outlined, color: palette.textSecondary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.loginRememberedTitle,
+                        style: AppTextStyles.label.copyWith(
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                      Text(
+                        maskedId,
+                        style: AppTextStyles.subtitle.copyWith(
+                          color: palette.text,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onUseAnother,
+            child: Text(l10n.loginUseAnotherId),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RememberCheckbox extends StatelessWidget {
+  const _RememberCheckbox({
+    required this.value,
+    required this.enabled,
+    required this.label,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final bool enabled;
+  final String label;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return MergeSemantics(
+      child: InkWell(
+        onTap: enabled ? () => onChanged(!value) : null,
+        borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
+        child: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Checkbox(
+                value: value,
+                onChanged: enabled ? (v) => onChanged(v ?? false) : null,
+              ),
+              Flexible(
+                child: Text(
+                  label,
+                  style: AppTextStyles.body.copyWith(color: palette.text),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

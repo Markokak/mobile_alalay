@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/manila_time.dart';
 import '../../../core/widgets/app_scaffold.dart';
+import '../../../core/widgets/info_card.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../../l10n/l10n.dart';
 import '../domain/announcement.dart';
 
+/// One announcement in full. Opened from Home or the list, which pass it in
+/// (the API has no single-announcement endpoint).
 class AnnouncementDetailsScreen extends StatelessWidget {
   const AnnouncementDetailsScreen({super.key, required this.announcement});
 
@@ -14,44 +20,83 @@ class AnnouncementDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = context.palette;
     final a = announcement;
+    if (a == null) {
+      return AppScaffold(
+        title: l10n.announcementTitle,
+        onBack: () => context.pop(),
+        body: EmptyView(
+          icon: Icons.campaign_outlined,
+          title: l10n.announcementMissing,
+        ),
+      );
+    }
+
+    final meta = [
+      ?l10n.announcementSource(a.source),
+      ManilaTime.dateTime(a.createdAt),
+    ].join(' · ');
+
     return AppScaffold(
-      title: 'Announcement',
+      title: l10n.announcementTitle,
       onBack: () => context.pop(),
-      body: a == null
-          ? const EmptyView(
-              icon: Icons.campaign_outlined,
-              title: 'Open this announcement from the list',
-            )
-          : Column(
+      body: InfoCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  [
-                    ?a.sourceLabel,
-                    ManilaTime.dateTime(a.createdAt),
-                  ].join(' · '),
-                  style: AppTextStyles.label,
-                ),
-                const SizedBox(height: 8),
-                Semantics(
-                  header: true,
-                  child: Text(a.title, style: AppTextStyles.title),
-                ),
-                if (a.barangay != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'For Barangay ${a.barangay}',
-                    style: AppTextStyles.muted,
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: palette.tint,
+                    borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
                   ),
-                ],
-                const SizedBox(height: 16),
-                SelectableText(
-                  a.body,
-                  style: AppTextStyles.body.copyWith(fontSize: 16),
+                  child: Icon(Icons.campaign_outlined, color: palette.primary),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      meta,
+                      style: AppTextStyles.label.copyWith(
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
+            const SizedBox(height: 14),
+            Semantics(
+              header: true,
+              child: Text(
+                a.title,
+                style: AppTextStyles.title.copyWith(color: palette.text),
+              ),
+            ),
+            if (a.barangay != null && a.barangay!.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.announcementForBarangay(a.barangay!),
+                style: AppTextStyles.body.copyWith(
+                  color: palette.textSecondary,
+                ),
+              ),
+            ],
+            const CardDivider(space: 24),
+            SelectableText(
+              a.body,
+              style: AppTextStyles.bodyLarge.copyWith(color: palette.text),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

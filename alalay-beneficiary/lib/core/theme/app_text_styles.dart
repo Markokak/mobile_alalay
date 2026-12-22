@@ -1,38 +1,89 @@
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/painting.dart';
 
-import 'app_colors.dart';
-
-/// Montserrat type scale. Body text never goes below 14sp.
+/// Montserrat type scale, before text scaling. Body text is never below 16
+/// and labels never below 14.
+///
+/// The styles carry no color: text takes the theme's text color unless a
+/// screen sets one from `context.palette`.
 abstract final class AppTextStyles {
-  static TextStyle get _base => GoogleFonts.montserrat(color: AppColors.text);
+  static const String fontFamily = 'Montserrat';
 
-  static TextStyle get display =>
-      _base.copyWith(fontSize: 26, fontWeight: FontWeight.w700, height: 1.2);
-  static TextStyle get title =>
-      _base.copyWith(fontSize: 20, fontWeight: FontWeight.w700, height: 1.25);
-  static TextStyle get subtitle =>
-      _base.copyWith(fontSize: 16, fontWeight: FontWeight.w600, height: 1.3);
-  static TextStyle get body =>
-      _base.copyWith(fontSize: 14, fontWeight: FontWeight.w400, height: 1.45);
-  static TextStyle get bodyStrong =>
-      _base.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.45);
-  static TextStyle get muted => _base.copyWith(
-    fontSize: 14,
+  static const TextStyle display = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 26,
+    fontWeight: FontWeight.w800,
+    height: 1.2,
+  );
+  static const TextStyle headline = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    height: 1.25,
+  );
+  static const TextStyle title = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    height: 1.3,
+  );
+  static const TextStyle subtitle = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 18,
+    fontWeight: FontWeight.w700,
+    height: 1.3,
+  );
+  static const TextStyle bodyLarge = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 18,
+    fontWeight: FontWeight.w500,
+    height: 1.4,
+  );
+  static const TextStyle body = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 16,
     fontWeight: FontWeight.w400,
     height: 1.45,
-    color: AppColors.textMuted,
   );
-  static TextStyle get label => _base.copyWith(
-    fontSize: 12,
+  static const TextStyle bodyStrong = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    height: 1.45,
+  );
+  static const TextStyle label = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.35,
+  );
+  static const TextStyle caption = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    height: 1.4,
+  );
+  static const TextStyle amountLarge = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 30,
+    fontWeight: FontWeight.w800,
+    height: 1.2,
+  );
+  static const TextStyle amount = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 18,
+    fontWeight: FontWeight.w800,
+    height: 1.3,
+  );
+  static const TextStyle button = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 17,
     fontWeight: FontWeight.w700,
-    letterSpacing: 0.6,
-    color: AppColors.textMuted,
+    height: 1.25,
   );
-  static TextStyle get statValue =>
-      _base.copyWith(fontSize: 24, fontWeight: FontWeight.w700, height: 1.2);
-  static TextStyle get button =>
-      _base.copyWith(fontSize: 16, fontWeight: FontWeight.w600);
-  static TextStyle get badge =>
-      _base.copyWith(fontSize: 12, fontWeight: FontWeight.w700);
+  static const TextStyle badge = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+  );
 }

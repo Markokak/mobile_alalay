@@ -11,6 +11,7 @@ class PagedState<T> {
   const PagedState({
     required this.items,
     required this.page,
+    required this.limit,
     required this.total,
     this.loadingMore = false,
     this.loadMoreError,
@@ -21,6 +22,7 @@ class PagedState<T> {
   const PagedState.empty()
     : items = const [],
       page = 0,
+      limit = 0,
       total = 0,
       loadingMore = false,
       loadMoreError = null,
@@ -29,8 +31,9 @@ class PagedState<T> {
 
   final List<T> items;
 
-  /// Last page loaded (1-based).
+  /// Last page loaded (1-based), at [limit] items per page.
   final int page;
+  final int limit;
   final int total;
   final bool loadingMore;
 
@@ -51,6 +54,7 @@ class PagedState<T> {
   }) => PagedState(
     items: items,
     page: page,
+    limit: limit,
     total: total,
     loadingMore: loadingMore ?? this.loadingMore,
     loadMoreError: clearLoadMoreError
@@ -64,8 +68,11 @@ class PagedState<T> {
 /// Loads page 1 (cache first when available), then more pages on demand.
 /// Subclasses say how to fetch a page and how to read the cached first page.
 abstract class PagedNotifier<T> extends AsyncNotifier<PagedState<T>> {
-  /// Fetches one page. Throws [ApiException].
-  Future<PageResult<T>> fetchPage(int page);
+  /// Fetches one page of [limit] items. Throws [ApiException].
+  Future<PageResult<T>> fetchPage(int page, int limit);
+
+  /// Items per page for normal scrolling.
+  int get pageSize;
 
   /// Cached first page for offline viewing, or null.
   Cached<PageResult<T>>? cachedFirstPage() => null;
@@ -84,13 +91,13 @@ abstract class PagedNotifier<T> extends AsyncNotifier<PagedState<T>> {
       unawaited(refresh());
       return _fromPage(cached.value, savedAt: cached.savedAt);
     }
-    return _fromPage(await fetchPage(1));
+    return _fromPage(await fetchPage(1, pageSize));
   }
 
   /// Reloads page 1. Keeps the shown items when the refresh fails.
   Future<void> refresh() async {
     try {
-      final first = await fetchPage(1);
+      final first = await fetchPage(1, pageSize);
       if (ref.mounted) state = AsyncData(_fromPage(first));
     } on ApiException catch (e) {
       if (!ref.mounted) return;
@@ -110,7 +117,8 @@ abstract class PagedNotifier<T> extends AsyncNotifier<PagedState<T>> {
       current.copyWith(loadingMore: true, clearLoadMoreError: true),
     );
     try {
-      final next = await fetchPage(current.page + 1);
+      final limit = current.limit > 0 ? current.limit : pageSize;
+      final next = await fetchPage(current.page + 1, limit);
       if (!ref.mounted) return;
       final seen = current.items.map(keyOf).toSet();
       state = AsyncData(
@@ -120,7 +128,54 @@ abstract class PagedNotifier<T> extends AsyncNotifier<PagedState<T>> {
             ...next.items.where((i) => !seen.contains(keyOf(i))),
           ],
           page: next.page,
+          limit: limit,
           total: next.total,
+          savedAt: current.savedAt,
+        ),
+      );
+    } on ApiException catch (e) {
+      if (ref.mounted) {
+        state = AsyncData(
+          current.copyWith(loadingMore: false, loadMoreError: e),
+        );
+      }
+    }
+  }
+
+  /// Loads every item, [pageSize] at a time, stopping at [maxItems]. Used
+  /// when a filter runs on the phone and needs the whole list. Starts again
+  /// from page 1 so pages of different sizes never overlap.
+  Future<void> loadAll({required int pageSize, required int maxItems}) async {
+    final current = state.value;
+    if (current == null || !current.hasMore || current.loadingMore) return;
+    state = AsyncData(
+      current.copyWith(loadingMore: true, clearLoadMoreError: true),
+    );
+    try {
+      final items = <T>[];
+      final seen = <String>{};
+      var page = 0;
+      var total = 0;
+      while (true) {
+        page++;
+        final result = await fetchPage(page, pageSize);
+        if (!ref.mounted) return;
+        total = result.total;
+        for (final item in result.items) {
+          if (seen.add(keyOf(item))) items.add(item);
+        }
+        if (result.items.isEmpty ||
+            items.length >= total ||
+            items.length >= maxItems) {
+          break;
+        }
+      }
+      state = AsyncData(
+        PagedState(
+          items: items,
+          page: page,
+          limit: pageSize,
+          total: total,
           savedAt: current.savedAt,
         ),
       );
@@ -143,6 +198,7 @@ abstract class PagedNotifier<T> extends AsyncNotifier<PagedState<T>> {
   PagedState<T> _fromPage(PageResult<T> p, {DateTime? savedAt}) => PagedState(
     items: p.items,
     page: p.page,
+    limit: p.limit,
     total: p.total,
     savedAt: savedAt,
   );

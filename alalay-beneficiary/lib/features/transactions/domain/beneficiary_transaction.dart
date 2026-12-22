@@ -1,33 +1,29 @@
+import '../../establishments/domain/business_type.dart';
 import '../../profile/domain/card_type.dart';
 
+/// `discountType`: the 20% SC/PWD discount, the 5% BNPC discount, or both on
+/// one receipt. Labels are in the language files.
 enum DiscountType {
   twenty,
   five,
   mixed;
 
-  String get label => switch (this) {
-    DiscountType.twenty => '20% SC/PWD discount',
-    DiscountType.five => '5% BNPC discount',
-    DiscountType.mixed => '20% and 5% on one receipt',
-  };
-
   static DiscountType fromJson(Object? value) => DiscountType.values.firstWhere(
     (t) => t.name == value,
     orElse: () => throw FormatException('Unknown discount type: $value'),
   );
+
+  String toJson() => name;
 }
 
 enum ReceiptStatus {
   ok,
   needsReview;
 
-  String get label => switch (this) {
-    ReceiptStatus.ok => 'Recorded',
-    ReceiptStatus.needsReview => 'Under review',
-  };
-
   static ReceiptStatus fromJson(Object? value) =>
       value == 'needsReview' ? ReceiptStatus.needsReview : ReceiptStatus.ok;
+
+  String toJson() => name;
 }
 
 /// `establishment` in a beneficiary transaction.
@@ -40,33 +36,27 @@ class TransactionEstablishment {
 
   final String name;
   final String branch;
+  final BusinessType businessType;
 
-  /// `pharmacy`, `grocery`, `restaurant` or `other`.
-  final String businessType;
-
-  String get businessTypeLabel => switch (businessType) {
-    'pharmacy' => 'Pharmacy',
-    'grocery' => 'Grocery',
-    'restaurant' => 'Restaurant',
-    _ => 'Store',
-  };
+  /// Name and branch identify a store in the history (the API sends no id).
+  String get key => '$name\u0000$branch';
 
   factory TransactionEstablishment.fromJson(Map<String, dynamic> json) =>
       TransactionEstablishment(
         name: (json['name'] as String?) ?? '',
         branch: (json['branch'] as String?) ?? '',
-        businessType: (json['businessType'] as String?) ?? 'other',
+        businessType: BusinessType.fromJson(json['businessType']),
       );
 
   Map<String, dynamic> toJson() => {
     'name': name,
     'branch': branch,
-    'businessType': businessType,
+    'businessType': businessType.toJson(),
   };
 }
 
 /// One item of `GET /beneficiary/transactions`. The API leaves out the
-/// cashier name and review flags for cardholders.
+/// cashier name, the receipt number and review flags for cardholders.
 class BeneficiaryTransaction {
   const BeneficiaryTransaction({
     required this.id,
@@ -125,8 +115,8 @@ class BeneficiaryTransaction {
     'establishment': establishment?.toJson(),
     'totalCentavos': totalCentavos,
     'discountCentavos': discountCentavos,
-    'discountType': discountType.name,
+    'discountType': discountType.toJson(),
     'itemCategories': itemCategories,
-    'receiptStatus': receiptStatus.name,
+    'receiptStatus': receiptStatus.toJson(),
   };
 }

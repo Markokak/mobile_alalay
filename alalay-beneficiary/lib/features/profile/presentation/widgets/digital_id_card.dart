@@ -1,165 +1,177 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/theme/card_type_style.dart';
 import '../../../../core/utils/manila_time.dart';
-import '../../../../core/widgets/alalay_header.dart';
+import '../../../../core/widgets/alalay_logo.dart';
+import '../../../../core/widgets/card_type_badge.dart';
+import '../../../../core/widgets/initials_avatar.dart';
+import '../../../../core/widgets/key_value_row.dart';
+import '../../../../core/widgets/status_banner.dart';
+import '../../../../l10n/l10n.dart';
 import '../../domain/cardholder_profile.dart';
-import 'card_qr_code.dart';
 
-/// The cardholder's digital card: name, masked ID, card type, barangay,
-/// status and the QR code. The registry holds no photo, so initials are
-/// shown instead.
+/// The holder's digital card: name, card type, masked card number, expiry,
+/// status, issuing office and the QR area. Marked as a sample card.
 class DigitalIdCard extends StatelessWidget {
   const DigitalIdCard({
     super.key,
     required this.profile,
     required this.qr,
-    this.onShowFullScreen,
+    this.now,
   });
 
   final CardholderProfile profile;
 
-  /// The QR area: a [CardQrCode], or a loading or error message.
+  /// The QR area: a QR code, or its loading or error message.
   final Widget qr;
-  final VoidCallback? onShowFullScreen;
+
+  /// For tests; the current time otherwise.
+  final DateTime? now;
 
   @override
   Widget build(BuildContext context) {
-    final style = CardTypeStyle.of(profile.cardType);
-    final onCard = AppTextStyles.body.copyWith(color: Colors.white);
-    final inactive = profile.status == CardStatus.inactive;
+    final l10n = context.l10n;
+    final palette = context.palette;
+    final state = profile.state(now);
+    final expiry = profile.expiryDate;
+
+    final expiryFact = LabeledValue(
+      label: state == CardState.expired && expiry != null
+          ? l10n.cardExpiredOnLabel
+          : l10n.cardValidUntilLabel,
+      value: expiry == null
+          ? l10n.cardNoExpiry
+          : ManilaTime.calendarDate(expiry),
+    );
+    final statusFact = Semantics(
+      label: '${l10n.cardStatusLabel}: ${l10n.cardState(state)}',
+      excludeSemantics: true,
+      child: LabeledValue(
+        label: l10n.cardStatusLabel,
+        valueWidget: Align(
+          alignment: Alignment.centerLeft,
+          child: CardStateBadge(state: state),
+        ),
+      ),
+    );
 
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: style.gradient,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x29000000),
-            blurRadius: 14,
-            offset: Offset(0, 6),
-          ),
-        ],
+        color: palette.card,
+        borderRadius: BorderRadius.circular(AppDimens.radiusCard),
+        border: Border.fromBorderSide(palette.borderSide),
       ),
-      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const AlalayLogo(size: 18),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  profile.cardType.label,
-                  style: AppTextStyles.badge.copyWith(color: style.foreground),
-                ),
-              ),
-            ],
+          Container(
+            height: 10,
+            decoration: BoxDecoration(gradient: palette.headerGradient),
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              ExcludeSemantics(
-                child: CircleAvatar(
-                  radius: 28,
-                  backgroundColor: Colors.white.withValues(alpha: 0.22),
-                  child: Text(
-                    profile.initials,
-                    style: AppTextStyles.title.copyWith(color: Colors.white),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      profile.displayName,
-                      style: AppTextStyles.title.copyWith(color: Colors.white),
+                    const AlalayLogo(
+                      AlalayLogoAsset.symbol,
+                      height: 34,
+                      semanticLabel: null,
                     ),
-                    const SizedBox(height: 2),
-                    Semantics(
-                      label: 'ID number, masked: ${profile.idNumberMasked}',
-                      excludeSemantics: true,
-                      child: Text(
-                        profile.idNumberMasked,
-                        style: AppTextStyles.subtitle.copyWith(
-                          color: Colors.white,
-                          letterSpacing: 1.5,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          l10n.cardTitle,
+                          style: AppTextStyles.subtitle.copyWith(
+                            color: palette.primary,
+                          ),
                         ),
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 18,
-            runSpacing: 6,
-            children: [
-              _Fact(label: 'Barangay', value: profile.barangay, style: onCard),
-              _Fact(
-                label: 'Status',
-                value: profile.status.label,
-                style: onCard,
-                icon: inactive ? Icons.block : Icons.verified,
-              ),
-              if (profile.claimedAt != null)
-                _Fact(
-                  label: 'Activated',
-                  value: ManilaTime.date(profile.claimedAt!),
-                  style: onCard,
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppBadge(
+                    label: l10n.cardSampleBadge,
+                    tone: BannerTone.info,
+                  ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            child: Column(
-              children: [
-                if (inactive)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      'This card is inactive in ALALAY, so stores cannot give '
-                      'the discount through the app. Contact OSCA or PDAO.',
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.body.copyWith(
-                        color: AppColors.errorForeground,
+                const SizedBox(height: 18),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    InitialsAvatar(initials: profile.initials),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            profile.displayName,
+                            style: AppTextStyles.title.copyWith(
+                              color: palette.text,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          CardTypeBadge(cardType: profile.cardType),
+                        ],
                       ),
                     ),
-                  ),
-                qr,
-                const SizedBox(height: 4),
-                Text(
-                  'Show this to the cashier',
-                  style: AppTextStyles.muted,
-                  textAlign: TextAlign.center,
+                  ],
                 ),
-                if (onShowFullScreen != null)
-                  TextButton.icon(
-                    onPressed: onShowFullScreen,
-                    icon: const Icon(Icons.fullscreen),
-                    label: const Text('Show full screen'),
+                const SizedBox(height: 20),
+                LabeledValue(
+                  label: l10n.cardNumberLabel,
+                  value: profile.idNumberMasked,
+                  semanticValue: l10n.cardNumberSemantics(
+                    profile.idNumberMasked,
                   ),
+                  valueStyle: AppTextStyles.subtitle.copyWith(
+                    color: palette.text,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (useStackedRows(context)) ...[
+                  expiryFact,
+                  const SizedBox(height: 16),
+                  statusFact,
+                ] else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: expiryFact),
+                      const SizedBox(width: 16),
+                      Expanded(child: statusFact),
+                    ],
+                  ),
+                const SizedBox(height: 16),
+                LabeledValue(
+                  label: l10n.cardIssuedByLabel,
+                  value: l10n.officeLong(profile.cardType),
+                  valueStyle: AppTextStyles.bodyStrong.copyWith(
+                    color: palette.text,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                qr,
+                const SizedBox(height: 16),
+                Text(
+                  l10n.cardSampleNote,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.caption.copyWith(
+                    color: palette.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -169,42 +181,26 @@ class DigitalIdCard extends StatelessWidget {
   }
 }
 
-class _Fact extends StatelessWidget {
-  const _Fact({
-    required this.label,
-    required this.value,
-    required this.style,
-    this.icon,
-  });
+/// The QR code inside a bordered white box, centered on the card.
+class QrFrame extends StatelessWidget {
+  const QrFrame({super.key, required this.child});
 
-  final String label;
-  final String value;
-  final TextStyle style;
-  final IconData? icon;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: '$label: $value',
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: AppTextStyles.label.copyWith(color: Colors.white70),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 16, color: Colors.white),
-                const SizedBox(width: 4),
-              ],
-              Text(value, style: style.copyWith(fontWeight: FontWeight.w600)),
-            ],
-          ),
-        ],
+    final palette = context.palette;
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          // Always white, in every theme: scanners need dark squares on a
+          // light quiet zone (see CardQrSpec).
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppDimens.radiusCard),
+          border: Border.fromBorderSide(palette.borderSide),
+        ),
+        child: child,
       ),
     );
   }

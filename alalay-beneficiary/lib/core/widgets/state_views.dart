@@ -1,32 +1,107 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../network/api_exception.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/manila_time.dart';
 import 'outlined_app_button.dart';
 import 'status_banner.dart';
 
-class LoadingView extends StatelessWidget {
-  const LoadingView({super.key, this.label = 'Loading'});
+/// Loading, empty, error and offline states share this layout, so they look
+/// the same on every screen: an icon in a tinted circle, a title, a message
+/// and an optional action.
+class StateMessage extends StatelessWidget {
+  const StateMessage({
+    super.key,
+    required this.title,
+    this.icon,
+    this.leading,
+    this.message,
+    this.action,
+  });
 
-  final String label;
+  final IconData? icon;
+
+  /// Drawn instead of [icon] (the loading spinner).
+  final Widget? leading;
+  final String title;
+  final String? message;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: palette.tint,
+              shape: BoxShape.circle,
+            ),
+            child:
+                leading ??
+                Icon(
+                  icon ?? Icons.info_outline,
+                  size: 36,
+                  color: palette.primary,
+                ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            style: AppTextStyles.subtitle.copyWith(color: palette.text),
+            textAlign: TextAlign.center,
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              message!,
+              style: AppTextStyles.body.copyWith(color: palette.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+          ],
+          if (action != null) ...[const SizedBox(height: 20), action!],
+        ],
+      ),
+    );
+  }
+}
+
+class LoadingView extends StatelessWidget {
+  const LoadingView({super.key, this.label});
+
+  /// Defaults to "Loading".
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = label ?? context.l10n.loading;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Semantics(
-          label: label,
-          child: const CircularProgressIndicator(),
+      child: Semantics(
+        label: text,
+        liveRegion: true,
+        excludeSemantics: true,
+        child: StateMessage(
+          title: text,
+          leading: const SizedBox(
+            width: 32,
+            height: 32,
+            child: CircularProgressIndicator(strokeWidth: 3),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Centred icon, title and message for empty lists.
+/// Empty lists and screens opened without their data.
 class EmptyView extends StatelessWidget {
   const EmptyView({
     super.key,
@@ -42,32 +117,14 @@ class EmptyView extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 48, color: AppColors.inactiveIcon),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            style: AppTextStyles.subtitle,
-            textAlign: TextAlign.center,
-          ),
-          if (message != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              message!,
-              style: AppTextStyles.muted,
-              textAlign: TextAlign.center,
-            ),
-          ],
-          if (action != null) ...[const SizedBox(height: 16), action!],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Center(
+    child: StateMessage(
+      icon: icon,
+      title: title,
+      message: message,
+      action: action,
+    ),
+  );
 }
 
 /// Full error state with a retry button. Connection problems get the
@@ -80,25 +137,70 @@ class ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final api = error is ApiException ? error as ApiException : null;
-    final offline = api?.isConnectivity ?? false;
-    return EmptyView(
-      icon: offline ? Icons.wifi_off : Icons.error_outline,
-      title: offline ? 'You are offline' : 'Something went wrong',
-      message: api?.userMessage ?? 'Try again in a moment.',
-      action: SizedBox(
-        width: 200,
-        child: OutlinedAppButton(
-          label: 'Try again',
-          icon: Icons.refresh,
-          onPressed: onRetry,
+    final l10n = context.l10n;
+    final offline =
+        error is ApiException && (error as ApiException).isConnectivity;
+    return Center(
+      child: StateMessage(
+        icon: offline ? Icons.wifi_off : Icons.error_outline,
+        title: offline ? l10n.errorOfflineTitle : l10n.errorTitle,
+        message: l10n.apiError(error),
+        action: SizedBox(
+          width: 240,
+          child: OutlinedAppButton(
+            label: l10n.tryAgain,
+            icon: Icons.refresh,
+            onPressed: onRetry,
+          ),
         ),
       ),
     );
   }
 }
 
-/// Shown above cached content when the latest refresh failed.
+/// A part of a screen that failed to load, with a small retry button.
+class SectionError extends StatelessWidget {
+  const SectionError({super.key, required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Icon(Icons.error_outline, color: palette.error, size: 24),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  message,
+                  style: AppTextStyles.body.copyWith(color: palette.text),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh),
+                label: Text(context.l10n.tryAgain),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Shown above saved content when the latest refresh failed.
 class StaleBanner extends StatelessWidget {
   const StaleBanner({super.key, required this.error, required this.savedAt});
 
@@ -107,12 +209,13 @@ class StaleBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final offline = error.isConnectivity;
     return StatusBanner(
       tone: BannerTone.warning,
       icon: offline ? Icons.wifi_off : Icons.sync_problem,
-      title: offline ? 'Offline' : 'Could not refresh',
-      message: 'Showing what was saved on ${ManilaTime.dateTime(savedAt)}.',
+      title: offline ? l10n.staleOfflineTitle : l10n.staleErrorTitle,
+      message: l10n.staleSavedOn(ManilaTime.dateTime(savedAt)),
     );
   }
 }

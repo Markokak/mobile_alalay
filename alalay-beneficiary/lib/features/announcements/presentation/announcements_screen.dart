@@ -3,14 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_text_styles.dart';
-import '../../../core/utils/manila_time.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/outlined_app_button.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../../l10n/l10n.dart';
 import '../data/announcements_repository.dart';
-import '../domain/announcement.dart';
+import 'widgets/announcement_tile.dart';
 
+/// All announcements for the holder's card type and barangay, newest first.
 class AnnouncementsScreen extends ConsumerStatefulWidget {
   const AnnouncementsScreen({super.key});
 
@@ -40,8 +40,10 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final async = ref.watch(announcementsProvider);
     final state = async.value;
+    final notifier = ref.read(announcementsProvider.notifier);
 
     final Widget body;
     if (state == null) {
@@ -50,94 +52,92 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
               error: async.error!,
               onRetry: () => ref.invalidate(announcementsProvider),
             )
-          : const LoadingView(label: 'Loading announcements');
+          : LoadingView(label: l10n.announcementsLoading);
     } else {
-      final notifier = ref.read(announcementsProvider.notifier);
+      final Widget? footer;
+      if (state.loadMoreError != null) {
+        footer = SectionError(
+          message: l10n.apiError(state.loadMoreError!),
+          onRetry: notifier.loadMore,
+        );
+      } else if (state.loadingMore) {
+        footer = LoadingView(label: l10n.loadingMore);
+      } else if (state.hasMore) {
+        footer = OutlinedAppButton(
+          label: l10n.loadMore,
+          icon: Icons.expand_more,
+          onPressed: notifier.loadMore,
+        );
+      } else {
+        footer = null;
+      }
+
       body = RefreshIndicator(
         onRefresh: notifier.refresh,
-        child: ListView(
+        child: CustomScrollView(
           controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
-            AppDimens.pagePadding,
-            8,
-            AppDimens.pagePadding,
-            24,
-          ),
-          children: [
-            if (state.staleError != null && state.savedAt != null) ...[
-              StaleBanner(error: state.staleError!, savedAt: state.savedAt!),
-              const SizedBox(height: 12),
-            ],
-            if (state.items.isEmpty)
-              const EmptyView(
-                icon: Icons.campaign_outlined,
-                title: 'No announcements',
-                message:
-                    'News from the city, OSCA and PDAO for your card '
-                    'and barangay will appear here.',
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimens.pagePadding,
+                16,
+                AppDimens.pagePadding,
+                0,
               ),
-            for (final a in state.items) _AnnouncementTile(announcement: a),
-            if (state.loadingMore)
-              const LoadingView(label: 'Loading more')
-            else if (state.loadMoreError != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: OutlinedAppButton(
-                  label: 'Load more',
-                  icon: Icons.refresh,
-                  onPressed: notifier.loadMore,
+              sliver: SliverList.list(
+                children: [
+                  if (state.staleError != null && state.savedAt != null) ...[
+                    StaleBanner(
+                      error: state.staleError!,
+                      savedAt: state.savedAt!,
+                    ),
+                    const SizedBox(height: AppDimens.sectionGap),
+                  ],
+                  if (state.items.isEmpty)
+                    EmptyView(
+                      icon: Icons.campaign_outlined,
+                      title: l10n.announcementsEmptyTitle,
+                      message: l10n.announcementsEmptyBody,
+                    ),
+                ],
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimens.pagePadding,
+              ),
+              sliver: SliverList.separated(
+                itemCount: state.items.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, i) => AnnouncementTile(
+                  announcement: state.items[i],
+                  onTap: () => context.push(
+                    '/home/announcements/details',
+                    extra: state.items[i],
+                  ),
                 ),
               ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimens.pagePadding,
+                12,
+                AppDimens.pagePadding,
+                24,
+              ),
+              sliver: SliverToBoxAdapter(child: footer),
+            ),
           ],
         ),
       );
     }
 
-    return AppScaffold(title: 'Announcements', scrollable: false, body: body);
-  }
-}
-
-class _AnnouncementTile extends StatelessWidget {
-  const _AnnouncementTile({required this.announcement});
-
-  final Announcement announcement;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = announcement;
-    final meta = [?a.sourceLabel, ManilaTime.date(a.createdAt)].join(' · ');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppColors.background,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-          side: const BorderSide(color: AppColors.border),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-          onTap: () => context.push('/news/details', extra: a),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(meta, style: AppTextStyles.label),
-                const SizedBox(height: 4),
-                Text(a.title, style: AppTextStyles.subtitle),
-                const SizedBox(height: 4),
-                Text(
-                  a.body,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.body,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return AppScaffold(
+      title: l10n.announcementsTitle,
+      onBack: () => context.pop(),
+      scrollable: false,
+      body: body,
     );
   }
 }

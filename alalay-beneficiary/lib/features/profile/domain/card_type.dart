@@ -1,18 +1,9 @@
 /// Card type as the API sends it: `sc` or `pwd`. One app serves both; the UI
-/// adapts its badge, accent colour and discount text to this value.
+/// adapts its badge, colors, issuing office (OSCA or PDAO) and discount text
+/// to this value. Labels are in the language files.
 enum CardType {
   sc,
   pwd;
-
-  String get label => switch (this) {
-    CardType.sc => 'Senior Citizen',
-    CardType.pwd => 'Person with Disability',
-  };
-
-  String get shortLabel => switch (this) {
-    CardType.sc => 'SC',
-    CardType.pwd => 'PWD',
-  };
 
   static CardType fromJson(Object? value) => switch (value) {
     'sc' => CardType.sc,

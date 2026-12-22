@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/cached.dart';
+import '../../../core/network/cached_value_notifier.dart';
 import '../../../core/network/page_result.dart';
 import '../../../core/network/paged.dart';
 import '../../../core/network/parse.dart';
@@ -19,9 +20,11 @@ class AnnouncementsRepository {
   final JsonCache _cache;
 
   static const _firstPageKey = 'announcements.page1';
+  static const _recentKey = 'announcements.recent';
 
   /// `GET /announcements?page&limit`: only those for the cardholder's card
-  /// type and barangay (filtered by the server).
+  /// type and barangay (filtered by the server). The first page at the
+  /// normal page size is cached for offline use.
   Future<PageResult<Announcement>> fetchPage({
     required int page,
     int limit = AppConfig.announcementsPageSize,
@@ -33,7 +36,7 @@ class AnnouncementsRepository {
     final result = parseResponse(
       () => PageResult.fromJson(data, Announcement.fromJson),
     );
-    if (page == 1) {
+    if (page == 1 && limit == AppConfig.announcementsPageSize) {
       await _cache.write(_firstPageKey, {
         'items': result.items.map((a) => a.toJson()).toList(),
         'page': result.page,
@@ -47,6 +50,25 @@ class AnnouncementsRepository {
   Cached<PageResult<Announcement>>? cachedFirstPage() => _cache.read(
     _firstPageKey,
     (json) => PageResult.fromJson(json, Announcement.fromJson),
+  );
+
+  /// The latest announcements for Home, kept for offline viewing.
+  Future<Cached<List<Announcement>>> fetchRecent({
+    int count = AppConfig.homeRecentCount,
+  }) async {
+    final result = await fetchPage(page: 1, limit: count);
+    final savedAt = await _cache.write(_recentKey, {
+      'items': result.items.map((a) => a.toJson()).toList(),
+    });
+    return Cached(result.items, savedAt: savedAt);
+  }
+
+  Cached<List<Announcement>>? cachedRecent() => _cache.read(
+    _recentKey,
+    (json) => (json['items'] as List)
+        .whereType<Map<String, dynamic>>()
+        .map(Announcement.fromJson)
+        .toList(growable: false),
   );
 }
 
@@ -65,8 +87,11 @@ class AnnouncementsNotifier extends PagedNotifier<Announcement> {
   bool get enabled => ref.watch(authSessionProvider) != null;
 
   @override
-  Future<PageResult<Announcement>> fetchPage(int page) =>
-      _repo.fetchPage(page: page);
+  int get pageSize => AppConfig.announcementsPageSize;
+
+  @override
+  Future<PageResult<Announcement>> fetchPage(int page, int limit) =>
+      _repo.fetchPage(page: page, limit: limit);
 
   @override
   Cached<PageResult<Announcement>>? cachedFirstPage() =>
@@ -80,3 +105,22 @@ final announcementsProvider =
     AsyncNotifierProvider<AnnouncementsNotifier, PagedState<Announcement>>(
       AnnouncementsNotifier.new,
     );
+
+/// The latest announcements for Home.
+class RecentAnnouncementsNotifier
+    extends CachedValueNotifier<List<Announcement>> {
+  AnnouncementsRepository get _repo =>
+      ref.read(announcementsRepositoryProvider);
+
+  @override
+  Cached<List<Announcement>>? readCache() => _repo.cachedRecent();
+
+  @override
+  Future<Cached<List<Announcement>>> fetch() => _repo.fetchRecent();
+}
+
+final recentAnnouncementsProvider =
+    AsyncNotifierProvider<
+      RecentAnnouncementsNotifier,
+      Cached<List<Announcement>>?
+    >(RecentAnnouncementsNotifier.new);

@@ -1,0 +1,11 @@
+# Splash screen: the white ALALAY symbol on the brand blue.
+# Regenerate with: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#0038A8"
+  image: assets/branding/icon_establishment_foreground.png
+  android: true
+  ios: true
+  web: false
+  android_12:
+    color: "#0038A8"
+    image: assets/branding/icon_establishment_foreground.png

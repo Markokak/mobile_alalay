@@ -1,0 +1,281 @@
+import 'package:alalay_beneficiary/features/announcements/domain/announcement.dart';
+import 'package:alalay_beneficiary/features/profile/presentation/widgets/card_qr_code.dart';
+import 'package:alalay_beneficiary/features/settings/domain/app_settings.dart';
+import 'package:alalay_beneficiary/features/transactions/domain/beneficiary_transaction.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
+
+import '../fixtures.dart';
+import '../helpers/test_app.dart';
+
+/// Screen tests run the real app with sample answers from a fake backend.
+/// The test font draws every letter as a full square, wider than
+/// Montserrat, so a screen that fits here also fits on a phone.
+void main() {
+  tearDown(() => Intl.defaultLocale = null);
+
+  group('Home', () {
+    testWidgets('shows the total, latest discounts and announcements', (
+      tester,
+    ) async {
+      await pumpApp(tester, size: const Size(360, 2400));
+
+      expect(find.text('SAMPLE Rosa Dela Cruz'), findsOneWidget);
+      expect(find.text('Your card is valid'), findsOneWidget);
+      expect(find.text('₱300.10'), findsOneWidget);
+      expect(find.text('from 2 purchases'), findsOneWidget);
+      expect(find.text('Saved ₱250.10'), findsOneWidget);
+      expect(find.text('SAMPLE: Free flu vaccines'), findsOneWidget);
+      expect(find.textContaining('See all transactions'), findsOneWidget);
+      expect(find.textContaining('See all announcements'), findsOneWidget);
+      expect(find.text('Participating stores'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an inactive card uses the warning notice, not "pending"', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      backend.routes['/beneficiary/profile'] = (_) => {
+        'role': 'cardholder',
+        'cardholder': profileJson(status: 'inactive'),
+      };
+      await pumpApp(tester, backend: backend, size: const Size(360, 2400));
+
+      expect(find.text('Your card is inactive'), findsOneWidget);
+      expect(find.textContaining('Contact OSCA'), findsOneWidget);
+      expect(find.textContaining('ending'), findsNothing);
+    });
+  });
+
+  group('My Card', () {
+    testWidgets('shows the masked number, the QR and the expiry', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester, size: const Size(360, 2400));
+      routerOf(c).go('/card');
+      await settle(tester);
+
+      expect(find.text('SC-****-****-*041'), findsOneWidget);
+      expect(find.textContaining('SC-DEMO-0187-2041'), findsNothing);
+      expect(find.byType(CardQrCode), findsOneWidget);
+      expect(find.text('31 Dec 2030'), findsOneWidget);
+      expect(find.text('Sample card'), findsOneWidget);
+      expect(
+        find.textContaining('Office of Senior Citizens Affairs'),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a card without an expiry date says "No expiry"', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      backend.routes['/beneficiary/profile'] = (_) => {
+        'role': 'cardholder',
+        'cardholder': profileJson(cardType: 'pwd'),
+      };
+      final c = await pumpApp(
+        tester,
+        backend: backend,
+        size: const Size(360, 2400),
+      );
+      routerOf(c).go('/card');
+      await settle(tester);
+
+      expect(find.text('No expiry'), findsOneWidget);
+      expect(find.text('PWD-****-****-*566'), findsOneWidget);
+      expect(find.textContaining('Persons with Disability'), findsWidgets);
+    });
+  });
+
+  group('History', () {
+    testWidgets('store type goes to the server and the total says so', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      final c = await pumpApp(
+        tester,
+        backend: backend,
+        size: const Size(360, 2400),
+      );
+      routerOf(c).go('/history');
+      await settle(tester);
+
+      expect(
+        find.text('Showing 2 transactions · ₱300.10 saved'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Filters'));
+      await settle(tester);
+      await tester.tap(find.text('Pharmacy'));
+      await settle(tester);
+
+      final last = backend.adapter.requests.lastWhere(
+        (r) => r.path == '/beneficiary/transactions',
+      );
+      expect(last.queryParameters['businessType'], 'pharmacy');
+      expect(
+        find.text(
+          'This total counts all your purchases, not the other filters.',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('search runs on the phone over store and reference', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester, size: const Size(360, 2400));
+      routerOf(c).go('/history');
+      await settle(tester);
+      await tester.tap(find.text('Filters'));
+      await settle(tester);
+
+      await tester.enterText(find.byType(TextField).first, 'grocery');
+      await settle(tester, frames: 8);
+      expect(find.text('Showing 1 transaction · ₱50.00 saved'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'ALY-26-0000042');
+      await settle(tester, frames: 8);
+      expect(
+        find.text('Showing 1 transaction · ₱250.10 saved'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byType(TextField).first, 'nothing like it');
+      await settle(tester, frames: 8);
+      expect(find.text('No purchases match'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('details show the saved discount type, never a fixed 20%', (
+      tester,
+    ) async {
+      final c = await pumpApp(tester, size: const Size(360, 2400));
+      final fivePercent = BeneficiaryTransaction.fromJson(
+        transactionJson(discountType: 'five', discountCentavos: 5000),
+      );
+      routerOf(c).go('/history/details', extra: fivePercent);
+      await settle(tester);
+
+      expect(find.text('Discount (5% BNPC)'), findsOneWidget);
+      expect(find.textContaining('20%'), findsNothing);
+      expect(find.text('\u2212₱50.00'), findsOneWidget);
+
+      routerOf(c).go('/history/details/receipt', extra: fivePercent);
+      await settle(tester);
+      expect(find.text('This is not an official receipt.'), findsOneWidget);
+      expect(find.textContaining('Cashier'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('every screen fits 360 dp', () {
+    final tx = BeneficiaryTransaction.fromJson(
+      transactionJson(
+        storeName: 'Grocery Demo With A Fairly Long Store Name',
+        receiptStatus: 'needsReview',
+        discountType: 'mixed',
+      ),
+    );
+    final announcement = Announcement.fromJson(announcementJson());
+    final signedInRoutes = <(String, Object?)>[
+      ('/home', null),
+      ('/card', null),
+      ('/qr', null),
+      ('/history', null),
+      ('/history/details', tx),
+      ('/history/details/receipt', tx),
+      ('/home/transaction', tx),
+      ('/home/announcements', null),
+      ('/home/announcements/details', announcement),
+      ('/home/stores', null),
+      ('/profile', null),
+      ('/profile/settings', null),
+      ('/profile/settings/help', null),
+      ('/profile/settings/about', null),
+      ('/privacy', null),
+    ];
+    final variants = <(String, AppSettings, double)>[
+      ('standard text', const AppSettings(), 1.0),
+      (
+        'largest text',
+        const AppSettings(textSize: TextSizeOption.largest),
+        2.0,
+      ),
+      (
+        'largest text, high contrast',
+        const AppSettings(textSize: TextSizeOption.largest, highContrast: true),
+        2.0,
+      ),
+      (
+        'largest text, Filipino',
+        const AppSettings(
+          textSize: TextSizeOption.largest,
+          language: AppLanguage.filipino,
+        ),
+        2.0,
+      ),
+    ];
+
+    for (final (name, settings, systemScale) in variants) {
+      testWidgets('signed-in screens, $name', (tester) async {
+        final c = await pumpApp(
+          tester,
+          settings: settings,
+          systemTextScale: systemScale,
+        );
+        if (systemScale == 2.0) {
+          final scale = MediaQuery.textScalerOf(
+            tester.element(find.byType(Scaffold).first),
+          ).scale(16);
+          expect(scale, 32, reason: 'phone 2.0 x Largest, capped at 2.0');
+        }
+
+        for (final (path, extra) in signedInRoutes) {
+          routerOf(c).go(path, extra: extra);
+          await settle(tester);
+          expect(tester.takeException(), isNull, reason: path);
+          await scrollToEnd(tester);
+          expect(tester.takeException(), isNull, reason: '$path, scrolled');
+        }
+
+        // The History filters, opened.
+        routerOf(c).go('/history');
+        await settle(tester);
+        await scrollToTop(tester);
+        await tester.scrollUntilVisible(
+          find.byIcon(Icons.tune),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.byIcon(Icons.tune));
+        await settle(tester);
+        expect(find.byType(TextField), findsOneWidget);
+        await scrollToEnd(tester);
+        expect(tester.takeException(), isNull, reason: 'history filters');
+      });
+
+      testWidgets('login and activation, $name', (tester) async {
+        final c = await pumpApp(
+          tester,
+          settings: settings,
+          systemTextScale: systemScale,
+          signedIn: false,
+        );
+        expect(find.byType(TextField), findsWidgets);
+        await scrollToEnd(tester);
+        expect(tester.takeException(), isNull, reason: '/login');
+
+        routerOf(c).go('/claim');
+        await settle(tester);
+        await scrollToEnd(tester);
+        expect(tester.takeException(), isNull, reason: '/claim');
+      });
+    }
+  });
+}

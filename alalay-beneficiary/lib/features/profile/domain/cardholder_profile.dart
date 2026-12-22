@@ -1,21 +1,22 @@
 import '../../../core/utils/id_masker.dart';
+import '../../../core/utils/manila_time.dart';
 import 'bnpc_week.dart';
 import 'card_type.dart';
 
+/// `status` in the registry. There is no "pending" state.
 enum CardStatus {
   active,
   inactive;
-
-  String get label => switch (this) {
-    CardStatus.active => 'Active',
-    CardStatus.inactive => 'Inactive',
-  };
 
   static CardStatus fromJson(Object? value) =>
       value == 'active' ? CardStatus.active : CardStatus.inactive;
 
   String toJson() => name;
 }
+
+/// What the app shows about the card, in the same order the server checks
+/// it: inactive first, then expired.
+enum CardState { valid, expired, inactive }
 
 /// The signed-in cardholder (`cardholder` in the profile and login answers).
 /// Holds the masked ID and the barangay only; the API never sends the raw ID
@@ -28,6 +29,8 @@ class CardholderProfile {
     required this.barangay,
     required this.status,
     required this.bnpcWeek,
+    this.expiryDate,
+    this.expiredOnServer = false,
     this.claimedAt,
   });
 
@@ -37,9 +40,31 @@ class CardholderProfile {
   final String barangay;
   final CardStatus status;
 
+  /// Last day the card is valid, a Manila calendar date (date-only UTC
+  /// value). Null means the card has no expiry.
+  final DateTime? expiryDate;
+
+  /// `expired` as the server computed it when the profile was loaded.
+  final bool expiredOnServer;
+
   /// When the account was activated.
   final DateTime? claimedAt;
   final BnpcWeek? bnpcWeek;
+
+  /// A card is valid through the end of its expiry date in Asia/Manila. The
+  /// date is checked again here so a cached profile turns expired on time
+  /// even offline.
+  bool isExpired([DateTime? now]) {
+    if (expiredOnServer) return true;
+    final expiry = expiryDate;
+    if (expiry == null) return false;
+    return ManilaTime.day(now ?? DateTime.now()).isAfter(expiry);
+  }
+
+  CardState state([DateTime? now]) {
+    if (status == CardStatus.inactive) return CardState.inactive;
+    return isExpired(now) ? CardState.expired : CardState.valid;
+  }
 
   /// Up to two initials for the avatar (the registry holds no photo).
   String get initials {
@@ -63,6 +88,8 @@ class CardholderProfile {
         displayName: (json['displayName'] as String?) ?? '',
         barangay: (json['barangay'] as String?) ?? '',
         status: CardStatus.fromJson(json['status']),
+        expiryDate: ManilaTime.parseDateOnly(json['expiryDate']),
+        expiredOnServer: json['expired'] == true,
         claimedAt: DateTime.tryParse(json['claimedAt'] as String? ?? '')
             ?.toUtc(),
         bnpcWeek: json['bnpcWeek'] is Map<String, dynamic>
@@ -76,6 +103,8 @@ class CardholderProfile {
     'displayName': displayName,
     'barangay': barangay,
     'status': status.toJson(),
+    'expiryDate': expiryDate == null ? null : ManilaTime.queryDate(expiryDate!),
+    'expired': expiredOnServer,
     'claimedAt': claimedAt?.toIso8601String(),
     'bnpcWeek': bnpcWeek?.toJson(),
   };
@@ -85,7 +114,7 @@ class CardholderProfile {
 class ProfileResponse {
   const ProfileResponse({required this.role, required this.cardholder});
 
-  /// `cardholder`, or `companion` (reserved; read-only).
+  /// Always `cardholder`: the only beneficiary role.
   final String role;
   final CardholderProfile cardholder;
 

@@ -30,17 +30,25 @@ abstract final class CardQrSpec {
 /// The cardholder's QR code, black on white with a quiet zone. The cashier
 /// app reads the ID number from it and checks the card.
 class CardQrCode extends StatelessWidget {
-  const CardQrCode({super.key, required this.payload, required this.size});
+  const CardQrCode({
+    super.key,
+    required this.payload,
+    required this.size,
+    this.semanticLabel,
+  });
 
   final String payload;
   final double size;
+
+  /// What a screen reader says for the code (from the language files).
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final margin = size * CardQrSpec.quietZoneFraction;
     return Semantics(
       image: true,
-      label: 'QR code of your card. Show it to the cashier.',
+      label: semanticLabel,
       child: Container(
         color: Colors.white,
         padding: EdgeInsets.all(margin),

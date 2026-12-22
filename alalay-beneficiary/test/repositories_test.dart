@@ -5,8 +5,11 @@ import 'package:alalay_beneficiary/core/network/api_exception.dart';
 import 'package:alalay_beneficiary/core/network/auth_interceptor.dart';
 import 'package:alalay_beneficiary/core/storage/local_storage_service.dart';
 import 'package:alalay_beneficiary/features/auth/data/auth_repository.dart';
+import 'package:alalay_beneficiary/features/establishments/data/establishments_repository.dart';
+import 'package:alalay_beneficiary/features/establishments/domain/business_type.dart';
 import 'package:alalay_beneficiary/features/profile/data/profile_repository.dart';
 import 'package:alalay_beneficiary/features/transactions/data/transactions_repository.dart';
+import 'package:alalay_beneficiary/features/transactions/domain/beneficiary_transaction.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -199,6 +202,8 @@ void main() {
 
   group('offline behaviour', () {
     ProviderContainer container() => ProviderContainer(
+      // As in the app: no automatic retry by Riverpod.
+      retry: (_, _) => null,
       overrides: [
         localStorageProvider.overrideWithValue(storage),
         apiClientProvider.overrideWithValue(api),
@@ -272,6 +277,139 @@ void main() {
       expect(signOuts, 0);
       await call401('TOKEN_EXPIRED');
       expect(signOuts, 1);
+    });
+  });
+
+  group('remember me', () {
+    test('keeps only the ID number, in secure storage', () async {
+      adapter.handler = (o) => jsonBody(200, loginJson());
+      final repo = AuthRepository(api, storage);
+      await repo.login(
+        idNumber: 'sc-demo-0187-2041',
+        password: 'sample-pass-123',
+        rememberId: true,
+      );
+      expect(await repo.rememberedIdNumber(), 'SC-DEMO-0187-2041');
+
+      final secure = await const FlutterSecureStorage().readAll();
+      expect(
+        secure.values.any((v) => v.contains('sample-pass-123')),
+        isFalse,
+        reason: 'the password is never stored',
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs
+            .getKeys()
+            .map(prefs.get)
+            .any((v) => '$v'.contains('sample-pass-123')),
+        isFalse,
+      );
+    });
+
+    test('stays after logout; unticking forgets it', () async {
+      adapter.handler = (o) => jsonBody(200, loginJson());
+      final repo = AuthRepository(api, storage);
+      await repo.login(
+        idNumber: 'SC-DEMO-0187-2041',
+        password: 'pw',
+        rememberId: true,
+      );
+      await repo.clear();
+      expect(await repo.rememberedIdNumber(), 'SC-DEMO-0187-2041');
+
+      await repo.login(
+        idNumber: 'SC-DEMO-0187-2041',
+        password: 'pw',
+        rememberId: false,
+      );
+      expect(await repo.rememberedIdNumber(), isNull);
+    });
+  });
+
+  group('TransactionsRepository filters and totals', () {
+    test('discount type and store type are sent to the server', () async {
+      adapter.handler = (o) => jsonBody(200, pageJson([]));
+      await TransactionsRepository(api, storage).fetchPage(
+        page: 1,
+        filter: const HistoryFilter(
+          discountType: DiscountType.five,
+          businessType: BusinessType.grocery,
+        ),
+      );
+      expect(adapter.requests.single.queryParameters, {
+        'page': 1,
+        'limit': 20,
+        'discountType': 'five',
+        'businessType': 'grocery',
+      });
+    });
+
+    test(
+      'savings summary sends dates; only the all-time total is cached',
+      () async {
+        adapter.handler = (o) => jsonBody(200, savingsSummaryJson());
+        final repo = TransactionsRepository(api, storage);
+
+        await repo.fetchSavingsSummary(
+          from: DateTime(2026, 12, 1),
+          to: DateTime(2026, 12, 21),
+        );
+        expect(adapter.requests.last.path, '/beneficiary/savings-summary');
+        expect(adapter.requests.last.queryParameters, {
+          'from': '2026-12-01',
+          'to': '2026-12-21',
+        });
+        expect(repo.cachedSavingsSummary(), isNull);
+
+        final all = await repo.fetchSavingsSummary();
+        expect(adapter.requests.last.queryParameters, isEmpty);
+        expect(all.value.totalDiscountCentavos, 30010);
+        expect(repo.cachedSavingsSummary()?.value.transactionCount, 2);
+      },
+    );
+
+    test('recent transactions for Home ask for the configured count', () async {
+      adapter.handler = (o) => jsonBody(200, pageJson([transactionJson()]));
+      final repo = TransactionsRepository(api, storage);
+      final recent = await repo.fetchRecent();
+      expect(adapter.requests.single.queryParameters, {'page': 1, 'limit': 3});
+      expect(recent.value.single.reference, 'ALY-26-0000042');
+      expect(repo.cachedRecent()?.value, hasLength(1));
+    });
+  });
+
+  group('EstablishmentsRepository', () {
+    test('search and type go to the server', () async {
+      adapter.handler = (o) => jsonBody(200, pageJson([establishmentJson()]));
+      final page = await EstablishmentsRepository(api, storage).fetchPage(
+        page: 1,
+        filter: const EstablishmentsFilter(
+          query: '  botika ',
+          businessType: BusinessType.pharmacy,
+        ),
+      );
+      final req = adapter.requests.single;
+      expect(req.path, '/beneficiary/establishments');
+      expect(req.queryParameters, {
+        'page': 1,
+        'limit': 20,
+        'q': 'botika',
+        'businessType': 'pharmacy',
+      });
+      expect(page.items.single.name, 'Botika Demo');
+    });
+
+    test('only the unfiltered first page is cached', () async {
+      adapter.handler = (o) => jsonBody(200, pageJson([establishmentJson()]));
+      final repo = EstablishmentsRepository(api, storage);
+      await repo.fetchPage(
+        page: 1,
+        filter: const EstablishmentsFilter(query: 'x'),
+      );
+      expect(repo.cachedFirstPage(), isNull);
+      await repo.fetchPage(page: 1);
+      expect(repo.cachedFirstPage()?.value.items.single.branch, 'Commonwealth');
     });
   });
 }

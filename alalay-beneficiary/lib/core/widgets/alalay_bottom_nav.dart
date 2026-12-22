@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../../l10n/l10n.dart';
+import '../config/app_config.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
 
 class _NavItem {
-  const _NavItem(this.label, this.icon, this.activeIcon);
-  final String label;
+  const _NavItem(this.icon, this.activeIcon);
+
   final IconData icon;
   final IconData activeIcon;
 }
 
-/// Floating white rounded card with the four main tabs.
+/// Floating bottom bar with the four tabs. The selected tab is a raised
+/// blue circle; every tab keeps its label.
 class AlalayBottomNav extends StatelessWidget {
   const AlalayBottomNav({
     super.key,
@@ -22,40 +25,72 @@ class AlalayBottomNav extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   static const _items = [
-    _NavItem('My ID', Icons.badge_outlined, Icons.badge),
-    _NavItem('History', Icons.receipt_long_outlined, Icons.receipt_long),
-    _NavItem('News', Icons.campaign_outlined, Icons.campaign),
-    _NavItem('Account', Icons.person_outline, Icons.person),
+    _NavItem(Icons.home_outlined, Icons.home),
+    _NavItem(Icons.badge_outlined, Icons.badge),
+    _NavItem(Icons.history, Icons.history),
+    _NavItem(Icons.person_outline, Icons.person),
   ];
+
+  /// How far the selected circle rises above the bar.
+  static const double _raise = 22;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = context.palette;
+    final labels = [
+      l10n.navHome,
+      l10n.navMyCard,
+      l10n.navHistory,
+      l10n.navProfile,
+    ];
+
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1F000000),
-              blurRadius: 16,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-        child: Row(
+      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      // Four labels must fit side by side, so they grow only up to a point.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: AppConfig.maxNavLabelTextScale,
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            for (var i = 0; i < _items.length; i++)
-              Expanded(
-                child: _NavButton(
-                  item: _items[i],
-                  active: i == currentIndex,
-                  onTap: () => onTap(i),
+            Positioned.fill(
+              top: _raise,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.card,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: palette.isHighContrast
+                        ? palette.border
+                        : palette.border.withValues(alpha: 0.35),
+                    width: palette.borderWidth,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x1F0E1A33),
+                      blurRadius: 16,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
                 ),
               ),
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < _items.length; i++)
+                  Expanded(
+                    child: _NavButton(
+                      item: _items[i],
+                      label: labels[i],
+                      active: i == currentIndex,
+                      raise: _raise,
+                      onTap: () => onTap(i),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -66,59 +101,100 @@ class AlalayBottomNav extends StatelessWidget {
 class _NavButton extends StatelessWidget {
   const _NavButton({
     required this.item,
+    required this.label,
     required this.active,
+    required this.raise,
     required this.onTap,
   });
 
   final _NavItem item;
+  final String label;
   final bool active;
+  final double raise;
   final VoidCallback onTap;
+
+  static const double _circle = 58;
+  static const double _ring = 4;
+  static const double _iconTop = 12;
+  static const double _iconSize = 28;
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+    // Top area: the raise plus the icon row inside the bar.
+    const iconAreaHeight = _iconTop + _iconSize;
+
     return Semantics(
       button: true,
       selected: active,
-      label: item.label,
+      label: label,
       excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: active ? AppColors.primary : Colors.transparent,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  active ? item.activeIcon : item.icon,
-                  size: 22,
-                  color: active ? Colors.white : AppColors.inactiveIcon,
-                ),
+        borderRadius: BorderRadius.circular(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: raise + iconAreaHeight,
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.topCenter,
+                children: [
+                  if (active)
+                    Positioned(
+                      top: 0,
+                      child: Container(
+                        width: _circle,
+                        height: _circle,
+                        decoration: BoxDecoration(
+                          color: palette.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: palette.card, width: _ring),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x330038A8),
+                              blurRadius: 12,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          item.activeIcon,
+                          size: _iconSize,
+                          color: palette.onPrimary,
+                        ),
+                      ),
+                    )
+                  else
+                    Positioned(
+                      top: raise + _iconTop,
+                      child: Icon(
+                        item.icon,
+                        size: _iconSize,
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                ],
               ),
-              const SizedBox(height: 2),
-              FittedBox(
+            ),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  item.label,
+                  label,
                   maxLines: 1,
-                  style: AppTextStyles.badge.copyWith(
-                    fontSize: 12,
+                  style: AppTextStyles.label.copyWith(
                     fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    color: active ? AppColors.primary : AppColors.textMuted,
+                    color: active ? palette.primary : palette.textSecondary,
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 10),
+          ],
         ),
       ),
     );

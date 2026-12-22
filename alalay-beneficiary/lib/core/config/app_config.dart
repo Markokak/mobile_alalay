@@ -1,8 +1,8 @@
-import '../../features/profile/domain/card_type.dart';
-
 /// Single source of truth for business values, API settings and display
 /// rules. Values the server sends (BNPC cap, week range) always win; the
 /// fallbacks here are used only when no server value is available.
+///
+/// Screen text lives in the language files (lib/l10n/*.arb), not here.
 abstract final class AppConfig {
   // ---------------------------------------------------------------------------
   // API environment
@@ -31,8 +31,9 @@ abstract final class AppConfig {
   /// ID number format, same as the backend `ID_NUMBER_PATTERN`. [OPEN O1]
   static const String idNumberPattern = r'^(SC|PWD)-[A-Z0-9]{4}-\d{4}-\d{4}$';
   static final RegExp idNumberRegExp = RegExp(idNumberPattern);
-  static const String idNumberHint =
-      'As printed on your card, e.g. SC-XXXX-0000-0000';
+
+  /// Example shown in the ID number hint (same in every language).
+  static const String idNumberExample = 'SC-XXXX-0000-0000';
 
   /// Characters left visible when an ID number is masked.
   static const int maskVisibleDigits = 3;
@@ -54,25 +55,6 @@ abstract final class AppConfig {
   static const int bnpcWeeklyCapPurchasesCentavos = 250000;
 
   // ---------------------------------------------------------------------------
-  // Discount rules shown on the digital ID
-  // ---------------------------------------------------------------------------
-
-  static String specialDiscountRule(CardType type) => switch (type) {
-    CardType.sc =>
-      '20% discount and VAT exemption on qualified goods and services '
-          '(RA 9994).',
-    CardType.pwd =>
-      '20% discount and VAT exemption on qualified goods and services '
-          '(RA 7277, as amended by RA 10754).',
-  };
-
-  /// [capText] and [purchasesText] are formatted peso amounts.
-  static String bnpcRule(String capText, String purchasesText) =>
-      '5% discount on basic necessities and prime commodities, up to '
-      '$capText of discount per week on $purchasesText of purchases '
-      '(JAO 24-02).';
-
-  // ---------------------------------------------------------------------------
   // Account
   // ---------------------------------------------------------------------------
 
@@ -83,19 +65,51 @@ abstract final class AppConfig {
   // QR code
   // ---------------------------------------------------------------------------
 
-  /// Raise screen brightness while the QR is on the Home screen too, not only
-  /// in the full-screen view.
-  static const bool boostBrightnessOnHome = false;
+  /// Raise screen brightness while the QR is shown on the My Card tab too,
+  /// not only in the full-screen view.
+  static const bool boostBrightnessOnCardTab = false;
 
   /// Brightness used while the full-screen QR is shown (0.0 to 1.0).
   static const double qrBrightness = 1.0;
+
+  // ---------------------------------------------------------------------------
+  // Text size (Settings)
+  // ---------------------------------------------------------------------------
+
+  /// "Large" and "Largest" multiply the phone's own text size.
+  static const double textSizeLargeFactor = 1.15;
+  static const double textSizeLargestFactor = 1.3;
+
+  /// Cap on the combined text scale (phone setting times the app setting).
+  /// Every screen is tested at this scale on a 360 dp wide phone.
+  static const double maxTextScale = 2.0;
+
+  /// The bottom tab labels grow only up to this scale, so four tabs fit.
+  static const double maxNavLabelTextScale = 1.3;
 
   // ---------------------------------------------------------------------------
   // Lists
   // ---------------------------------------------------------------------------
 
   /// Backend default and below its maximum (100 for transactions, 50 for
-  /// announcements).
+  /// announcements, 100 for establishments).
   static const int transactionsPageSize = 20;
   static const int announcementsPageSize = 20;
+  static const int establishmentsPageSize = 20;
+
+  /// Latest transactions and announcements shown on Home.
+  static const int homeRecentCount = 3;
+
+  /// History search and the store filter run on the phone, over the
+  /// holder's whole history: it is loaded in pages of
+  /// [historySearchPageSize] (the backend maximum), up to
+  /// [historySearchMaxItems] purchases.
+  static const int historySearchPageSize = 100;
+  static const int historySearchMaxItems = 1000;
+
+  /// Wait after the last key press before a search runs (History, stores).
+  static const Duration searchDebounce = Duration(milliseconds: 400);
+
+  /// Earliest year the History date picker offers.
+  static const int historyFirstYear = 2020;
 }
