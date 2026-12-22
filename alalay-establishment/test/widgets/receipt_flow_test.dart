@@ -317,19 +317,140 @@ void main() {
       expect(find.text('Reference ALY-26-0000100'), findsOneWidget);
     });
 
-    testWidgets('camera access turned off: says how to allow it', (
-      tester,
-    ) async {
-      final camera = FakeCamera()..failNext = ReceiptCameraFailure.accessDenied;
-      final container = await pumpApp(tester, camera: camera);
-      await continueWithValidCard(tester, container);
-      await tapOn(tester, find.text('Take photo'));
+    testWidgets('a save that fails: seen at once, the values stay, and Save '
+        'works again', (tester) async {
+      final backend = FakeBackend();
+      backend.routes['POST /transactions'] = offline;
+      final container = await pumpApp(
+        tester,
+        backend: backend,
+        ocr: FakeOcr([pharmacyReceipt]),
+      );
+      await photoAndRead(tester, container);
+      await tester.enterText(find.byType(TextFormField).at(0), '480.00');
+      await tester.enterText(find.byType(TextFormField).at(1), '96.00');
+      await tester.pump();
+      await tapOn(tester, find.text('Food'));
 
-      expect(find.text('Camera not available'), findsOneWidget);
-      expect(find.textContaining('Allow camera access'), findsOneWidget);
-      expect(locationOf(container), '/verify/receipt');
-      expect(camera.taken, 0);
+      // Twice, as a cashier with a weak connection would.
+      for (var attempt = 1; attempt <= 2; attempt++) {
+        await tapOn(tester, find.text('Save Transaction'));
+        expect(backend.requestsTo('POST', '/transactions'), hasLength(attempt));
+        expectInView(tester, find.text('Not saved'));
+        expectInView(tester, find.textContaining('The connection was lost.'));
+        expectInView(tester, find.text('Save Transaction'));
+        expect(fieldText(tester, 0), '480.00');
+        expect(fieldText(tester, 1), '96.00');
+      }
+
+      backend.routes.clear();
+      // The button is right there: no scrolling needed.
+      await tester.tap(find.text('Save Transaction'));
+      await settle(tester);
+
+      final bodies = [
+        for (final r in backend.requestsTo('POST', '/transactions'))
+          FakeBackend.bodyOf(r),
+      ];
+      expect(bodies, hasLength(3));
+      for (final body in bodies) {
+        expect(body['totalCentavos'], 48000);
+        expect(body['discountCentavos'], 9600);
+        expect(body['itemCategories'], ['medicine', 'food']);
+        expect(body['clientRequestId'], bodies.first['clientRequestId']);
+      }
+      expect(backend.transactions, hasLength(1));
+      expect(locationOf(container), '/verify/saved');
     });
+
+    testWidgets('a value that stops Save is brought into view', (tester) async {
+      final backend = FakeBackend();
+      final container = await pumpApp(
+        tester,
+        backend: backend,
+        ocr: FakeOcr([
+          unclear(UnclearReason.tooDark),
+          unclear(UnclearReason.valuesMissing),
+        ]),
+      );
+      await photoAndRead(tester, container);
+      await tapOn(tester, find.text('Retake photo'));
+      await tapOn(tester, find.text('Read receipt'));
+      await tapOn(tester, find.text('Type the values'));
+
+      Future<void> type(int field, String amount) async {
+        await tester.enterText(find.byType(TextFormField).at(field), amount);
+        // As with the keyboard open: it covers the lower part of the page.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 280 * 3);
+        await settle(tester);
+      }
+
+      await tapOn(tester, find.text('Save Transaction'));
+      expectInView(tester, find.text('Enter the purchase amount.'));
+
+      await type(0, '470.00');
+      await tapOn(tester, find.text('Save Transaction'));
+      expectInView(tester, find.text('Enter the discount.'));
+
+      await type(1, '500.00');
+      await tapOn(tester, find.text('Save Transaction'));
+      expectInView(
+        tester,
+        find.text('The discount cannot be more than the purchase amount.'),
+      );
+
+      await type(1, '83.93');
+      await tapOn(tester, find.text('Save Transaction'));
+      expectInView(tester, find.text('Choose the discount type.'));
+      expect(backend.requestsTo('POST', '/transactions'), isEmpty);
+
+      await tapOn(tester, find.text('20%'));
+      await tapOn(tester, find.text('Save Transaction'));
+      expect(locationOf(container), '/verify/saved');
+    });
+
+    testWidgets('Retake photo when the camera fails: seen at once, the values '
+        'stay', (tester) async {
+      final camera = FakeCamera();
+      final container = await pumpApp(
+        tester,
+        camera: camera,
+        ocr: FakeOcr([pharmacyReceipt]),
+      );
+      await photoAndRead(tester, container);
+      await tester.enterText(find.byType(TextFormField).at(0), '480.00');
+      await tester.pump();
+
+      camera.failNext = ReceiptCameraFailure.unavailable;
+      await tapOn(tester, find.text('Retake photo'));
+      expect(locationOf(container), '/verify/receipt/check');
+      expectInView(tester, find.text('Camera not available'));
+      expect(fieldText(tester, 0), '480.00');
+    });
+
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets('camera access turned off: says how to allow it, in view '
+          '(text x$textScale)', (tester) async {
+        final camera = FakeCamera()
+          ..failNext = ReceiptCameraFailure.accessDenied;
+        final container = await pumpApp(
+          tester,
+          camera: camera,
+          textScale: textScale,
+        );
+        await continueWithValidCard(tester, container);
+        await tapOn(tester, find.text('Take photo'));
+
+        expectInView(tester, find.text('Camera not available'));
+        expectInView(
+          tester,
+          find.textContaining('Allow camera access'),
+          long: true,
+        );
+        expect(locationOf(container), '/verify/receipt');
+        expect(camera.taken, 0);
+      });
+    }
   });
 
   group('A save without an answer, then the same card is checked again', () {

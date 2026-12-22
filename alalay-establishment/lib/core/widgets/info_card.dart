@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
+import 'whole_word_text.dart';
 
 /// White card with a thin border and 10 dp corners, optionally with a
 /// section heading. Every card in the app uses it, so they line up.
@@ -58,7 +59,7 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       header: true,
-      child: Text(
+      child: WholeWordText(
         text,
         style: AppTextStyles.title.copyWith(color: context.palette.primary),
       ),

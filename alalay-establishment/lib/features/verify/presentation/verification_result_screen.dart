@@ -11,6 +11,7 @@ import '../../../core/theme/app_palette.dart';
 import '../../../core/utils/id_masker.dart';
 import '../../../core/utils/manila_time.dart';
 import '../../../core/utils/money.dart';
+import '../../../core/utils/scroll_into_view.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/card_type_badge.dart';
 import '../../../core/widgets/info_card.dart';
@@ -85,17 +86,7 @@ class _VerificationResultScreenState
       if (!mounted) return;
       setState(() => _finishError = e);
       // At large text the button is far below the message.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final message = _finishErrorKey.currentContext;
-        if (message == null) return;
-        unawaited(
-          Scrollable.ensureVisible(
-            message,
-            alignment: 0.1,
-            duration: const Duration(milliseconds: 200),
-          ),
-        );
-      });
+      scrollIntoView(_finishErrorKey);
     } finally {
       if (mounted) {
         ref.invalidate(pendingSaveForCardProvider);
@@ -175,25 +166,28 @@ class _VerificationResultScreenState
     final unconfirmed = lookUp?.value;
     final finishError = _finishError;
 
-    final scanOrType = Row(
-      children: [
-        Expanded(
-          child: OutlinedAppButton(
-            label: l10n.resultScanAgain,
-            icon: Icons.qr_code_scanner,
-            onPressed: () => _restart(VerifyMode.scan),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: OutlinedAppButton(
-            label: l10n.resultEnterId,
-            icon: Icons.keyboard_outlined,
-            onPressed: () => _restart(VerifyMode.manual),
-          ),
-        ),
-      ],
+    final scanAgain = OutlinedAppButton(
+      label: l10n.resultScanAgain,
+      icon: Icons.qr_code_scanner,
+      onPressed: () => _restart(VerifyMode.scan),
     );
+    final enterId = OutlinedAppButton(
+      label: l10n.resultEnterId,
+      icon: Icons.keyboard_outlined,
+      onPressed: () => _restart(VerifyMode.manual),
+    );
+    final scanOrType = useStackedRows(context)
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [scanAgain, const SizedBox(height: 10), enterId],
+          )
+        : Row(
+            children: [
+              Expanded(child: scanAgain),
+              const SizedBox(width: 12),
+              Expanded(child: enterId),
+            ],
+          );
     final verifyAnother = PrimaryButton(
       label: l10n.resultVerifyAnother,
       icon: Icons.qr_code_scanner,
@@ -354,16 +348,17 @@ class _ValidBody extends StatelessWidget {
           // Not "you can continue" while an earlier save must come first.
           message: unconfirmed == null ? l10n.resultValidBody : null,
         ),
-        if (finishError != null) ...[
-          const SizedBox(height: 12),
-          StatusBanner(
+        if (finishError != null)
+          Padding(
             key: finishErrorKey,
-            tone: BannerTone.error,
-            title: l10n.saveFailedTitle,
-            message: finishError,
-            liveRegion: true,
+            padding: const EdgeInsets.only(top: 12),
+            child: StatusBanner(
+              tone: BannerTone.error,
+              title: l10n.saveFailedTitle,
+              message: finishError,
+              liveRegion: true,
+            ),
           ),
-        ],
         if (unconfirmed case final save?) ...[
           const SizedBox(height: 12),
           _UnconfirmedSave(save: save),

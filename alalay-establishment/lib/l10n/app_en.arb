@@ -311,7 +311,7 @@
 
   "detailsTitle": "Transaction details",
   "detailsNotFoundTitle": "Transaction not found",
-  "detailsNotFoundBody": "It may be older than the saved history, or ALALAY could not be reached. Try again later.",
+  "detailsNotFoundBody": "Your store has no record with this reference number.",
   "detailsViewReceipt": "View receipt photo",
   "receiptTitle": "Digital receipt",
   "receiptLinked": "Linked transaction",

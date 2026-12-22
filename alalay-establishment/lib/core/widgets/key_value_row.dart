@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
+import '../utils/text_width.dart';
 
 /// True when text is scaled so far that side-by-side rows no longer fit a
 /// narrow phone; rows then stack their label above the value.
@@ -42,13 +43,18 @@ class KeyValueRow extends StatelessWidget {
     final style =
         valueStyle ?? AppTextStyles.value.copyWith(color: palette.text);
 
-    Widget stacked() => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        labelText,
-        const SizedBox(height: 2),
-        valueWidget ?? Text(value!, style: style),
-      ],
+    // Full width: a narrow column would be centered on the card, and each
+    // row would start at another place.
+    Widget stacked() => SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          labelText,
+          const SizedBox(height: 2),
+          valueWidget ?? Text(value!, style: style),
+        ],
+      ),
     );
 
     final row = Padding(
@@ -65,7 +71,8 @@ class KeyValueRow extends StatelessWidget {
                 final available = constraints.maxWidth - gap;
                 final valueMax = math.min(
                   available * 2 / 3,
-                  available - _longestWordWidth(context, resolvedLabelStyle),
+                  available -
+                      longestWordWidth(context, label, resolvedLabelStyle),
                 );
                 if (valueMax < available / 3) return stacked();
                 return Row(
@@ -89,27 +96,6 @@ class KeyValueRow extends StatelessWidget {
       excludeSemantics: true,
       child: row,
     );
-  }
-
-  double _longestWordWidth(BuildContext context, TextStyle style) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-    // As the label's Text draws it: merged with the inherited style, which
-    // brings the theme's letter spacing.
-    final effective = DefaultTextStyle.of(context).style.merge(style);
-    var longest = 0.0;
-    for (final word in label.split(RegExp(r'\s+'))) {
-      if (word.isEmpty) continue;
-      final painter = TextPainter(
-        text: TextSpan(text: word, style: effective),
-        textDirection: direction,
-        textScaler: scaler,
-        maxLines: 1,
-      )..layout();
-      longest = math.max(longest, painter.width.ceilToDouble() + 1);
-      painter.dispose();
-    }
-    return longest;
   }
 }
 

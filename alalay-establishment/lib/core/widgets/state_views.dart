@@ -5,6 +5,7 @@ import '../network/api_exception.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/manila_time.dart';
+import 'key_value_row.dart';
 import 'outlined_app_button.dart';
 import 'status_banner.dart';
 
@@ -74,6 +75,26 @@ class StateMessage extends StatelessWidget {
   }
 }
 
+/// Centers a message in its place. When it is taller than that place (at a
+/// large text size) it scrolls, so its text and button can be reached.
+class CenteredMessage extends StatelessWidget {
+  const CenteredMessage({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => constraints.hasBoundedHeight
+        ? SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(child: child),
+            ),
+          )
+        : Center(child: child),
+  );
+}
+
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key, this.label});
 
@@ -83,7 +104,7 @@ class LoadingView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = label ?? context.l10n.loading;
-    return Center(
+    return CenteredMessage(
       child: Semantics(
         label: text,
         liveRegion: true,
@@ -117,7 +138,7 @@ class EmptyView extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) => CenteredMessage(
     child: StateMessage(
       icon: icon,
       title: title,
@@ -140,13 +161,13 @@ class ErrorView extends StatelessWidget {
     final l10n = context.l10n;
     final offline =
         error is ApiException && (error as ApiException).isConnectivity;
-    return Center(
+    return CenteredMessage(
       child: StateMessage(
         icon: offline ? Icons.wifi_off : Icons.error_outline,
         title: offline ? l10n.errorOfflineTitle : l10n.errorTitle,
         message: l10n.apiError(error),
         action: SizedBox(
-          width: 240,
+          width: useStackedRows(context) ? double.infinity : 240,
           child: OutlinedAppButton(
             label: l10n.tryAgain,
             icon: Icons.refresh,
@@ -210,7 +231,8 @@ class StaleBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final offline = error is ApiException && (error as ApiException).isConnectivity;
+    final offline =
+        error is ApiException && (error as ApiException).isConnectivity;
     final at = savedAt;
     return StatusBanner(
       tone: BannerTone.warning,

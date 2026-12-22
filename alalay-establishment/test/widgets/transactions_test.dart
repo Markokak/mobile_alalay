@@ -1,8 +1,10 @@
+import 'package:capstone_alalay/core/widgets/photo_zoom_dialog.dart';
 import 'package:capstone_alalay/features/transactions/presentation/widgets/receipt_photo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../fixtures.dart';
 import '../helpers/samples.dart';
 import '../helpers/test_app.dart';
 
@@ -122,6 +124,68 @@ void main() {
       await scrollToEnd(tester);
       expect(find.text('Linked transaction'), findsOneWidget);
       expect(find.textContaining('ALY-26-0000012'), findsWidgets);
+    });
+
+    testWidgets('no connection and nothing saved: says so, not an empty '
+        'list', (tester) async {
+      final backend = FakeBackend()..transactions = sampleHistory();
+      backend.routes['GET /transactions'] = offline;
+      final container = await pumpApp(tester, backend: backend);
+      routerOf(container).go('/transactions');
+      await settle(tester);
+
+      expect(find.text('You are offline'), findsOneWidget);
+      expect(find.text('No receipt photos yet.'), findsNothing);
+
+      backend.routes.clear();
+      await tapOn(tester, find.text('Try again'));
+      expect(find.text('3 receipts'), findsOneWidget);
+    });
+
+    testWidgets('details: no connection is not "not found"', (tester) async {
+      const reference = 'ALY-26-0000012';
+      final backend = FakeBackend()..transactions = sampleHistory();
+      backend.routes['GET /transactions'] = offline;
+      backend.routes['GET /transactions/$reference'] = offline;
+      final container = await pumpApp(tester, backend: backend);
+      routerOf(container).go('/transactions/$reference');
+      await settle(tester);
+
+      expect(find.text('You are offline'), findsOneWidget);
+      expect(find.text('Transaction not found'), findsNothing);
+
+      backend.routes.clear();
+      await tapOn(tester, find.text('Try again'));
+      expect(find.text('PWD-****-****-*042'), findsOneWidget);
+
+      // The server answers that the store has no such record.
+      routerOf(container).go('/transactions/ALY-26-9999999');
+      await settle(tester);
+      expect(find.text('Transaction not found'), findsOneWidget);
+      expect(
+        find.text('Your store has no record with this reference number.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a photo that did not load: Try again is its own button, not '
+        'a zoom', (tester) async {
+      // Photos never load in widget tests: every request gets a 400.
+      final container = await openHistory(tester);
+      routerOf(container).go('/transactions/ALY-26-0000011/receipt');
+      await settle(tester);
+
+      expect(
+        find.text('The receipt photo could not be loaded.'),
+        findsOneWidget,
+      );
+      expect(find.byType(ZoomablePhoto), findsNothing);
+      await tapOn(tester, find.text('Try again'));
+      expect(find.byType(Dialog), findsNothing);
+      expect(
+        find.text('The receipt photo could not be loaded.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a record with an OR number shows it in the details', (

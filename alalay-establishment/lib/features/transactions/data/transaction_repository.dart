@@ -183,7 +183,9 @@ class TransactionRepository {
   }
 
   /// Fetches the establishment's recent history and refreshes the cache.
-  /// Falls back to the cache when offline.
+  /// Falls back to the cache when offline. Throws the [ApiException] when
+  /// this phone has no copy yet, so the screens say that the list could not
+  /// be loaded instead of showing a store without transactions.
   Future<TransactionPage> fetchRecent(String estId) async {
     // Whole Manila days, as the server reads `YYYY-MM-DD`.
     final today = ManilaTime.day(DateTime.now());
@@ -223,23 +225,29 @@ class TransactionRepository {
       );
       return TransactionPage(merged, fromCache: false);
     } on ApiException catch (e) {
-      return TransactionPage(
-        readCache(estId),
-        fromCache: true,
-        error: e,
-        savedAt: _cachedAt(estId),
-      );
+      return _savedPage(estId, e);
     } on TypeError {
       // Unexpected response shape.
-      return TransactionPage(
-        readCache(estId),
-        fromCache: true,
-        error: const ApiException(ApiErrorType.server),
-        savedAt: _cachedAt(estId),
-      );
+      return _savedPage(estId, const ApiException(ApiErrorType.server));
     }
   }
 
+  /// The copy on this phone, shown because of [error].
+  TransactionPage _savedPage(String estId, ApiException error) {
+    final items = readCache(estId);
+    final savedAt = _cachedAt(estId);
+    if (items.isEmpty && savedAt == null) throw error;
+    return TransactionPage(
+      items,
+      fromCache: true,
+      error: error,
+      savedAt: savedAt,
+    );
+  }
+
+  /// One record, or the copy on this phone when the server cannot be
+  /// reached. Null when the server does not have it; throws the
+  /// [ApiException] when that is not known.
   Future<DiscountTransaction?> fetchOne(String estId, String reference) async {
     try {
       final data = await _api.get<Map<String, dynamic>>(
@@ -259,10 +267,12 @@ class TransactionRepository {
           : tx;
       await _upsertCache(estId, withImage);
       return withImage;
-    } on ApiException {
-      return readCache(estId)
+    } on ApiException catch (e) {
+      final saved = readCache(estId)
           .where((t) => t.reference == reference)
           .firstOrNull;
+      if (saved == null && e.type != ApiErrorType.notFound) rethrow;
+      return saved;
     }
   }
 
@@ -427,25 +437,29 @@ class TransactionsNotifier extends AsyncNotifier<TransactionPage> {
   Future<void> refresh() async {
     final session = ref.read(authSessionProvider);
     if (session == null) return;
-    final page = await ref
-        .read(transactionRepositoryProvider)
-        .fetchRecent(session.establishment.id);
-    if (ref.mounted) state = AsyncData(page);
+    final page = await AsyncValue.guard(
+      () => ref
+          .read(transactionRepositoryProvider)
+          .fetchRecent(session.establishment.id),
+    );
+    if (ref.mounted) state = page;
   }
 
   /// Shows a just-saved transaction at once, before the next refresh.
   void addLocal(DiscountTransaction tx) {
     final current = state.value;
-    final items = [
-      tx,
-      ...?current?.items.where((t) => t.reference != tx.reference),
-    ];
+    if (current == null) {
+      // The list never loaded. Load it now: the new record alone would look
+      // like the whole day.
+      ref.invalidateSelf();
+      return;
+    }
     state = AsyncData(
       TransactionPage(
-        items,
-        fromCache: current?.fromCache ?? false,
-        error: current?.error,
-        savedAt: current?.savedAt,
+        [tx, ...current.items.where((t) => t.reference != tx.reference)],
+        fromCache: current.fromCache,
+        error: current.error,
+        savedAt: current.savedAt,
       ),
     );
   }

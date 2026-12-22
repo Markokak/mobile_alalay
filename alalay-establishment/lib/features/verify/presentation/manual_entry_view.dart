@@ -6,6 +6,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/text_width.dart';
 import '../../../core/widgets/form_fields.dart';
 import '../../../core/widgets/info_card.dart';
 import '../../../core/widgets/primary_button.dart';
@@ -108,17 +109,17 @@ class _ManualEntryViewState extends ConsumerState<ManualEntryView> {
                       color: palette.text,
                       letterSpacing: 1,
                     ),
-                    decoration: const InputDecoration(
-                      hintText: AppConfig.idNumberExampleSc,
-                      prefixIcon: Icon(Icons.badge_outlined),
+                    decoration: InputDecoration(
+                      hintText: breakAfterHyphens(AppConfig.idNumberExampleSc),
+                      prefixIcon: const Icon(Icons.badge_outlined),
                     ),
                     validator: (value) {
                       final v = (value ?? '').trim().toUpperCase();
                       if (v.isEmpty) return l10n.idNumberRequired;
                       if (!AppConfig.idNumberRegExp.hasMatch(v)) {
                         return l10n.idNumberFormat(
-                          AppConfig.idNumberExampleSc,
-                          AppConfig.idNumberExamplePwd,
+                          breakAfterHyphens(AppConfig.idNumberExampleSc),
+                          breakAfterHyphens(AppConfig.idNumberExamplePwd),
                         );
                       }
                       return null;

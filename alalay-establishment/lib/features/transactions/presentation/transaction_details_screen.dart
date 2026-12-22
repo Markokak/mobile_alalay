@@ -22,7 +22,8 @@ import '../data/transaction_repository.dart';
 import '../domain/discount_transaction.dart';
 
 /// One record: from the loaded list when it is there, otherwise from the
-/// API (or the copy saved on this phone when offline). Null when not found.
+/// API (or the copy saved on this phone when offline). Null when the store
+/// has no such record.
 final transactionDetailsProvider = FutureProvider.autoDispose
     .family<DiscountTransaction?, String>((ref, reference) async {
       final session = ref.watch(authSessionProvider);

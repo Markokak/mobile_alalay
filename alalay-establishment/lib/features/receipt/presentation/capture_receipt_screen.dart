@@ -8,6 +8,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/scroll_into_view.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/status_banner.dart';
@@ -31,6 +32,7 @@ class CaptureReceiptScreen extends ConsumerStatefulWidget {
 class _CaptureReceiptScreenState extends ConsumerState<CaptureReceiptScreen> {
   bool _busy = false;
   ReceiptCameraFailure? _failure;
+  final _failureKey = GlobalKey();
   bool _lostPhotoDropped = false;
 
   @override
@@ -65,7 +67,9 @@ class _CaptureReceiptScreenState extends ConsumerState<CaptureReceiptScreen> {
       ref.read(verificationFlowProvider.notifier).setPhoto(path);
       unawaited(context.push(VerifyRoutes.preview));
     } on ReceiptCameraException catch (e) {
-      if (mounted) setState(() => _failure = e.failure);
+      if (!mounted) return;
+      setState(() => _failure = e.failure);
+      scrollIntoView(_failureKey);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -98,6 +102,7 @@ class _CaptureReceiptScreenState extends ConsumerState<CaptureReceiptScreen> {
           ],
           if (_failure != null) ...[
             StatusBanner(
+              key: _failureKey,
               tone: BannerTone.error,
               icon: Icons.no_photography_outlined,
               title: l10n.captureCameraTitle,

@@ -571,7 +571,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get labelCashier => 'Cashier';
 
   @override
-  String get labelEstablishment => 'Establisyimento';
+  String get labelEstablishment => 'Establisimyento';
 
   @override
   String get labelOrNumber => 'Numero ng OR';
@@ -854,7 +854,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String homeChartTitle(int days) {
-    return 'Diskwento bawat araw, nakaraang $days araw';
+    return 'Discount bawat araw, nakaraang $days araw';
   }
 
   @override
@@ -981,7 +981,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get detailsNotFoundBody =>
-      'Maaaring mas luma ito sa naka-save na kasaysayan, o hindi maabot ang ALALAY. Subukan ulit mamaya.';
+      'Walang record ang iyong tindahan na may ganitong reference number.';
 
   @override
   String get detailsViewReceipt => 'Tingnan ang larawan ng resibo';
@@ -1030,7 +1030,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get languageFilipino => 'Filipino';
 
   @override
-  String get settingsLanguageNote => 'Naka-save sa phone na ito.';
+  String get settingsLanguageNote => 'Naka-save sa teleponong ito.';
 
   @override
   String get settingsChangeCashierBody =>
@@ -1045,7 +1045,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get settingsPrivacyMasked =>
-      'Laging bahagyang nakatago ang mga numero ng card. Ginagamit lang ang buong numero para i-check ang card at i-save ang discount, at hindi ito itinatabi sa phone na ito.';
+      'Laging bahagyang nakatago ang mga numero ng card. Ginagamit lang ang buong numero para i-check ang card at i-save ang discount, at hindi ito itinatabi sa teleponong ito.';
 
   @override
   String get settingsPrivacyPhotoKept =>
@@ -1057,7 +1057,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get settingsPrivacyOnDevice =>
-      'Binabasa ang resibo sa phone na ito. Hindi sine-save ang mga card check na hindi pumasa.';
+      'Binabasa ang resibo sa teleponong ito. Hindi sine-save ang mga card check na hindi pumasa.';
 
   @override
   String get logoutButton => 'Mag-log out';

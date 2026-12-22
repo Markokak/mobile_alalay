@@ -968,7 +968,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get detailsNotFoundBody =>
-      'It may be older than the saved history, or ALALAY could not be reached. Try again later.';
+      'Your store has no record with this reference number.';
 
   @override
   String get detailsViewReceipt => 'View receipt photo';

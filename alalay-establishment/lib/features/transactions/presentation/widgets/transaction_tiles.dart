@@ -10,6 +10,7 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/card_type_badge.dart';
 import '../../../../core/widgets/info_card.dart';
 import '../../../../core/widgets/key_value_row.dart';
+import '../../../../core/widgets/one_line_text.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/discount_transaction.dart';
 
@@ -231,7 +232,7 @@ class ReceiptTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      OneLineText(
                         tx.reference,
                         style: AppTextStyles.value.copyWith(
                           color: palette.text,

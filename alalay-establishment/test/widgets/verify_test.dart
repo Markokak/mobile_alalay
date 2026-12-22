@@ -1,3 +1,4 @@
+import 'package:capstone_alalay/core/utils/text_width.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,7 +53,11 @@ void main() {
       final container = await pumpApp(tester, backend: backend);
       await verifyTyped(tester, container, 'SC-12');
       expect(
-        find.text('Use the format SC-XXXX-0000-0000 or PWD-XXXX-0000-0000.'),
+        find.text(
+          breakAfterHyphens(
+            'Use the format SC-XXXX-0000-0000 or PWD-XXXX-0000-0000.',
+          ),
+        ),
         findsOneWidget,
       );
       expect(

@@ -420,6 +420,26 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
   await tester.pump();
 }
 
+/// Fails unless [finder] can be read without scrolling: inside the part of
+/// the page that shows now, not under the header, the phone's status bar or
+/// past the end. A [long] text (largest size) only has to start there.
+void expectInView(WidgetTester tester, Finder finder, {bool long = false}) {
+  final page = tester.getRect(
+    find.ancestor(of: finder, matching: find.byType(Scrollable)).first,
+  );
+  final statusBar = tester.view.padding.top / tester.view.devicePixelRatio;
+  final top = math.max(page.top, statusBar);
+  final text = tester.getRect(finder);
+  final end = long ? text.top + math.min(text.height, 96) : text.bottom;
+  expect(
+    text.top >= top - 0.5 && end <= page.bottom + 0.5,
+    isTrue,
+    reason:
+        '${finder.describeMatch(Plurality.one)} is at $text; '
+        'the page shows $page',
+  );
+}
+
 /// Scrolls every vertical list on screen back to the top.
 Future<void> scrollToTop(WidgetTester tester) async {
   for (final element in find.byType(Scrollable).evaluate()) {

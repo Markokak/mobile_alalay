@@ -10,8 +10,13 @@ import '../helpers/test_app.dart';
 Future<ProviderContainer> openSettings(
   WidgetTester tester, {
   FakeBackend? backend,
+  double textScale = 1.0,
 }) async {
-  final container = await pumpApp(tester, backend: backend);
+  final container = await pumpApp(
+    tester,
+    backend: backend,
+    textScale: textScale,
+  );
   routerOf(container).go('/settings');
   await settle(tester);
   return container;
@@ -101,6 +106,29 @@ void main() {
       await tapOn(tester, find.text('Confirm'));
       expect(locationOf(container), '/settings/cashiers');
       expect(find.text(cashierBen['name']!), findsOneWidget);
+    });
+
+    testWidgets('a cashier list that was not saved: seen at once, also at the '
+        'largest text', (tester) async {
+      final backend = FakeBackend()
+        ..cashiers = [
+          for (var i = 1; i <= 8; i++)
+            {'id': 'cashier-$i', 'name': 'SAMPLE Cashier $i'},
+        ];
+      backend.routes['POST /establishments/$estId/cashiers'] = offline;
+      await openSettings(tester, backend: backend, textScale: 2.0);
+      await tapOn(tester, find.text('Cashier list'));
+      await tester.enterText(find.byType(TextField).last, '1234');
+      await tapOn(tester, find.text('Confirm'));
+
+      await tapOn(tester, find.text('Add cashier'));
+      await tester.enterText(find.byType(TextField).last, 'SAMPLE New Name');
+      await settle(tester);
+      await tapOn(tester, find.text('Save'));
+      expect(find.text('SAMPLE New Name'), findsOneWidget);
+
+      await tapOn(tester, find.text('Save changes'));
+      expectInView(tester, find.text('Not saved'));
     });
 
     testWidgets('Change cashier picks someone else from the list', (

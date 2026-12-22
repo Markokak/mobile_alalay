@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures.dart';
+import '../helpers/samples.dart';
 import '../helpers/test_app.dart';
 
 void main() {
@@ -69,6 +70,86 @@ void main() {
       await scrollToEnd(tester);
       expect(find.text('No transactions yet today.'), findsOneWidget);
       expect(find.byType(Scrollable), findsWidgets);
+    });
+
+    testWidgets('a list that could not load is not shown as zero; Try again '
+        'loads it', (tester) async {
+      final backend = FakeBackend()..transactions = sampleHistory();
+      backend.routes['GET /transactions'] = offline;
+      await pumpApp(tester, backend: backend);
+
+      expect(find.text('0'), findsNothing);
+      expect(find.text('₱0.00'), findsNothing);
+      expect(find.text('—'), findsNWidgets(2));
+      await scrollToEnd(tester);
+      expect(find.text('No transactions yet today.'), findsNothing);
+      expect(
+        find.text("Today's transactions could not be loaded."),
+        findsOneWidget,
+      );
+
+      backend.routes.clear();
+      await tapOn(tester, find.text('Try again'));
+      await scrollToTop(tester);
+      expect(
+        find.bySemanticsLabel(RegExp(r"^Today's transactions: 2\.")),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('pulling down while offline keeps the message', (tester) async {
+      final backend = FakeBackend();
+      backend.routes['GET /transactions'] = offline;
+      await pumpApp(tester, backend: backend);
+
+      await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+      await settle(tester, frames: 20);
+      expect(backend.requestsTo('GET', '/transactions'), hasLength(2));
+      expect(find.text('—'), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no connection later: the saved copy stays, with a note', (
+      tester,
+    ) async {
+      final backend = FakeBackend()..transactions = sampleHistory();
+      await pumpApp(tester, backend: backend);
+
+      backend.routes['GET /transactions'] = offline;
+      await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+      await settle(tester, frames: 20);
+      expect(find.text('Offline'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(r"^Today's transactions: 2\.")),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a save after the list failed to load brings in the whole '
+        'day, not that record alone', (tester) async {
+      final backend = FakeBackend()..transactions = sampleHistory();
+      backend.routes['GET /transactions'] = offline;
+      final container = await pumpApp(
+        tester,
+        backend: backend,
+        ocr: FakeOcr([pharmacyReceipt]),
+      );
+
+      backend.routes.clear();
+      await verifyTyped(tester, container, validScId);
+      await tapOn(tester, find.text('Continue to transaction'));
+      await tapOn(tester, find.text('Take photo'));
+      await tapOn(tester, find.text('Read receipt'));
+      await tapOn(tester, find.text('Save Transaction'));
+      expect(locationOf(container), '/verify/saved');
+
+      routerOf(container).go('/home');
+      await settle(tester);
+      // The two of today that were on the server, and the new one.
+      expect(
+        find.bySemanticsLabel(RegExp(r"^Today's transactions: 3\.")),
+        findsOneWidget,
+      );
     });
   });
 }

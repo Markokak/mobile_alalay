@@ -23,7 +23,7 @@ Every Filipino message in `app_fil.arb` (317 messages) is a first draft. No flue
 
 ## Word choices to confirm
 
-The same choices as the Beneficiary App, so both apps use the same words.
+Mostly the same choices as the Beneficiary App. One known difference: this app writes -syon (transaksyon, koneksyon) and the Beneficiary App writes -siyon (transaksiyon, koneksiyon). Choose one spelling for both apps.
 
 | English | Filipino used now | Note |
 |---|---|---|

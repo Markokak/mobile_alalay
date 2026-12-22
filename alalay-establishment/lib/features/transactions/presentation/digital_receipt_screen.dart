@@ -61,6 +61,8 @@ class _Receipt extends StatelessWidget {
 
   final DiscountTransaction tx;
 
+  static const double _photoHeight = 440;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -89,12 +91,24 @@ class _Receipt extends StatelessWidget {
                     ),
                   ),
                 )
-              : ZoomablePhoto(
-                  height: 440,
-                  semanticLabel: l10n.previewPhotoSemantics,
-                  tapHint: l10n.checkViewPhoto,
-                  zoomed: ReceiptPhoto(path: path),
-                  child: ReceiptPhoto(path: path),
+              : ClipRRect(
+                  borderRadius: BorderRadius.circular(AppDimens.radiusInput),
+                  child: ColoredBox(
+                    color: palette.card,
+                    child: SizedBox(
+                      height: _photoHeight,
+                      child: ReceiptPhoto(
+                        path: path,
+                        loadedBuilder: (photo) => ZoomablePhoto(
+                          height: _photoHeight,
+                          semanticLabel: l10n.previewPhotoSemantics,
+                          tapHint: l10n.checkViewPhoto,
+                          zoomed: ReceiptPhoto(path: path),
+                          child: photo,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
         ),
         const SizedBox(height: 16),

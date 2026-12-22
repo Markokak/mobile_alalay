@@ -7,7 +7,9 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/scroll_into_view.dart';
 import '../../../core/widgets/app_scaffold.dart';
+import '../../../core/widgets/form_fields.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../../core/widgets/outlined_app_button.dart';
 import '../../../core/widgets/primary_button.dart';
@@ -32,6 +34,7 @@ class _EditCashierListScreenState extends ConsumerState<EditCashierListScreen> {
   List<CashierName>? _draft;
   bool _saving = false;
   String? _error;
+  final _errorKey = GlobalKey();
   late final PinUnlockNotifier _pinUnlock;
 
   @override
@@ -130,6 +133,7 @@ class _EditCashierListScreenState extends ConsumerState<EditCashierListScreen> {
       if (mounted) Navigator.of(context).pop();
     } on PinRequiredException {
       setState(() => _error = l10n.pinRequired);
+      scrollIntoView(_errorKey);
     } on ApiException catch (e) {
       // The list now shows what the server saved; drop the stale draft.
       setState(() {
@@ -138,6 +142,7 @@ class _EditCashierListScreenState extends ConsumerState<EditCashierListScreen> {
             ? '${l10n.cashierListNeedsConnection} ${l10n.apiError(e)}'
             : l10n.apiError(e);
       });
+      scrollIntoView(_errorKey);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -175,6 +180,7 @@ class _EditCashierListScreenState extends ConsumerState<EditCashierListScreen> {
     // Rebuild when the stored list changes.
     final stored = ref.watch(cashierListProvider);
     final list = _list;
+    final notLoaded = _draft == null && stored.value == null;
 
     return PopScope(
       canPop: !_dirty,
@@ -194,6 +200,7 @@ class _EditCashierListScreenState extends ConsumerState<EditCashierListScreen> {
             const SizedBox(height: 16),
             if (_error != null) ...[
               StatusBanner(
+                key: _errorKey,
                 tone: BannerTone.error,
                 title: l10n.cashierListNotSaved,
                 message: _error,
@@ -203,6 +210,11 @@ class _EditCashierListScreenState extends ConsumerState<EditCashierListScreen> {
             ],
             if (stored.isLoading && _draft == null)
               const LoadingView()
+            else if (notLoaded && stored.hasError)
+              ErrorView(
+                error: stored.error!,
+                onRetry: () => ref.invalidate(cashierListProvider),
+              )
             else if (list.isEmpty)
               StateMessage(
                 icon: Icons.group_outlined,
@@ -242,12 +254,14 @@ class _EditCashierListScreenState extends ConsumerState<EditCashierListScreen> {
                   ],
                 ),
               ),
-            const SizedBox(height: 8),
-            OutlinedAppButton(
-              label: l10n.dutyAddCashier,
-              icon: Icons.person_add_alt_1,
-              onPressed: _saving ? null : _add,
-            ),
+            if (!notLoaded) ...[
+              const SizedBox(height: 8),
+              OutlinedAppButton(
+                label: l10n.dutyAddCashier,
+                icon: Icons.person_add_alt_1,
+                onPressed: _saving ? null : _add,
+              ),
+            ],
           ],
         ),
         bottom: PrimaryButton(
@@ -320,28 +334,28 @@ class _CashierNameDialogState extends State<_CashierNameDialog> {
       scrollable: true,
       content: Form(
         key: _formKey,
-        child: TextFormField(
-          controller: _controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          maxLength: CashierNameRules.maxLength,
-          decoration: InputDecoration(
-            labelText: l10n.cashierNameLabel,
-            counterText: '',
+        child: LabeledField(
+          label: l10n.cashierNameLabel,
+          child: TextFormField(
+            controller: _controller,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            maxLength: CashierNameRules.maxLength,
+            decoration: const InputDecoration(counterText: ''),
+            validator: (v) => switch (CashierNameRules.validate(
+              v ?? '',
+              widget.existing,
+              ignoreId: widget.ignoreId,
+            )) {
+              null => null,
+              CashierNameError.empty => l10n.cashierNameRequired,
+              CashierNameError.tooLong => l10n.cashierNameTooLong(
+                CashierNameRules.maxLength,
+              ),
+              CashierNameError.duplicate => l10n.cashierNameDuplicate,
+            },
+            onFieldSubmitted: (_) => _submit(),
           ),
-          validator: (v) => switch (CashierNameRules.validate(
-            v ?? '',
-            widget.existing,
-            ignoreId: widget.ignoreId,
-          )) {
-            null => null,
-            CashierNameError.empty => l10n.cashierNameRequired,
-            CashierNameError.tooLong => l10n.cashierNameTooLong(
-              CashierNameRules.maxLength,
-            ),
-            CashierNameError.duplicate => l10n.cashierNameDuplicate,
-          },
-          onFieldSubmitted: (_) => _submit(),
         ),
       ),
       actions: [

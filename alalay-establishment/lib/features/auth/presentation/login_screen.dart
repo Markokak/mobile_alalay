@@ -5,6 +5,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/scroll_into_view.dart';
 import '../../../core/widgets/form_fields.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/status_banner.dart';
@@ -24,6 +25,9 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _errorKey = GlobalKey();
+  final _usernameKey = GlobalKey();
+  final _passwordKey = GlobalKey();
   final _username = TextEditingController();
   final _password = TextEditingController();
   bool _obscure = true;
@@ -41,7 +45,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _submit() async {
     final l10n = context.l10n;
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      scrollIntoView(
+        _username.text.trim().isEmpty ? _usernameKey : _passwordKey,
+      );
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -64,6 +73,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           _ => l10n.apiError(e),
         },
       );
+      scrollIntoView(_errorKey);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -130,6 +140,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: 20),
                       if (_error != null) ...[
                         StatusBanner(
+                          key: _errorKey,
                           tone: BannerTone.error,
                           title: l10n.signInFailedTitle,
                           message: _error,
@@ -138,6 +149,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(height: 16),
                       ],
                       LabeledField(
+                        key: _usernameKey,
                         label: l10n.usernameLabel,
                         child: TextFormField(
                           controller: _username,
@@ -157,6 +169,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 16),
                       LabeledField(
+                        key: _passwordKey,
                         label: l10n.passwordLabel,
                         child: TextFormField(
                           controller: _password,

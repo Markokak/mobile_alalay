@@ -81,5 +81,60 @@ void main() {
       expect(locationOf(container), '/select-cashier');
       expect(find.text('Who is on duty?'), findsOneWidget);
     });
+
+    testWidgets('step 2 without a connection says so; Try again loads the '
+        'names', (tester) async {
+      final backend = FakeBackend();
+      backend.routes['GET /establishments/$estId/cashiers'] = offline;
+      await pumpApp(tester, backend: backend, cashier: null);
+
+      expect(find.text('You are offline'), findsOneWidget);
+      // Not "No cashiers yet": the store may have cashiers.
+      expect(find.text('No cashiers yet'), findsNothing);
+      expect(find.text('Add cashier'), findsNothing);
+
+      backend.routes.clear();
+      await tapOn(tester, find.text('Try again'));
+      expect(find.text(cashierAna['name']!), findsOneWidget);
+      expect(find.text('You are offline'), findsNothing);
+    });
+
+    testWidgets('at the largest text, each problem is brought into view', (
+      tester,
+    ) async {
+      // This page has no fixed header: a message must not stop under the
+      // phone's status bar.
+      tester.view.padding = const FakeViewPadding(top: 40 * 3);
+      final backend = FakeBackend();
+      backend.routes['POST /auth/login'] = (_) =>
+          jsonBody(401, errorJson('INVALID_CREDENTIALS'));
+      final container = await pumpApp(
+        tester,
+        backend: backend,
+        signedIn: false,
+        textScale: 2.0,
+      );
+
+      await tapOn(tester, find.text('Sign in'));
+      expectInView(tester, find.text('Enter the username.'));
+
+      await tester.enterText(find.byType(TextFormField).at(0), 'sample.store');
+      await settle(tester);
+      await tapOn(tester, find.text('Sign in'));
+      expectInView(tester, find.text('Enter the password.'));
+
+      await tester.enterText(find.byType(TextFormField).at(1), 'wrong-pass');
+      await settle(tester);
+      await tapOn(tester, find.text('Sign in'));
+      expectInView(tester, find.text('Could not sign in'));
+      expectInView(tester, find.text('Wrong username or password.'));
+
+      // The same for step 2.
+      backend.routes.clear();
+      await tapOn(tester, find.text('Sign in'));
+      expect(locationOf(container), '/select-cashier');
+      await tapOn(tester, find.text('Proceed'));
+      expectInView(tester, find.text('Choose your name first.'));
+    });
   });
 }

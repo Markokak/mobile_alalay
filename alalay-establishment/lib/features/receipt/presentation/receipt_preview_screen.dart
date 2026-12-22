@@ -8,6 +8,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/scroll_into_view.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/outlined_app_button.dart';
 import '../../../core/widgets/photo_zoom_dialog.dart';
@@ -36,6 +37,7 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
   bool _reading = false;
   bool _retaking = false;
   ReceiptCameraFailure? _failure;
+  final _messageKey = GlobalKey();
 
   /// The photo on screen, kept while the page closes after the flow
   /// dropped it.
@@ -63,6 +65,7 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
           unawaited(context.push(VerifyRoutes.check));
         case OcrUnclear(:final reason, :final categories):
           flow.markUnclear(reason, categories);
+          scrollIntoView(_messageKey);
       }
     } finally {
       if (mounted) setState(() => _reading = false);
@@ -82,7 +85,9 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
       ref.read(verificationFlowProvider.notifier).setPhoto(path);
       if (old != path) await deleteQuietly(old);
     } on ReceiptCameraException catch (e) {
-      if (mounted) setState(() => _failure = e.failure);
+      if (!mounted) return;
+      setState(() => _failure = e.failure);
+      scrollIntoView(_messageKey);
     } finally {
       if (mounted) setState(() => _retaking = false);
     }
@@ -180,30 +185,38 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
           children: [
             CardholderStrip(cardholder: valid.cardholder),
             const SizedBox(height: 16),
-            if (_failure != null) ...[
-              StatusBanner(
-                tone: BannerTone.error,
-                icon: Icons.no_photography_outlined,
-                title: l10n.captureCameraTitle,
-                message: _failure == ReceiptCameraFailure.accessDenied
-                    ? l10n.captureCameraDenied
-                    : l10n.captureCameraFailed,
-                liveRegion: true,
-              ),
-              const SizedBox(height: 16),
-            ],
-            if (unclear != null) ...[
-              StatusBanner(
-                tone: BannerTone.warning,
-                icon: Icons.blur_on,
-                title: typeInstead ? l10n.unclearAgainTitle : l10n.unclearTitle,
-                message:
-                    '${_advice(l10n, unclear)} '
-                    '${typeInstead ? l10n.unclearTypeBody : l10n.unclearRetakeBody}',
-                liveRegion: true,
-              ),
-              const SizedBox(height: 16),
-            ],
+            Column(
+              key: _messageKey,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_failure != null) ...[
+                  StatusBanner(
+                    tone: BannerTone.error,
+                    icon: Icons.no_photography_outlined,
+                    title: l10n.captureCameraTitle,
+                    message: _failure == ReceiptCameraFailure.accessDenied
+                        ? l10n.captureCameraDenied
+                        : l10n.captureCameraFailed,
+                    liveRegion: true,
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (unclear != null) ...[
+                  StatusBanner(
+                    tone: BannerTone.warning,
+                    icon: Icons.blur_on,
+                    title: typeInstead
+                        ? l10n.unclearAgainTitle
+                        : l10n.unclearTitle,
+                    message:
+                        '${_advice(l10n, unclear)} '
+                        '${typeInstead ? l10n.unclearTypeBody : l10n.unclearRetakeBody}',
+                    liveRegion: true,
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ],
+            ),
             _PhotoBox(path: path, reading: _reading),
             const SizedBox(height: 16),
             if (otherButton != null) ...[

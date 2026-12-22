@@ -12,6 +12,7 @@ import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/id_masker.dart';
 import '../../../core/utils/money.dart';
+import '../../../core/utils/scroll_into_view.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/card_type_badge.dart';
 import '../../../core/widgets/form_fields.dart';
@@ -58,6 +59,10 @@ class CheckReceiptScreen extends ConsumerStatefulWidget {
 
 class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _purchaseKey = GlobalKey();
+  final _discountKey = GlobalKey();
+  final _typeKey = GlobalKey();
+  final _failureKey = GlobalKey();
 
   // Taken when the screen opens; the flow is cleared once the record is
   // saved, while this page is still closing.
@@ -176,7 +181,11 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
     });
     _formKey.currentState?.validate();
     final type = _type;
-    if (issues.any((i) => i.blocking) || type == null) return;
+    final problem = issues.where((i) => i.blocking).firstOrNull;
+    if (problem != null || type == null) {
+      _showProblem(problem?.code);
+      return;
+    }
 
     final flowNotifier = ref.read(verificationFlowProvider.notifier);
     final draft = NewTransaction(
@@ -228,8 +237,11 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
                 _ => _SaveFailure.other,
               };
       });
+      scrollIntoView(_failureKey);
     } on Object {
-      if (mounted) setState(() => _failure = _SaveFailure.other);
+      if (!mounted) return;
+      setState(() => _failure = _SaveFailure.other);
+      scrollIntoView(_failureKey);
     } finally {
       if (mounted) {
         // The card result page under this one offers an unconfirmed save.
@@ -238,6 +250,14 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
       }
     }
   }
+
+  /// Save is at the end of the page, so the value that stops it is brought
+  /// into view.
+  void _showProblem(RuleCode? code) => scrollIntoView(switch (code) {
+    RuleCode.totalMissing => _purchaseKey,
+    RuleCode.discountMissing || RuleCode.discountAboveTotal => _discountKey,
+    _ => _typeKey,
+  });
 
   /// Opens the camera; a new photo goes back to the preview to be read.
   Future<void> _retake() async {
@@ -253,7 +273,9 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
       if (old != path) await deleteQuietly(old);
       if (mounted) context.pop();
     } on ReceiptCameraException catch (e) {
-      if (mounted) setState(() => _cameraFailure = e.failure);
+      if (!mounted) return;
+      setState(() => _cameraFailure = e.failure);
+      scrollIntoView(_failureKey);
     } finally {
       if (mounted) setState(() => _retaking = false);
     }
@@ -363,28 +385,6 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
                   liveRegion: true,
                 ),
               ],
-              if (_failure != null) ...[
-                const SizedBox(height: 12),
-                _SaveFailureBanner(
-                  failure: _failure!,
-                  error: _failureError,
-                  onChangeCashier: () =>
-                      unawaited(context.push('/select-cashier')),
-                  onVerifyAnother: _verifyAnother,
-                ),
-              ],
-              if (_cameraFailure != null) ...[
-                const SizedBox(height: 12),
-                StatusBanner(
-                  tone: BannerTone.error,
-                  icon: Icons.no_photography_outlined,
-                  title: l10n.captureCameraTitle,
-                  message: _cameraFailure == ReceiptCameraFailure.accessDenied
-                      ? l10n.captureCameraDenied
-                      : l10n.captureCameraFailed,
-                  liveRegion: true,
-                ),
-              ],
               const SizedBox(height: 16),
               InfoCard(
                 child: Column(
@@ -405,6 +405,7 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
                     ),
                     const CardDivider(),
                     AmountField(
+                      key: _purchaseKey,
                       label: l10n.labelPurchase,
                       controller: _purchase,
                       enabled: enabled,
@@ -421,6 +422,7 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
                     ),
                     const SizedBox(height: 16),
                     AmountField(
+                      key: _discountKey,
                       label: l10n.labelDiscount,
                       controller: _discount,
                       enabled: enabled,
@@ -442,6 +444,7 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
                     ),
                     const SizedBox(height: 20),
                     _ChoiceGroup(
+                      key: _typeKey,
                       label: l10n.labelDiscountType,
                       changed: _typeChanged,
                       error: _submitted && type == null
@@ -496,6 +499,36 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
                 const SizedBox(height: 16),
                 _PhotoCard(path: _photoPath!),
               ],
+              // Beside the buttons that failed, not at the top of the page.
+              Column(
+                key: _failureKey,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_failure != null) ...[
+                    const SizedBox(height: 16),
+                    _SaveFailureBanner(
+                      failure: _failure!,
+                      error: _failureError,
+                      onChangeCashier: () =>
+                          unawaited(context.push('/select-cashier')),
+                      onVerifyAnother: _verifyAnother,
+                    ),
+                  ],
+                  if (_cameraFailure != null) ...[
+                    const SizedBox(height: 16),
+                    StatusBanner(
+                      tone: BannerTone.error,
+                      icon: Icons.no_photography_outlined,
+                      title: l10n.captureCameraTitle,
+                      message:
+                          _cameraFailure == ReceiptCameraFailure.accessDenied
+                          ? l10n.captureCameraDenied
+                          : l10n.captureCameraFailed,
+                      liveRegion: true,
+                    ),
+                  ],
+                ],
+              ),
               const SizedBox(height: 20),
               PrimaryButton(
                 label: l10n.checkSave,
@@ -531,6 +564,7 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
 /// cashier" marker and an error line (icon and words, not color alone).
 class _ChoiceGroup extends StatelessWidget {
   const _ChoiceGroup({
+    super.key,
     required this.label,
     required this.children,
     this.changed = false,

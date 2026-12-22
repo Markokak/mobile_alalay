@@ -140,14 +140,10 @@ class CashierListNotifier extends AsyncNotifier<List<CashierName>> {
     final estId = session.establishment.id;
     final local = repo.loadLocal(estId);
 
-    if (local.isEmpty) {
-      // Nothing to show yet: wait for the server list.
-      try {
-        return await repo.fetch(estId);
-      } on ApiException {
-        return const [];
-      }
-    }
+    // Nothing to show yet: wait for the server list. When it cannot be
+    // loaded, the screens say so; an empty list would ask the store to add
+    // its cashiers again.
+    if (local.isEmpty) return repo.fetch(estId);
     unawaited(_refreshInBackground(estId));
     return local;
   }

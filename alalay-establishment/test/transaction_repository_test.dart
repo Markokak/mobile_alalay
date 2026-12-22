@@ -126,6 +126,68 @@ void main() {
     expect(ids, {'request-1'});
   });
 
+  group('No connection when the records are loaded', () {
+    const list = 'GET /transactions';
+    const one = 'GET /transactions/ALY-26-0000011';
+
+    /// Recent, so the saved copy keeps it whatever the date of the test run.
+    List<Map<String, dynamic>> recent() => [
+      transactionJson(
+        reference: 'ALY-26-0000011',
+        createdAt: DateTime.now().toUtc().toIso8601String(),
+      ),
+    ];
+
+    test('nothing saved on the phone: the error is reported, not an empty '
+        'list', () async {
+      backend.routes[list] = offline;
+      await expectLater(
+        repository.fetchRecent(estId),
+        throwsA(
+          isA<ApiException>().having((e) => e.isConnectivity, 'offline', true),
+        ),
+      );
+    });
+
+    test('a saved copy is returned with the reason', () async {
+      backend.transactions = recent();
+      final fresh = await repository.fetchRecent(estId);
+      expect(fresh.fromCache, isFalse);
+
+      backend.routes[list] = offline;
+      final saved = await repository.fetchRecent(estId);
+      expect(saved.fromCache, isTrue);
+      expect(saved.error!.isConnectivity, isTrue);
+      expect(saved.savedAt, isNotNull);
+      expect(saved.items.single.reference, 'ALY-26-0000011');
+    });
+
+    test('a store without transactions: its empty list counts as a saved '
+        'copy', () async {
+      await repository.fetchRecent(estId);
+      backend.routes[list] = offline;
+      final saved = await repository.fetchRecent(estId);
+      expect(saved.items, isEmpty);
+      expect(saved.fromCache, isTrue);
+    });
+
+    test('one record: the saved copy, else the error; null only when the '
+        'server does not have it', () async {
+      backend.transactions = recent();
+      expect(await repository.fetchOne(estId, 'ALY-26-9999999'), isNull);
+
+      backend.routes[one] = offline;
+      await expectLater(
+        repository.fetchOne(estId, 'ALY-26-0000011'),
+        throwsA(isA<ApiException>()),
+      );
+
+      await repository.fetchRecent(estId);
+      final saved = await repository.fetchOne(estId, 'ALY-26-0000011');
+      expect(saved!.reference, 'ALY-26-0000011');
+    });
+  });
+
   group('A save the server did not confirm', () {
     const post = 'POST /transactions';
 

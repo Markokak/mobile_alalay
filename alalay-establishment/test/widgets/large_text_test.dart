@@ -1,3 +1,4 @@
+import 'package:capstone_alalay/core/widgets/alalay_bottom_nav.dart';
 import 'package:capstone_alalay/features/receipt/data/receipt_ocr_service.dart';
 import 'package:capstone_alalay/features/settings/domain/app_settings.dart';
 import 'package:capstone_alalay/l10n/app_localizations.dart';
@@ -6,12 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures.dart';
+import '../helpers/broken_texts.dart';
 import '../helpers/samples.dart';
 import '../helpers/test_app.dart';
 
-// Step 4 checks on every main screen, in English and Filipino:
-// - at the largest text size the app allows (2.0) on a 360 dp phone,
-//   nothing overflows (nothing is cut off);
+// Checks on every main screen, in English and Filipino, on a 360 dp phone:
+// - at normal and at the largest text size the app allows (2.0), nothing
+//   overflows, no word is broken between two lines and no text is cut off;
 // - no text is smaller than 14;
 // - at normal size, every tap target is at least 48 x 48 and has a label.
 //
@@ -65,16 +67,22 @@ void expectRoomToScroll(WidgetTester tester, String screen) {
   }
 }
 
-/// Walks the whole screen: text sizes on each part, then no overflow.
+/// Walks the whole screen: text sizes and whole words on each part, then no
+/// overflow.
 Future<void> checkScreen(WidgetTester tester, String screen) async {
   expectRoomToScroll(tester, screen);
+  final broken = <String>{};
   await scrollToTop(tester);
   await scrollToEnd(
     tester,
     step: 300,
-    onStep: () => expectTextAtLeast14(tester, screen),
+    onStep: () {
+      expectTextAtLeast14(tester, screen);
+      if (!wideTestFont) broken.addAll(brokenTexts(tester));
+    },
   );
   expect(tester.takeException(), isNull, reason: '$screen: overflow');
+  expect(broken, isEmpty, reason: '$screen: broken text');
   await scrollToTop(tester);
 }
 
@@ -93,7 +101,8 @@ class Screen {
     this.cashier = cashierAna,
     this.ocr = const [],
     this.saveFlags = const [],
-    this.saveFails = false,
+    this.unreachable = const [],
+    this.history,
   });
 
   final String name;
@@ -103,8 +112,11 @@ class Screen {
   final List<ReceiptOcrOutcome> ocr;
   final List<String> saveFlags;
 
-  /// Saving a transaction never gets an answer.
-  final bool saveFails;
+  /// Requests (`METHOD /path`) that never get an answer.
+  final List<String> unreachable;
+
+  /// The store's transactions; [sampleHistory] when null.
+  final List<Map<String, dynamic>>? history;
 }
 
 Future<void> go(
@@ -151,11 +163,28 @@ Future<void> toCheck(
 final screens = <Screen>[
   Screen('sign in', signedIn: false, (tester, c, l10n) async {
     await tapOn(tester, find.text(l10n.signInButton));
+    expectInView(tester, find.text(l10n.usernameRequired));
   }),
   Screen('who is on duty', cashier: null, (tester, c, l10n) async {
     await tapOn(tester, find.text(l10n.dutyProceed));
   }),
+  Screen(
+    'who is on duty: no connection',
+    cashier: null,
+    unreachable: ['GET /establishments/$estId/cashiers'],
+    (tester, c, l10n) async {
+      expect(find.text(l10n.errorOfflineTitle), findsOneWidget);
+    },
+  ),
   Screen('home', (tester, c, l10n) async {}),
+  Screen('home: nothing yet', history: [], (tester, c, l10n) async {}),
+  Screen('home: no connection', unreachable: ['GET /transactions'], (
+    tester,
+    c,
+    l10n,
+  ) async {
+    await scrollTo(tester, find.text(l10n.tryAgain));
+  }),
   Screen('verify: scan', (tester, c, l10n) => go(tester, c, '/verify')),
   Screen('verify: type, wrong format', (tester, c, l10n) async {
     await typeAndVerify(tester, c, l10n, 'SC-1');
@@ -166,7 +195,7 @@ final screens = <Screen>[
   Screen(
     'result: unconfirmed save, still offline',
     ocr: [pharmacyReceipt],
-    saveFails: true,
+    unreachable: ['POST /transactions'],
     (tester, c, l10n) async {
       await toCheck(tester, c, l10n);
       await tapOn(tester, find.text(l10n.checkSave));
@@ -176,16 +205,27 @@ final screens = <Screen>[
       await typeAndVerify(tester, c, l10n, validScId);
       await tapOn(tester, find.text(l10n.unconfirmedFinish));
       // The page moved to the message.
-      final message = tester.getRect(find.text(l10n.unconfirmedOffline));
-      expect(message.top, inInclusiveRange(0, 780));
+      expectInView(tester, find.text(l10n.saveFailedTitle));
+      expectInView(tester, find.text(l10n.unconfirmedOffline), long: true);
     },
   ),
   Screen('result: expired', (tester, c, l10n) async {
     await typeAndVerify(tester, c, l10n, expiredId);
   }),
+  Screen('result: inactive', (tester, c, l10n) async {
+    await typeAndVerify(tester, c, l10n, inactiveId);
+  }),
   Screen('result: not found', (tester, c, l10n) async {
     await typeAndVerify(tester, c, l10n, unknownId);
   }),
+  Screen(
+    'result: no connection',
+    unreachable: ['GET /cards/verify/$validScId'],
+    (tester, c, l10n) async {
+      await typeAndVerify(tester, c, l10n, validScId);
+      expect(find.text(l10n.resultNetworkTitle), findsOneWidget);
+    },
+  ),
   Screen('receipt photo', (tester, c, l10n) async {
     await typeAndVerify(tester, c, l10n, validScId);
     await tapOn(tester, find.text(l10n.resultContinue));
@@ -197,6 +237,7 @@ final screens = <Screen>[
       await toCheck(tester, c, l10n);
       await tapOn(tester, find.text(l10n.retakePhoto));
       await tapOn(tester, find.text(l10n.previewRead));
+      expectInView(tester, find.text(l10n.unclearAgainTitle));
     },
   ),
   Screen(
@@ -208,6 +249,20 @@ final screens = <Screen>[
       await tapOn(tester, find.text(l10n.previewRead));
       await tapOn(tester, find.text(l10n.typeValues));
       await tapOn(tester, find.text(l10n.checkSave));
+      expectInView(tester, find.text(l10n.ruleTotalMissing));
+    },
+  ),
+  Screen(
+    'check: not saved, no connection',
+    ocr: [pharmacyReceipt],
+    unreachable: ['POST /transactions'],
+    (tester, c, l10n) async {
+      await toCheck(tester, c, l10n);
+      await tapOn(tester, find.text(l10n.checkSave));
+      expectInView(tester, find.text(l10n.saveFailedTitle));
+      expectInView(tester, find.text(l10n.saveOfflineBody), long: true);
+      expect(fieldText(tester, 0), '470.00');
+      expect(fieldText(tester, 1), '83.93');
     },
   ),
   Screen('check: mixed receipt', ocr: [mixedReceipt], toCheck),
@@ -227,9 +282,28 @@ final screens = <Screen>[
     await go(tester, c, '/transactions');
     await tapOn(tester, find.text(l10n.historyTabDiscounts));
   }),
+  Screen('transactions: nothing yet', history: [], (tester, c, l10n) async {
+    await go(tester, c, '/transactions');
+  }),
+  Screen('transactions: no connection', unreachable: ['GET /transactions'], (
+    tester,
+    c,
+    l10n,
+  ) async {
+    await go(tester, c, '/transactions');
+    expect(find.text(l10n.errorOfflineTitle), findsOneWidget);
+  }),
   Screen('transaction details', (tester, c, l10n) async {
     await go(tester, c, '/transactions/ALY-26-0000012');
   }),
+  Screen(
+    'transaction details: no connection',
+    unreachable: ['GET /transactions', 'GET /transactions/ALY-26-0000012'],
+    (tester, c, l10n) async {
+      await go(tester, c, '/transactions/ALY-26-0000012');
+      expect(find.text(l10n.errorOfflineTitle), findsOneWidget);
+    },
+  ),
   Screen('digital receipt', (tester, c, l10n) async {
     await go(tester, c, '/transactions/ALY-26-0000011/receipt');
   }),
@@ -259,9 +333,11 @@ Future<(ProviderContainer, AppLocalizations)> openScreen(
   required double textScale,
 }) async {
   final backend = FakeBackend()
-    ..transactions = sampleHistory()
+    ..transactions = screen.history ?? sampleHistory()
     ..saveFlags = screen.saveFlags;
-  if (screen.saveFails) backend.routes['POST /transactions'] = offline;
+  for (final request in screen.unreachable) {
+    backend.routes[request] = offline;
+  }
   final container = await pumpApp(
     tester,
     backend: backend,
@@ -278,15 +354,53 @@ Future<(ProviderContainer, AppLocalizations)> openScreen(
 }
 
 void main() {
-  for (final language in AppLanguage.values) {
-    group('Largest text, 360 dp, ${language.name}', () {
-      for (final screen in screens) {
-        testWidgets(screen.name, (tester) async {
-          await openScreen(tester, screen, language, textScale: 2.0);
-          await checkScreen(tester, '${screen.name} (${language.name})');
-        });
-      }
-    });
+  for (final (size, textScale) in [('Normal', 1.0), ('Largest', 2.0)]) {
+    for (final language in AppLanguage.values) {
+      group('$size text, 360 dp, ${language.name}', () {
+        for (final screen in screens) {
+          testWidgets(screen.name, (tester) async {
+            await openScreen(tester, screen, language, textScale: textScale);
+            await checkScreen(tester, '${screen.name} (${language.name})');
+          });
+        }
+      });
+    }
+  }
+
+  for (final textScale in [1.0, 2.0]) {
+    for (final language in AppLanguage.values) {
+      testWidgets(
+        'tab names: one size, side by side, none cut off '
+        '(${language.name}, text x$textScale)',
+        skip: wideTestFont,
+        (tester) async {
+          await pumpApp(
+            tester,
+            settings: AppSettings(language: language),
+            textScale: textScale,
+          );
+          final names = find.descendant(
+            of: find.byType(AlalayBottomNav),
+            matching: find.byWidgetPredicate((w) => w is Text),
+          );
+          expect(names, findsNWidgets(4));
+          final sizes = {
+            for (final name in tester.widgetList<Text>(names))
+              name.textScaler!.scale(name.style!.fontSize!),
+          };
+          expect(sizes, hasLength(1));
+          expect(sizes.single, greaterThanOrEqualTo(14));
+          var end = 0.0;
+          for (var i = 0; i < 4; i++) {
+            final rect = tester.getRect(names.at(i));
+            expect(rect.left, greaterThanOrEqualTo(end));
+            end = rect.right;
+          }
+          expect(end, lessThanOrEqualTo(360));
+          expect(brokenTexts(tester), isEmpty);
+        },
+      );
+    }
   }
 
   group('Tap targets at least 48 x 48, with labels', () {

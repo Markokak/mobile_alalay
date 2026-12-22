@@ -151,6 +151,9 @@ abstract final class AppConfig {
 
   /// The bottom tab labels grow only up to this scale, so four tabs fit.
   static const double maxNavLabelTextScale = 1.3;
+
+  /// The same for the axis labels of the Home chart.
+  static const double maxChartLabelTextScale = 1.3;
 }
 
 final RegExp _embeddedIdPattern = RegExp(r'(SC|PWD)-[A-Z0-9]{4}-\d{4}-\d{4}');

@@ -11,6 +11,7 @@ import '../config/app_config.dart';
 import '../network/api_exception.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
+import 'form_fields.dart';
 import 'outlined_app_button.dart';
 import 'primary_button.dart';
 
@@ -139,22 +140,24 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
         children: [
           Text(l10n.pinBody),
           const SizedBox(height: 16),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            enabled: !locked && !_busy,
-            obscureText: true,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            maxLength: AppConfig.pinMaxLength,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            style: AppTextStyles.subtitle.copyWith(letterSpacing: 8),
-            decoration: InputDecoration(
-              labelText: l10n.pinLabel,
-              counterText: '',
-              prefixIcon: const Icon(Icons.pin_outlined),
+          LabeledField(
+            label: l10n.pinLabel,
+            child: TextField(
+              controller: _controller,
+              autofocus: true,
+              enabled: !locked && !_busy,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              maxLength: AppConfig.pinMaxLength,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: AppTextStyles.subtitle.copyWith(letterSpacing: 8),
+              decoration: const InputDecoration(
+                counterText: '',
+                prefixIcon: Icon(Icons.pin_outlined),
+              ),
+              onSubmitted: (_) => _submit(),
             ),
-            onSubmitted: (_) => _submit(),
           ),
           if (message != null) ...[
             const SizedBox(height: 12),

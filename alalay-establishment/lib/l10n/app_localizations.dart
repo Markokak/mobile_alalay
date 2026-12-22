@@ -1787,7 +1787,7 @@ abstract class AppLocalizations {
   /// No description provided for @detailsNotFoundBody.
   ///
   /// In en, this message translates to:
-  /// **'It may be older than the saved history, or ALALAY could not be reached. Try again later.'**
+  /// **'Your store has no record with this reference number.'**
   String get detailsNotFoundBody;
 
   /// No description provided for @detailsViewReceipt.

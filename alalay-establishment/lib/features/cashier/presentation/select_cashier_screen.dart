@@ -6,6 +6,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/scroll_into_view.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../../core/widgets/outlined_app_button.dart';
@@ -35,6 +36,7 @@ class SelectCashierScreen extends ConsumerStatefulWidget {
 class _SelectCashierScreenState extends ConsumerState<SelectCashierScreen> {
   String? _selectedId;
   bool _showChooseFirst = false;
+  final _chooseFirstKey = GlobalKey();
 
   @override
   void initState() {
@@ -46,6 +48,7 @@ class _SelectCashierScreenState extends ConsumerState<SelectCashierScreen> {
     final chosen = list.where((c) => c.id == _selectedId).firstOrNull;
     if (chosen == null) {
       setState(() => _showChooseFirst = true);
+      scrollIntoView(_chooseFirstKey);
       return;
     }
     await ref.read(currentCashierProvider.notifier).select(chosen);
@@ -129,6 +132,7 @@ class _SelectCashierScreenState extends ConsumerState<SelectCashierScreen> {
               children: [
                 if (_showChooseFirst && _selectedId == null) ...[
                   StatusBanner(
+                    key: _chooseFirstKey,
                     tone: BannerTone.error,
                     title: l10n.dutyChooseFirst,
                     liveRegion: true,
