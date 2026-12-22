@@ -76,9 +76,10 @@ class AuthRepository {
   /// device. They expire on the server after `JWT_EXPIRES_IN`.
   Future<void> logout() => clear();
 
-  /// Removes the token, session and cashier selection.
+  /// Removes the token, session and cashier selection. Saves the server has
+  /// not confirmed stay (see `PendingSaveStore`).
   Future<void> clear() async {
-    await _storage.clearSecure();
+    await _storage.clearSessionToken();
     await _storage.remove(_sessionKey);
     await _storage.remove(_rememberKey);
     // PIN lockout state is kept on purpose so signing out cannot reset it.

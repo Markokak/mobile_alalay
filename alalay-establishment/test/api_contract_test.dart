@@ -1,8 +1,8 @@
 import 'package:capstone_alalay/core/network/api_client.dart';
 import 'package:capstone_alalay/core/network/api_exception.dart';
 import 'package:capstone_alalay/features/receipt/domain/ocr_result.dart';
-import 'package:capstone_alalay/features/transactions/data/transaction_repository.dart';
 import 'package:capstone_alalay/features/transactions/domain/discount_transaction.dart';
+import 'package:capstone_alalay/features/transactions/domain/new_transaction.dart';
 import 'package:capstone_alalay/features/verify/domain/cardholder.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';

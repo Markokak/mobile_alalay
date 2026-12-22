@@ -1068,4 +1068,35 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get logoutBody =>
       'Kailangan mong mag-sign in ulit para magamit ang ALALAY.';
+
+  @override
+  String get unconfirmedTitle => 'May save na hindi nakumpirma';
+
+  @override
+  String get unconfirmedBody =>
+      'Walang natanggap na sagot ang huling save para sa card na ito. Tapusin muna ito para isang beses lang maitala ang resibo.';
+
+  @override
+  String get unconfirmedFinish => 'Tapusin ang pag-save';
+
+  @override
+  String get unconfirmedRemove => 'Alisin ang save na ito';
+
+  @override
+  String get unconfirmedRemoveTitle => 'Alisin ang save na ito?';
+
+  @override
+  String get unconfirmedRemoveBody =>
+      'Alisin lang ito kung hindi natuloy ang benta. Kung naitala na ito ng ALALAY, mananatili ito sa Transaksyon.';
+
+  @override
+  String get unconfirmedRemoveConfirm => 'Alisin';
+
+  @override
+  String get unconfirmedOffline =>
+      'Naputol muli ang koneksyon. I-tap ang Tapusin ang pag-save kapag may koneksyon na. Hindi mase-save nang dalawang beses ang resibo.';
+
+  @override
+  String get unconfirmedUnknownCashier =>
+      'Wala na sa listahan ng tindahan ang cashier ng save na ito. Walang na-save. Ituloy ang transaksyon para itala muli ang resibo.';
 }

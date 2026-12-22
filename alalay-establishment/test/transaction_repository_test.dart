@@ -1,9 +1,13 @@
 import 'dart:io';
 
+import 'package:capstone_alalay/core/network/api_exception.dart';
 import 'package:capstone_alalay/core/storage/local_storage_service.dart';
+import 'package:capstone_alalay/features/auth/data/auth_repository.dart';
 import 'package:capstone_alalay/features/receipt/domain/ocr_result.dart';
+import 'package:capstone_alalay/features/transactions/data/pending_save_store.dart';
 import 'package:capstone_alalay/features/transactions/data/transaction_repository.dart';
 import 'package:capstone_alalay/features/transactions/domain/discount_transaction.dart';
+import 'package:capstone_alalay/features/transactions/domain/new_transaction.dart';
 import 'package:capstone_alalay/features/verify/domain/cardholder.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +29,8 @@ void main() {
   late Directory temp;
   late File photo;
   late FakeBackend backend;
+  late LocalStorageService storage;
+  late PendingSaveStore pendingSaves;
   late TransactionRepository repository;
 
   setUp(() async {
@@ -36,13 +42,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     backend = FakeBackend();
-    repository = TransactionRepository(
-      backend.client,
-      LocalStorageService(
-        await SharedPreferences.getInstance(),
-        const FlutterSecureStorage(),
-      ),
+    storage = LocalStorageService(
+      await SharedPreferences.getInstance(),
+      const FlutterSecureStorage(),
     );
+    pendingSaves = PendingSaveStore(storage);
+    repository = TransactionRepository(backend.client, storage, pendingSaves);
   });
 
   tearDown(() async {
@@ -119,5 +124,129 @@ void main() {
         FakeBackend.bodyOf(r)['clientRequestId'],
     };
     expect(ids, {'request-1'});
+  });
+
+  group('A save the server did not confirm', () {
+    const post = 'POST /transactions';
+
+    /// The server saves the record, but its answer never arrives.
+    Object lostAnswer(RequestOptions o) {
+      backend.saveTransaction(FakeBackend.bodyOf(o));
+      return offline(o);
+    }
+
+    Future<void> failToSave(NewTransaction draft) =>
+        expectLater(repository.create(draft), throwsA(isA<ApiException>()));
+
+    test('is kept with its clientRequestId, values and photo, but without '
+        'the ID number', () async {
+      backend.routes[post] = offline;
+      await failToSave(draft());
+
+      final save = pendingSaves.readAll(estId).single;
+      expect(save.clientRequestId, 'request-1');
+      expect(save.totalCentavos, 47000);
+      expect(save.discountCentavos, 8393);
+      expect(save.discountType, DiscountType.twenty);
+      expect(save.cashierName, cashierAna['name']);
+
+      // The camera's file goes when the cashier moves on; the copy stays.
+      photo.deleteSync();
+      expect(File(save.photoPath!).existsSync(), isTrue);
+
+      final stored = await storedOnPhone();
+      expect(stored, contains('request-1'));
+      expect(stored, isNot(contains(validScId)));
+    });
+
+    test('is found again after a restart and after signing out, only for '
+        'the same card and store', () async {
+      backend.routes[post] = offline;
+      await failToSave(draft());
+
+      await AuthRepository(backend.client, storage).logout();
+      final reopened = PendingSaveStore(storage);
+      expect(await storage.readSessionToken(), isNull);
+      expect(
+        (await reopened.findForCard(estId, validScId))?.clientRequestId,
+        'request-1',
+      );
+      expect(
+        await reopened.findForCard(estId, ' ${validScId.toLowerCase()} '),
+        isNotNull,
+      );
+      expect(await reopened.findForCard(estId, validPwdId), isNull);
+      expect(await reopened.findForCard('est-other', validScId), isNull);
+    });
+
+    for (final (name, firstTry) in [
+      ('the answer was lost', lostAnswer),
+      ('the request never arrived', offline),
+    ]) {
+      test('finished later when $name: one record, photo uploaded, nothing '
+          'left waiting', () async {
+        backend.routes[post] = firstTry;
+        await failToSave(draft());
+        photo.deleteSync();
+        backend.routes.clear();
+
+        final save = (await pendingSaves.findForCard(estId, validScId))!;
+        final result = await repository.create(
+          save.toDraft(Cardholder.fromJson(cardholderJson())),
+        );
+
+        expect(backend.transactions, hasLength(1));
+        expect(result.transaction.reference, 'ALY-26-0000100');
+        final bodies = [
+          for (final r in backend.requestsTo('POST', '/transactions'))
+            FakeBackend.bodyOf(r),
+        ];
+        expect(bodies, hasLength(2));
+        expect(bodies.last, bodies.first);
+        expect(uploads(), hasLength(1));
+        expect(File(result.transaction.receiptImagePath!).existsSync(), isTrue);
+        expect(pendingSaves.readAll(estId), isEmpty);
+        expect(File(save.photoPath!).existsSync(), isFalse);
+      });
+    }
+
+    test('trying again with changed values keeps one entry and the time of '
+        'the first try', () async {
+      var now = DateTime.utc(2026, 12, 22, 4);
+      final store = PendingSaveStore(storage, now: () => now);
+      repository = TransactionRepository(backend.client, storage, store);
+      backend.routes[post] = offline;
+      await failToSave(draft());
+      final firstCopy = store.readAll(estId).single.photoPath!;
+      now = now.add(const Duration(minutes: 5));
+      await failToSave(draft());
+
+      final save = store.readAll(estId).single;
+      expect(save.startedAt, DateTime.utc(2026, 12, 22, 4));
+      expect(save.photoPath, firstCopy);
+      expect(File(firstCopy).existsSync(), isTrue);
+    });
+
+    test('a confirmed save leaves nothing behind', () async {
+      await repository.create(draft());
+      expect(pendingSaves.readAll(estId), isEmpty);
+    });
+
+    for (final (status, code, kept) in [
+      (422, 'CARD_EXPIRED', false),
+      (422, 'CARD_NOT_VALID', false),
+      (422, 'UNKNOWN_CASHIER', false),
+      (409, 'DUPLICATE_RECEIPT', false),
+      // Not proof that nothing was saved.
+      (500, 'INTERNAL', true),
+      (401, 'TOKEN_EXPIRED', true),
+      (404, 'NOT_FOUND', true),
+    ]) {
+      test('$status $code: ${kept ? 'kept' : 'not kept'}', () async {
+        backend.routes[post] = (_) => jsonBody(status, errorJson(code));
+        await failToSave(draft());
+        expect(pendingSaves.readAll(estId), hasLength(kept ? 1 : 0));
+      });
+    }
   });
 }

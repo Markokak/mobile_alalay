@@ -23,8 +23,10 @@ import '../../../core/widgets/status_banner.dart';
 import '../../../l10n/l10n.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../cashier/data/cashier_list_repository.dart';
+import '../../transactions/data/pending_save_store.dart';
 import '../../transactions/data/transaction_repository.dart';
 import '../../transactions/domain/discount_transaction.dart';
+import '../../transactions/domain/new_transaction.dart';
 import '../../verify/domain/cardholder.dart';
 import '../../verify/presentation/verification_flow.dart';
 import '../data/receipt_camera.dart';
@@ -229,7 +231,11 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
     } on Object {
       if (mounted) setState(() => _failure = _SaveFailure.other);
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        // The card result page under this one offers an unconfirmed save.
+        ref.invalidate(pendingSaveForCardProvider);
+        setState(() => _saving = false);
+      }
     }
   }
 

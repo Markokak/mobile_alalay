@@ -331,4 +331,155 @@ void main() {
       expect(camera.taken, 0);
     });
   });
+
+  group('A save without an answer, then the same card is checked again', () {
+    const offerTitle = 'A save was not confirmed';
+
+    Set<Object?> sentIds(FakeBackend backend) => {
+      for (final r in backend.requestsTo('POST', '/transactions'))
+        FakeBackend.bodyOf(r)['clientRequestId'],
+    };
+
+    /// Saves a receipt that gets no answer. [recorded]: the server saved it
+    /// and only the answer was lost. The next save works again.
+    Future<(FakeBackend, ProviderContainer)> saveWithoutAnswer(
+      WidgetTester tester, {
+      bool recorded = true,
+      List<ReceiptOcrOutcome> nextReceipts = const [],
+    }) async {
+      final backend = FakeBackend();
+      backend.routes['POST /transactions'] = (o) {
+        if (recorded) backend.saveTransaction(FakeBackend.bodyOf(o));
+        offline(o);
+      };
+      final container = await pumpApp(
+        tester,
+        backend: backend,
+        ocr: FakeOcr([pharmacyReceipt, ...nextReceipts]),
+      );
+      await photoAndRead(tester, container);
+      await tapOn(tester, find.text('Save Transaction'));
+      expect(find.text('Not saved'), findsOneWidget);
+      backend.routes.clear();
+      return (backend, container);
+    }
+
+    for (final recorded in [true, false]) {
+      testWidgets('finishing it gives one record '
+          '(${recorded ? 'the server had it' : 'the server never got it'})', (
+        tester,
+      ) async {
+        final (backend, container) = await saveWithoutAnswer(
+          tester,
+          recorded: recorded,
+        );
+        expect(backend.transactions, hasLength(recorded ? 1 : 0));
+
+        await verifyTyped(tester, container, validScId);
+        expect(find.text(offerTitle), findsOneWidget);
+        expect(find.text('Continue to transaction'), findsNothing);
+        expect(find.text('₱470.00'), findsOneWidget);
+        expect(find.text('₱83.93'), findsOneWidget);
+        expect(allText(tester), isNot(contains(validScId)));
+
+        await tapOn(tester, find.text('Finish saving'));
+        expect(locationOf(container), '/verify/saved');
+        expect(find.text('Reference ALY-26-0000100'), findsOneWidget);
+        expect(backend.transactions, hasLength(1));
+        expect(backend.requestsTo('POST', '/transactions'), hasLength(2));
+        expect(sentIds(backend), hasLength(1));
+
+        // Settled: the next check of this card starts a new receipt.
+        await verifyTyped(tester, container, validScId);
+        expect(find.text(offerTitle), findsNothing);
+        expect(find.text('Continue to transaction'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('it is still offered after the app was closed, and the ID '
+        'number was never stored', (tester) async {
+      final (backend, _) = await saveWithoutAnswer(tester);
+      final stored = await storedOnPhone();
+      expect(stored, contains(sentIds(backend).single));
+      expect(stored, isNot(contains(validScId)));
+
+      final container = await pumpApp(tester, backend: backend, reopened: true);
+      await verifyTyped(tester, container, validScId);
+      expect(find.text(offerTitle), findsOneWidget);
+      await tapOn(tester, find.text('Finish saving'));
+
+      expect(locationOf(container), '/verify/saved');
+      expect(backend.transactions, hasLength(1));
+      expect(sentIds(backend), hasLength(1));
+    });
+
+    testWidgets('going back to the result of the same check offers it too', (
+      tester,
+    ) async {
+      final (_, container) = await saveWithoutAnswer(tester);
+      for (var i = 0; i < 3; i++) {
+        await tester.binding.handlePopRoute();
+        await settle(tester);
+      }
+      expect(locationOf(container), '/verify/result');
+      expect(find.text(offerTitle), findsOneWidget);
+      expect(find.text('Continue to transaction'), findsNothing);
+    });
+
+    testWidgets('still no connection: says so and keeps the save', (
+      tester,
+    ) async {
+      final (backend, container) = await saveWithoutAnswer(tester);
+      await verifyTyped(tester, container, validScId);
+      backend.routes['POST /transactions'] = offline;
+      await tapOn(tester, find.text('Finish saving'));
+
+      expect(locationOf(container), '/verify/result');
+      expect(
+        find.textContaining('The connection was lost again.'),
+        findsOneWidget,
+      );
+      backend.routes.clear();
+      await tapOn(tester, find.text('Finish saving'));
+      expect(locationOf(container), '/verify/saved');
+      expect(backend.transactions, hasLength(1));
+      expect(sentIds(backend), hasLength(1));
+    });
+
+    testWidgets('another card is not affected', (tester) async {
+      final (_, container) = await saveWithoutAnswer(tester);
+      await verifyTyped(tester, container, validPwdId);
+      expect(find.text(offerTitle), findsNothing);
+      expect(find.text('Continue to transaction'), findsOneWidget);
+    });
+
+    testWidgets('removing it asks first; the next receipt gets its own id', (
+      tester,
+    ) async {
+      final (backend, container) = await saveWithoutAnswer(
+        tester,
+        recorded: false,
+        nextReceipts: [pharmacyReceipt],
+      );
+      await verifyTyped(tester, container, validScId);
+
+      await tapOn(tester, find.text('Remove this save'));
+      expect(find.textContaining('the sale was cancelled'), findsOneWidget);
+      await tapOn(tester, find.text('Cancel'));
+      expect(find.text(offerTitle), findsOneWidget);
+
+      await tapOn(tester, find.text('Remove this save'));
+      await tapOn(tester, find.text('Remove'));
+      expect(find.text(offerTitle), findsNothing);
+
+      await tapOn(tester, find.text('Continue to transaction'));
+      await tapOn(tester, find.text('Take photo'));
+      await tapOn(tester, find.text('Read receipt'));
+      await tapOn(tester, find.text('Save Transaction'));
+      expect(locationOf(container), '/verify/saved');
+      expect(backend.transactions, hasLength(1));
+      expect(sentIds(backend), hasLength(2));
+    });
+  });
 }

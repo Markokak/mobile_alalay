@@ -1052,4 +1052,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logoutBody => 'You will need to sign in again to use ALALAY.';
+
+  @override
+  String get unconfirmedTitle => 'A save was not confirmed';
+
+  @override
+  String get unconfirmedBody =>
+      'The last save for this card got no answer. Finish it first, so the receipt is recorded only once.';
+
+  @override
+  String get unconfirmedFinish => 'Finish saving';
+
+  @override
+  String get unconfirmedRemove => 'Remove this save';
+
+  @override
+  String get unconfirmedRemoveTitle => 'Remove this save?';
+
+  @override
+  String get unconfirmedRemoveBody =>
+      'Remove it only if the sale was cancelled. If ALALAY already recorded it, it stays in Transactions.';
+
+  @override
+  String get unconfirmedRemoveConfirm => 'Remove';
+
+  @override
+  String get unconfirmedOffline =>
+      'The connection was lost again. Tap Finish saving when it is back. The receipt will not be saved twice.';
+
+  @override
+  String get unconfirmedUnknownCashier =>
+      'The cashier of this save is no longer on the store list. Nothing was saved. Continue to transaction to record the receipt again.';
 }

@@ -12,69 +12,16 @@ import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/manila_time.dart';
 import '../../../core/utils/id_masker.dart';
 import '../../auth/data/auth_repository.dart';
-import '../../receipt/domain/ocr_result.dart';
-import '../../verify/domain/cardholder.dart';
 import '../domain/discount_transaction.dart';
-
-/// Values for a new transaction. Holds the raw ID number in memory only for
-/// the duration of the save request.
-class NewTransaction {
-  const NewTransaction({
-    required this.cardholder,
-    required this.establishmentId,
-    required this.cashierName,
-    required this.totalCentavos,
-    required this.discountCentavos,
-    required this.discountType,
-    required this.itemCategories,
-    required this.receiptStatus,
-    required this.cashierCorrected,
-    required this.clientRequestId,
-    this.receiptNumber,
-    this.receiptImagePath,
-  });
-
-  final Cardholder cardholder;
-  final String establishmentId;
-  final String cashierName;
-  final int totalCentavos;
-  final int discountCentavos;
-  final DiscountType discountType;
-  final List<ItemCategory> itemCategories;
-  final ReceiptStatus receiptStatus;
-  final bool cashierCorrected;
-  final String? receiptNumber;
-
-  /// One per receipt (a UUID). The same value is sent again when the
-  /// cashier retries after a lost connection; the server then answers with
-  /// the record it already saved instead of saving a second one.
-  final String clientRequestId;
-
-  /// Uploaded after the save only when [AppConfig.storeReceiptImage] is true.
-  final String? receiptImagePath;
-
-  /// Body of `POST /transactions`. The server re-checks the card, sets the
-  /// reference, card type and flags, and can only raise `needsReview`.
-  /// `totalCentavos` is the purchase amount before the discount.
-  Map<String, dynamic> toRequestJson() => {
-    'idNumber': cardholder.idNumber,
-    'cashierName': cashierName,
-    'totalCentavos': totalCentavos,
-    'discountCentavos': discountCentavos,
-    'discountType': discountType.toJson(),
-    'itemCategories': itemCategories.map((c) => c.toJson()).toList(),
-    'receiptStatus': receiptStatus.toJson(),
-    'cashierCorrected': cashierCorrected,
-    'receiptNumber': ?receiptNumber,
-    'clientRequestId': clientRequestId,
-  };
-}
+import '../domain/new_transaction.dart';
+import 'pending_save_store.dart';
 
 class TransactionRepository {
-  TransactionRepository(this._api, this._storage);
+  TransactionRepository(this._api, this._storage, this._pendingSaves);
 
   final ApiClient _api;
   final LocalStorageService _storage;
+  final PendingSaveStore _pendingSaves;
 
   /// Largest page the server allows for `GET /transactions`.
   static const _pageLimit = 200;
@@ -89,23 +36,39 @@ class TransactionRepository {
   /// Records a transaction with `POST /transactions`, then uploads the
   /// receipt photo with `PUT /transactions/:reference/receipt-image`.
   ///
-  /// Needs a connection: nothing is queued on the device, so the raw ID
-  /// number is never stored locally. When the connection drops, the cashier
-  /// taps Save again; the same [NewTransaction.clientRequestId] keeps the
-  /// receipt from being recorded twice. A failed photo upload does not undo
-  /// the save; the photo is kept on the device and retried on the next
-  /// refresh.
+  /// Needs a connection: nothing is sent in the background. The save is
+  /// kept on the phone (without the ID number) until the server answers.
+  /// When no answer comes, the cashier taps Save again, or checks the card
+  /// again and finishes the kept save; the same
+  /// [NewTransaction.clientRequestId] keeps the receipt from being recorded
+  /// twice. A failed photo upload does not undo the save; the photo is kept
+  /// on the device and retried on the next refresh.
   Future<SavedTransaction> create(NewTransaction draft) async {
-    final data = await _api.post<Map<String, dynamic>>(
-      '/transactions',
-      body: draft.toRequestJson(),
-    );
-    var saved = _sanitize(
-      DiscountTransaction.fromJson(data['transaction'] as Map<String, dynamic>),
-    );
-    final bnpcWeek = data['bnpcWeek'] is Map<String, dynamic>
-        ? BnpcWeek.fromJson(data['bnpcWeek'] as Map<String, dynamic>)
-        : null;
+    // Before sending, so it is kept even when the app is closed meanwhile.
+    await _guarded(() => _pendingSaves.keep(draft));
+    DiscountTransaction saved;
+    final BnpcWeek? bnpcWeek;
+    try {
+      final data = await _api.post<Map<String, dynamic>>(
+        '/transactions',
+        body: draft.toRequestJson(),
+      );
+      saved = _sanitize(
+        DiscountTransaction.fromJson(
+          data['transaction'] as Map<String, dynamic>,
+        ),
+      );
+      bnpcWeek = data['bnpcWeek'] is Map<String, dynamic>
+          ? BnpcWeek.fromJson(data['bnpcWeek'] as Map<String, dynamic>)
+          : null;
+    } on Object catch (e) {
+      await _guarded(
+        () => e is ApiException && _refusedCodes.contains(e.code)
+            ? _forget(draft)
+            : _pendingSaves.keepPhoto(draft),
+      );
+      rethrow;
+    }
 
     // True only when the photo is kept on the phone for a later upload.
     var photoQueued = false;
@@ -130,11 +93,36 @@ class TransactionRepository {
     }
 
     await _upsertCache(draft.establishmentId, saved);
+    await _guarded(() => _forget(draft));
     return SavedTransaction(
       saved,
       bnpcWeek: bnpcWeek,
       photoPending: photoQueued,
     );
+  }
+
+  Future<void> _forget(NewTransaction draft) =>
+      _pendingSaves.remove(draft.establishmentId, draft.clientRequestId);
+
+  /// Answers of `POST /transactions` that prove nothing was saved. The
+  /// server gives them only after looking for the `clientRequestId`, so an
+  /// earlier try was not recorded either. Anything else (no answer, a server
+  /// error, an ended session) leaves the save unconfirmed.
+  static const _refusedCodes = {
+    'CARD_EXPIRED',
+    'CARD_NOT_VALID',
+    'UNKNOWN_CASHIER',
+    'DUPLICATE_RECEIPT',
+  };
+
+  /// Trouble with the kept copy (keystore, storage space) must never stop a
+  /// save or hide its result.
+  static Future<void> _guarded(Future<void> Function() action) async {
+    try {
+      await action();
+    } on Exception {
+      // Tapping Save again still sends the same clientRequestId.
+    }
   }
 
   Future<void> _uploadImage(String reference, String path) async {
@@ -419,6 +407,7 @@ final transactionRepositoryProvider = Provider<TransactionRepository>(
   (ref) => TransactionRepository(
     ref.watch(apiClientProvider),
     ref.watch(localStorageProvider),
+    ref.watch(pendingSaveStoreProvider),
   ),
 );
 

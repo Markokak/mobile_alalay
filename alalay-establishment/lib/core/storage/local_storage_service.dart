@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Local persistence. Secrets (the session token) go to the platform keystore
-/// through [FlutterSecureStorage]; everything else to [SharedPreferences].
+/// Local persistence. Secrets (the session token, the key that matches an
+/// unconfirmed save to its card) go to the platform keystore through
+/// [FlutterSecureStorage]; everything else to [SharedPreferences].
 class LocalStorageService {
   LocalStorageService(this._prefs, this._secure);
 
@@ -21,7 +22,14 @@ class LocalStorageService {
   Future<void> writeSessionToken(String token) =>
       _secure.write(key: _tokenKey, value: token);
 
-  Future<void> clearSecure() => _secure.deleteAll();
+  /// Only the token: other secrets stay, so a save that was not confirmed
+  /// before the session ended can still be finished after signing in again.
+  Future<void> clearSessionToken() => _secure.delete(key: _tokenKey);
+
+  Future<String?> readSecret(String key) => _secure.read(key: key);
+
+  Future<void> writeSecret(String key, String value) =>
+      _secure.write(key: key, value: value);
 
   // --- preferences ------------------------------------------------------------
 

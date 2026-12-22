@@ -1945,6 +1945,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You will need to sign in again to use ALALAY.'**
   String get logoutBody;
+
+  /// Shown when a card is checked again and an earlier save for it got no answer from the server.
+  ///
+  /// In en, this message translates to:
+  /// **'A save was not confirmed'**
+  String get unconfirmedTitle;
+
+  /// No description provided for @unconfirmedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The last save for this card got no answer. Finish it first, so the receipt is recorded only once.'**
+  String get unconfirmedBody;
+
+  /// No description provided for @unconfirmedFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish saving'**
+  String get unconfirmedFinish;
+
+  /// No description provided for @unconfirmedRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this save'**
+  String get unconfirmedRemove;
+
+  /// No description provided for @unconfirmedRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this save?'**
+  String get unconfirmedRemoveTitle;
+
+  /// No description provided for @unconfirmedRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove it only if the sale was cancelled. If ALALAY already recorded it, it stays in Transactions.'**
+  String get unconfirmedRemoveBody;
+
+  /// No description provided for @unconfirmedRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get unconfirmedRemoveConfirm;
+
+  /// No description provided for @unconfirmedOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection was lost again. Tap Finish saving when it is back. The receipt will not be saved twice.'**
+  String get unconfirmedOffline;
+
+  /// No description provided for @unconfirmedUnknownCashier.
+  ///
+  /// In en, this message translates to:
+  /// **'The cashier of this save is no longer on the store list. Nothing was saved. Continue to transaction to record the receipt again.'**
+  String get unconfirmedUnknownCashier;
 }
 
 class _AppLocalizationsDelegate

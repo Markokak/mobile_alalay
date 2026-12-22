@@ -93,6 +93,7 @@ class Screen {
     this.cashier = cashierAna,
     this.ocr = const [],
     this.saveFlags = const [],
+    this.saveFails = false,
   });
 
   final String name;
@@ -101,6 +102,9 @@ class Screen {
   final Map<String, String>? cashier;
   final List<ReceiptOcrOutcome> ocr;
   final List<String> saveFlags;
+
+  /// Saving a transaction never gets an answer.
+  final bool saveFails;
 }
 
 Future<void> go(
@@ -159,6 +163,23 @@ final screens = <Screen>[
   Screen('result: valid', (tester, c, l10n) async {
     await typeAndVerify(tester, c, l10n, validScId);
   }),
+  Screen(
+    'result: unconfirmed save, still offline',
+    ocr: [pharmacyReceipt],
+    saveFails: true,
+    (tester, c, l10n) async {
+      await toCheck(tester, c, l10n);
+      await tapOn(tester, find.text(l10n.checkSave));
+      // The Verify page is still scrolled from the first card check.
+      await go(tester, c, '/verify');
+      await scrollToTop(tester);
+      await typeAndVerify(tester, c, l10n, validScId);
+      await tapOn(tester, find.text(l10n.unconfirmedFinish));
+      // The page moved to the message.
+      final message = tester.getRect(find.text(l10n.unconfirmedOffline));
+      expect(message.top, inInclusiveRange(0, 780));
+    },
+  ),
   Screen('result: expired', (tester, c, l10n) async {
     await typeAndVerify(tester, c, l10n, expiredId);
   }),
@@ -240,6 +261,7 @@ Future<(ProviderContainer, AppLocalizations)> openScreen(
   final backend = FakeBackend()
     ..transactions = sampleHistory()
     ..saveFlags = screen.saveFlags;
+  if (screen.saveFails) backend.routes['POST /transactions'] = offline;
   final container = await pumpApp(
     tester,
     backend: backend,

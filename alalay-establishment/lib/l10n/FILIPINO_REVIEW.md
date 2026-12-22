@@ -1,6 +1,6 @@
 # Filipino text: review needed
 
-Every Filipino message in `app_fil.arb` (308 messages) is a first draft. No fluent speaker has checked it yet. Until someone does, the file keeps this marker:
+Every Filipino message in `app_fil.arb` (317 messages) is a first draft. No fluent speaker has checked it yet. Until someone does, the file keeps this marker:
 
 ```json
 "@@x-review": "Every Filipino string here still needs a check by a fluent speaker. See FILIPINO_REVIEW.md."
@@ -45,6 +45,7 @@ The same choices as the Beneficiary App, so both apps use the same words.
 | Who is on duty? | Sino ang naka-duty? | |
 | Type the values | I-type ang mga halaga | |
 | Display language | Wika ng app | |
+| A save was not confirmed | May save na hindi nakumpirma | "Save" is kept in English, as in "I-save". |
 
 These stay in English on purpose:
 

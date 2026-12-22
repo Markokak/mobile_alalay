@@ -284,7 +284,8 @@ AuthSession sampleSession() => AuthSession(
 final sampleNow = DateTime.utc(2026, 12, 22, 4);
 
 /// Starts the real app (router, theme, languages) on a phone-sized screen.
-/// Signed in with [cashier] on duty unless told otherwise.
+/// Signed in with [cashier] on duty unless told otherwise. [reopened] starts
+/// it again with what the app before it left on the phone.
 Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
   FakeBackend? backend,
@@ -298,18 +299,24 @@ Future<ProviderContainer> pumpApp(
   Map<String, String>? cashier = cashierAna,
   DateTime? now,
   bool appFonts = true,
+  bool reopened = false,
 }) async {
-  SharedPreferences.setMockInitialValues({
-    if (signedIn && cashier != null)
-      'cashier.current.$estId': jsonEncode(cashier),
-  });
-  FlutterSecureStorage.setMockInitialValues({
-    if (signedIn) 'auth.token': 'test-token',
-  });
-  final storage = LocalStorageService(
-    await SharedPreferences.getInstance(),
-    const FlutterSecureStorage(),
-  );
+  if (reopened) {
+    // Closes the first app: what it held in memory is gone.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  } else {
+    SharedPreferences.setMockInitialValues({
+      if (signedIn && cashier != null)
+        'cashier.current.$estId': jsonEncode(cashier),
+    });
+    FlutterSecureStorage.setMockInitialValues({
+      if (signedIn) 'auth.token': 'test-token',
+    });
+  }
+  final prefs = await SharedPreferences.getInstance();
+  if (reopened) await prefs.reload();
+  final storage = LocalStorageService(prefs, const FlutterSecureStorage());
 
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
@@ -445,6 +452,16 @@ Future<void> verifyTyped(
   await tester.enterText(find.byType(TextFormField), id);
   await tester.pump();
   await tapOn(tester, find.text('Verify ID'));
+}
+
+/// Everything the app wrote to the phone, for "never stored" checks.
+Future<String> storedOnPhone() async {
+  final prefs = await SharedPreferences.getInstance();
+  final secure = await const FlutterSecureStorage().readAll();
+  return [
+    for (final key in prefs.getKeys()) '$key=${prefs.get(key)}',
+    for (final e in secure.entries) '${e.key}=${e.value}',
+  ].join('\n');
 }
 
 /// The text in the [index]th text field on screen.

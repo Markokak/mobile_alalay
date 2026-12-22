@@ -338,5 +338,16 @@
   "settingsPrivacyOnDevice": "Receipts are read on this phone. Card checks that fail are not saved.",
   "logoutButton": "Log out",
   "logoutTitle": "Log out?",
-  "logoutBody": "You will need to sign in again to use ALALAY."
+  "logoutBody": "You will need to sign in again to use ALALAY.",
+
+  "unconfirmedTitle": "A save was not confirmed",
+  "@unconfirmedTitle": {"description": "Shown when a card is checked again and an earlier save for it got no answer from the server."},
+  "unconfirmedBody": "The last save for this card got no answer. Finish it first, so the receipt is recorded only once.",
+  "unconfirmedFinish": "Finish saving",
+  "unconfirmedRemove": "Remove this save",
+  "unconfirmedRemoveTitle": "Remove this save?",
+  "unconfirmedRemoveBody": "Remove it only if the sale was cancelled. If ALALAY already recorded it, it stays in Transactions.",
+  "unconfirmedRemoveConfirm": "Remove",
+  "unconfirmedOffline": "The connection was lost again. Tap Finish saving when it is back. The receipt will not be saved twice.",
+  "unconfirmedUnknownCashier": "The cashier of this save is no longer on the store list. Nothing was saved. Continue to transaction to record the receipt again."
 }

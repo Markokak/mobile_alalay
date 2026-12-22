@@ -63,6 +63,7 @@ Before a real release:
 - **Saved for review:** when the cashier typed the values, when the receipt mixes 5% and 20%, or when it shows more than one 20% line. The server can raise the status, never lower it.
 - **Flags** (`overBnpcWeeklyCap`, `unusualFrequency`) are shown as information and never block saving.
 - **No double saving:** each receipt gets one `clientRequestId` (a UUID). Tapping Save again after a lost connection sends the same id, and the server returns the record it already saved.
+- **Unconfirmed save:** a save that got no answer is kept on the phone with its `clientRequestId`, also after the app is closed or the store signs out. When the same card is checked again, the cashier first finishes that save (same id, so one record) or removes it when the sale was cancelled. Nothing is sent in the background. The server sets the date when it receives the save, so a save finished on a later day gets that day's date.
 - **The photo is saved with the record.** It is uploaded right after the save. If the upload fails, the photo is kept on the phone and uploaded on the next history refresh. Whether photos are kept is `AppConfig.storeReceiptImage`.
 - **Card numbers are masked** on results, history and details. Only while typing an ID can the cashier see the full number.
 
@@ -111,8 +112,8 @@ flutter test
 
 `flutter test` runs:
 
-- **unit tests:** receipt reading (purchase amount, amount due, discounts, BIR format), discount rules, item categories, history filters (Manila days), Manila time, the `clientRequestId` UUID, the verification flow state, the request body of `POST /transactions`, the photo upload (real files), ID masking, money, PIN lockout, and the language files (same messages and placeholders, counts that show the number, no demo or out-of-scope wording);
-- **screen tests** that run the whole app against a fake backend (`test/helpers/test_app.dart`): sign in in two steps, Home, Verify (tabs, masked results, expired, inactive, not found, unreadable QR, no connection), recording a discount (the new order, both unclear-photo cases, mixed receipts, flags, saving again after a lost answer, camera turned off), Transactions, details and the digital receipt, and Settings (language, PIN, change cashier, log out);
+- **unit tests:** receipt reading (purchase amount, amount due, discounts, BIR format), discount rules, item categories, history filters (Manila days), Manila time, the `clientRequestId` UUID, the verification flow state, the request body of `POST /transactions`, the photo upload (real files), the unconfirmed save (kept, finished, removed, never with the ID number), ID masking, money, PIN lockout, and the language files (same messages and placeholders, counts that show the number, no demo or out-of-scope wording);
+- **screen tests** that run the whole app against a fake backend (`test/helpers/test_app.dart`): sign in in two steps, Home, Verify (tabs, masked results, expired, inactive, not found, unreadable QR, no connection), recording a discount (the new order, both unclear-photo cases, mixed receipts, flags, saving again after a lost answer, finishing or removing an unconfirmed save, camera turned off), Transactions, details and the digital receipt, and Settings (language, PIN, change cashier, log out);
 - **a sweep of every main screen**, in English and Filipino, on a 360 dp wide phone at the largest text the app allows (2.0). It fails when anything overflows, when text is below 14, or when the scrolling area gets too small. At normal size it also checks that every tap target is at least 48 x 48 and has a label.
 
 The tests load the bundled fonts, so text is as wide as on a phone. For a harsher run, keep the test font, which draws every letter 1 em wide:
@@ -158,6 +159,7 @@ The endpoints each repository calls are listed in [`../alalay-backend/README.md`
 ## Privacy rules built in
 
 - ID numbers are masked everywhere in the UI (last 3 characters visible). The raw number is held in memory only for the check and the save request.
+- An unconfirmed save is stored without the ID number. It has a keyed fingerprint (HMAC-SHA256) that only tells whether a checked card is the same card; the key stays in the platform keystore.
 - Invalid card checks are shown on screen only, never saved or sent anywhere else.
 - Receipts are read on the phone. The API serves receipt photos only to a signed-in store or cardholder, with `Cache-Control: private, no-store`.
 - No request logging, no analytics.
