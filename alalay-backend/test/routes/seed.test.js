@@ -1,0 +1,88 @@
+// The harness must be the first import (it sets the test environment).
+import { startApi } from '../helpers/harness.js';
+
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { after, before, describe, it } from 'node:test';
+
+import { Cardholder, Transaction } from '../../src/models/index.js';
+import { isCardExpired } from '../../src/services/cardValidity.js';
+
+const run = promisify(execFile);
+const backendRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+let api;
+
+before(async () => {
+  api = await startApi();
+});
+
+after(() => api?.stop());
+
+/** Runs `npm run seed`'s script against the in-memory database only. */
+function seed() {
+  assert.ok(api.uri.startsWith('mongodb://127.0.0.1:'));
+  return run(process.execPath, ['scripts/seed.js'], {
+    cwd: backendRoot,
+    env: { ...process.env, MONGODB_URI: api.uri },
+    timeout: 60_000,
+  });
+}
+
+describe('seed script (sample cards with and without expiry)', () => {
+  it('creates active, expired and no-expiry cards, and a second run adds nothing', async () => {
+    const first = await seed();
+    assert.match(first.stdout, /Seed done: \d+ created, 0 already present/);
+
+    const cards = await Cardholder.find().lean();
+    assert.equal(cards.length, 12);
+    const now = new Date();
+    const active = cards.filter((c) => c.status === 'active');
+    const expired = active.filter((c) => isCardExpired(c.expiryDate, now)).map((c) => c.idNumber);
+    const withFutureExpiry = active.filter((c) => c.expiryDate && !isCardExpired(c.expiryDate, now));
+    const withoutExpiry = active.filter((c) => !c.expiryDate);
+
+    assert.deepEqual(expired.sort(), ['PWD-DEMO-5540-2201', 'SC-DEMO-8850-1029']);
+    assert.equal(withFutureExpiry.length, 5);
+    assert.equal(withoutExpiry.length, 3);
+    assert.ok(withoutExpiry.some((c) => c.cardType === 'pwd'), 'a PWD card without expiry');
+    assert.equal(await Transaction.countDocuments(), 13);
+
+    const second = await seed();
+    assert.match(second.stdout, /Seed done: 0 created/);
+    assert.equal(await Cardholder.countDocuments(), 12);
+  });
+
+  it('the card check agrees: expired, valid with an expiry date, valid without one', async () => {
+    const login = await api.call('POST', '/auth/login', {
+      body: { username: 'botika.demo', password: 'test-seed-password' },
+    });
+    assert.equal(login.status, 200);
+    const token = login.body.token;
+    const verify = (id) => api.call('GET', `/cards/verify/${id}`, { token });
+
+    const expired = await verify('SC-DEMO-8850-1029');
+    assert.equal(expired.body.result, 'invalid');
+    assert.equal(expired.body.reason, 'expired');
+
+    const dated = await verify('SC-DEMO-0187-2041');
+    assert.equal(dated.body.result, 'valid');
+    assert.match(dated.body.cardholder.expiryDate, /^\d{4}-\d{2}-\d{2}$/);
+
+    const lifetime = await verify('PWD-DEMO-2210-5566');
+    assert.equal(lifetime.body.result, 'valid');
+    assert.equal(lifetime.body.cardholder.expiryDate, null);
+  });
+
+  it('the expired sample cardholder can activate and still sees their history', async () => {
+    const claim = await api.call('POST', '/auth/claim', {
+      body: { idNumber: 'SC-DEMO-8850-1029', birthdate: '1949-10-21', password: 'test-pass-123', consent: true },
+    });
+    assert.equal(claim.status, 201);
+    assert.equal(claim.body.cardholder.expired, true);
+    const history = await api.call('GET', '/beneficiary/transactions', { token: claim.body.token });
+    assert.equal(history.body.total, 1);
+  });
+});

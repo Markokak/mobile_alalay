@@ -15,7 +15,7 @@ const listQuery = z.object({ ...pagination(50, 20) });
 // Posting is done by the Web Portal; this API only reads.
 router.get(
   '/',
-  requireAuth('cardholder', 'companion'),
+  requireAuth('cardholder'),
   validate({ query: listQuery }),
   async (req, res) => {
     const { page, limit } = req.valid.query;

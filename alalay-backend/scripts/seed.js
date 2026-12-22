@@ -16,20 +16,34 @@ import {
 } from '../src/models/index.js';
 import { hashSecret } from '../src/services/passwords.js';
 import { nextReference } from '../src/services/reference.js';
-import { parseDateOnly } from '../src/utils/week.js';
+import { parseDateOnly, toBusinessDateOnly } from '../src/utils/week.js';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const YEAR = 365;
+
+// [idNumber, displayName, barangay, birthdate, status, expiry]
+// expiry: days from the day the seed runs (Manila date), so each sample card
+// keeps its state whenever it is seeded. Negative = already expired.
+// null = no expiry date (some IDs are valid for life).
 const CARDHOLDERS = [
-  ['SC-DEMO-0187-2041', 'SAMPLE Rosa Dela Cruz', 'Batasan Hills', '1955-03-14', 'active'],
-  ['SC-DEMO-3310-7781', 'SAMPLE Ernesto Villanueva', 'Commonwealth', '1950-07-02', 'inactive'],
-  ['SC-DEMO-4402-1150', 'SAMPLE Lourdes Bautista', 'Holy Spirit', '1958-11-23', 'active'],
-  ['SC-DEMO-5521-0093', 'SAMPLE Benjamin Ramos', 'Payatas', '1961-01-30', 'active'],
-  ['SC-DEMO-6630-4417', 'SAMPLE Teresita Garcia', 'Tandang Sora', '1947-05-18', 'active'],
-  ['SC-DEMO-7740-2268', 'SAMPLE Felipe Santiago', 'Novaliches Proper', '1956-04-04', 'active'],
-  ['PWD-DEMO-1201-3344', 'SAMPLE Miguel Torres', 'Batasan Hills', '1990-09-09', 'active'],
-  ['PWD-DEMO-2210-5566', 'SAMPLE Angela Mendoza', 'Bagong Silangan', '1985-02-14', 'active'],
-  ['PWD-DEMO-3320-7788', 'SAMPLE Ramon Aquino', 'Commonwealth', '1978-12-01', 'inactive'],
-  ['PWD-DEMO-4430-9900', 'SAMPLE Clarissa Navarro', 'Kamuning', '2001-06-06', 'active'],
+  ['SC-DEMO-0187-2041', 'SAMPLE Rosa Dela Cruz', 'Batasan Hills', '1955-03-14', 'active', 3 * YEAR],
+  ['SC-DEMO-3310-7781', 'SAMPLE Ernesto Villanueva', 'Commonwealth', '1950-07-02', 'inactive', null],
+  ['SC-DEMO-4402-1150', 'SAMPLE Lourdes Bautista', 'Holy Spirit', '1958-11-23', 'active', null],
+  ['SC-DEMO-5521-0093', 'SAMPLE Benjamin Ramos', 'Payatas', '1961-01-30', 'active', 2 * YEAR],
+  ['SC-DEMO-6630-4417', 'SAMPLE Teresita Garcia', 'Tandang Sora', '1947-05-18', 'active', null],
+  ['SC-DEMO-7740-2268', 'SAMPLE Felipe Santiago', 'Novaliches Proper', '1956-04-04', 'active', YEAR],
+  ['SC-DEMO-8850-1029', 'SAMPLE Corazon Lim', 'Holy Spirit', '1949-10-21', 'active', -30],
+  ['PWD-DEMO-1201-3344', 'SAMPLE Miguel Torres', 'Batasan Hills', '1990-09-09', 'active', 3 * YEAR],
+  ['PWD-DEMO-2210-5566', 'SAMPLE Angela Mendoza', 'Bagong Silangan', '1985-02-14', 'active', null],
+  ['PWD-DEMO-3320-7788', 'SAMPLE Ramon Aquino', 'Commonwealth', '1978-12-01', 'inactive', null],
+  ['PWD-DEMO-4430-9900', 'SAMPLE Clarissa Navarro', 'Kamuning', '2001-06-06', 'active', 5 * YEAR],
+  ['PWD-DEMO-5540-2201', 'SAMPLE Paolo Reyes', 'Payatas', '1993-04-27', 'active', -1],
 ];
+
+/** Date only (UTC midnight) of the Manila date `days` from today. */
+function manilaDateFromToday(days) {
+  return new Date(toBusinessDateOnly(new Date()).getTime() + days * DAY_MS);
+}
 
 const MUST_NOT_EXIST = 'SC-DEMO-0000-0000';
 
@@ -57,6 +71,8 @@ const TRANSACTIONS = [
   [5, 'SC-DEMO-0187-2041', 'Marisol Santos', 64000, 11429, 'twenty', ['medicine']],
   [5, 'PWD-DEMO-1201-3344', 'Ana Cruz', 80000, 4000, 'five', ['bnpc']],
   [6, 'SC-DEMO-4402-1150', 'Juan Reyes', 43000, 7679, 'twenty', ['medicine']],
+  // Before SC-DEMO-8850-1029 expired: still in that cardholder's history.
+  [45, 'SC-DEMO-8850-1029', 'Ana Cruz', 52000, 9286, 'twenty', ['medicine']],
 ];
 
 const ANNOUNCEMENTS = [
@@ -86,7 +102,7 @@ const ANNOUNCEMENTS = [
 const count = { created: 0, skipped: 0 };
 
 async function seedCardholders() {
-  for (const [idNumber, displayName, barangay, birthdate, status] of CARDHOLDERS) {
+  for (const [idNumber, displayName, barangay, birthdate, status, expiry] of CARDHOLDERS) {
     if (await Cardholder.exists({ idNumber })) {
       count.skipped += 1;
       continue;
@@ -98,6 +114,7 @@ async function seedCardholders() {
       barangay,
       birthdate: parseDateOnly(birthdate),
       status,
+      ...(expiry === null ? {} : { expiryDate: manilaDateFromToday(expiry) }),
     });
     count.created += 1;
   }

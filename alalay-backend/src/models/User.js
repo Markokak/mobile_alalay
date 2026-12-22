@@ -7,8 +7,8 @@ export const MAX_FCM_TOKENS = 5;
 const userSchema = new Schema(
   {
     cardholderId: { type: Schema.Types.ObjectId, ref: 'Cardholder', required: true },
-    // `companion` is reserved; no endpoint creates it yet.
-    role: { type: String, enum: ['cardholder', 'companion'], default: 'cardholder' },
+    // Accounts belong to cardholders only (no companion or caregiver accounts).
+    role: { type: String, enum: ['cardholder'], default: 'cardholder' },
     passwordHash: { type: String, required: true, select: false },
     status: { type: String, enum: ['active', 'disabled'], default: 'active' },
     consentAt: { type: Date, required: true },

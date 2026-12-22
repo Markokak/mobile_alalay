@@ -23,7 +23,7 @@ Shared MongoDB Atlas database for the three ALALAY clients:
 | Primary key | `_id` (ObjectId). The API returns it as `id` (string). |
 | Timestamps | Every collection has `createdAt` and `updatedAt` (Mongoose `timestamps: true`). Set both when inserting directly. |
 | Dates | Stored in UTC. The business week and the reference year are computed in **Asia/Manila (UTC+8, no DST)**. |
-| Date-only fields | `birthdate` is stored as **UTC midnight** of that date, e.g. `1955-03-14T00:00:00.000Z`. |
+| Date-only fields | `birthdate` and `expiryDate` are stored as **UTC midnight** of that date, e.g. `1955-03-14T00:00:00.000Z`. `expiryDate` is a Manila calendar date (the API also reads a value stored at Manila midnight as the same day). |
 | Money | **Integer centavos** everywhere. `totalCentavos: 125050` = ₱1,250.50. Never store floats or peso strings. |
 | Enums | Lowercase camelCase strings (`needsReview`, not `NEEDS_REVIEW`). |
 | ID numbers | Pattern (configurable, OPEN): `^(SC|PWD)-[A-Z0-9]{4}-\d{4}-\d{4}$`. Stored **uppercase**. |
@@ -49,6 +49,7 @@ The registry of Senior Citizen and PWD cards. Pre-registered by staff on the Web
 | `barangay` | String | yes | Max 80 characters. Barangay only, never a full address. Use one consistent spelling: announcement targeting compares this value exactly. |
 | `birthdate` | Date | yes | Date only, stored as UTC midnight. Used **only** to verify a claim. Never returned by the API. |
 | `status` | String enum `active` \| `inactive` | no | Default `active`. Inactive cards fail verification. |
+| `expiryDate` | Date | no | Date only (UTC midnight). The card is valid **through the end of this day, Asia/Manila**, and expired from 00:00 the next day. **Leave it out for a card with no expiry** (some PWD IDs are valid for life). An expired card fails the card check (`reason: "expired"`) and cannot get new transactions; the cardholder can still sign in and see their history. |
 | `qrPayload` | String | no | Text encoded in the card's QR code. Defaults to `idNumber`. Must contain the ID number: the Establishment App reads the first `SC-…`/`PWD-…` match from the QR and checks it. The Beneficiary App draws its QR from this value. |
 | `userId` | ObjectId → `users` | no | Absent until the cardholder claims the account. **Leave the field out; do not set it to `null`.** |
 | `claimedAt` | Date | no | Set together with `userId`. |
@@ -70,7 +71,7 @@ Beneficiary App logins. Created by the API when a cardholder claims their card.
 |---|---|---|---|
 | `_id` | ObjectId | yes | |
 | `cardholderId` | ObjectId → `cardholders` | yes | |
-| `role` | String enum `cardholder` \| `companion` | no | Default `cardholder`. `companion` is reserved; no endpoints create it yet. |
+| `role` | String enum `cardholder` | no | Default `cardholder`, the only value. There are no companion or caregiver accounts. |
 | `passwordHash` | String | yes | bcrypt. Never returned by the API. |
 | `status` | String enum `active` \| `disabled` | no | Default `active`. Disabled users cannot log in. |
 | `consentAt` | Date | yes | When the privacy notice was accepted at activation. |
@@ -150,7 +151,8 @@ One document per recorded discount. **Only created after a valid card check.**
 | `itemCategories` | [String] | no | e.g. `medicine`, `bnpc`, `food`, `general`. Vocabulary is OPEN. |
 | `receiptStatus` | String enum `ok` \| `needsReview` | yes | Forced to `needsReview` when `discountType` is `mixed`. |
 | `cashierCorrected` | Boolean | no | Default `false`. The cashier edited the values read from the photo. |
-| `flags` | [String] | no | Default `[]`. Set by the server or the Web Portal only. Known flag: `overBnpcWeeklyCap`. |
+| `flags` | [String] | no | Default `[]`. Set by the server or the Web Portal only. Known flags: `overBnpcWeeklyCap` (section 4), `unusualFrequency` (section 4b). Flags never block saving. |
+| `clientRequestId` | String | no | Lowercase UUID the Establishment App makes once per save and repeats on retries. A repeat from the same store returns the saved transaction instead of creating another. Optional until the app sends it. |
 | `receiptNumber` | String | no | Present only when the duplicate-receipt check is on. |
 | `receiptImageUrl` | String | no | API path of the photo, e.g. `/v1/transactions/ALY-26-0000042/receipt-image`. The bytes live in GridFS (see 2.9). |
 | `reviewedBy` | ObjectId → `admins` | no | Web Portal review. |
@@ -168,6 +170,7 @@ Indexes:
 | `{ cardholderId: 1, discountType: 1, createdAt: -1 }` | | weekly BNPC aggregation |
 | `{ receiptStatus: 1, createdAt: -1 }` | | Web Portal review queue |
 | `{ establishmentId: 1, receiptNumber: 1 }` | partial: `receiptNumber` exists | duplicate-receipt check |
+| `{ establishmentId: 1, clientRequestId: 1 }` | **unique**, partial: `clientRequestId` is a string | no double saving (documents without it are not indexed) |
 
 **Resolving a review (Web Portal):** set `reviewedBy`, `reviewedAt`, optional `reviewNotes`, and `receiptStatus: "ok"` in one update.
 
@@ -303,13 +306,24 @@ Result returned by the API:
 - **`mixed` receipts are not counted.** They are already `needsReview`, and their BNPC share is checked by a reviewer.
 - On save, if a `five` transaction pushes the week past the cap, the transaction **is still saved** and gets the flag `overBnpcWeeklyCap`. The cashier sees a soft warning before saving.
 
+## 4b. Unusual frequency flag (FR-08)
+
+On save, the API counts the card's transactions **at every store** in the current period, Asia/Manila. If that count, the new transaction included, is **more than** the limit, the transaction **is still saved** and gets the flag `unusualFrequency`. The flag is for Web Portal reviewers; the cardholder never sees flags.
+
+| Setting | Default | Notes |
+|---|---|---|
+| `UNUSUAL_FREQUENCY_MAX_TRANSACTIONS` | `3` | **SAMPLE value.** OSCA/PDAO will set the real one. |
+| `UNUSUAL_FREQUENCY_PERIOD` | `day` | `day` = Manila calendar day; `week` = the business week of section 4; `month` = Manila calendar month. |
+
+With the defaults, the 4th and later transactions of one card on one Manila day are flagged.
+
 ---
 
 ## 5. Beneficiary claim flow (activation)
 
 1. Staff pre-register the card in `cardholders` on the Web Portal. `userId` is absent.
 2. The Beneficiary App sends `idNumber`, `birthdate` (`YYYY-MM-DD`), `password` (min 8 characters) and `consent: true`.
-3. The API finds the cardholder by `idNumber` and requires `status: "active"` and a matching `birthdate` (date only). A wrong ID, a wrong birthdate and an inactive card all return the same `400 CLAIM_MISMATCH` ("We could not match those details."), so ID numbers cannot be probed.
+3. The API finds the cardholder by `idNumber` and requires `status: "active"` and a matching `birthdate` (date only). A wrong ID, a wrong birthdate and an inactive card all return the same `400 CLAIM_MISMATCH` ("We could not match those details."), so ID numbers cannot be probed. `expiryDate` is not checked: an expired card can still be activated and signed into.
 4. If the card is already claimed: `409 ALREADY_CLAIMED`.
 5. The API creates the `users` document, then links it with a conditional update:
    ```js
@@ -328,7 +342,7 @@ To **reset a claim** from the Web Portal (e.g. a lost account): delete the `user
 
 | Collection | Web Portal | Establishment App (via API) | Beneficiary App (via API) |
 |---|---|---|---|
-| `cardholders` | **Creates and edits** `idNumber`, `cardType`, `displayName`, `barangay`, `birthdate`, `status`, `qrPayload`. Resets claims. | Read only (card check) | Claim sets `userId`, `claimedAt` |
+| `cardholders` | **Creates and edits** `idNumber`, `cardType`, `displayName`, `barangay`, `birthdate`, `status`, `expiryDate`, `qrPayload`. Resets claims. | Read only (card check) | Claim sets `userId`, `claimedAt` |
 | `users` | May set `status: "disabled"`; deletes to reset a claim | — | Creates at claim; updates `lastLoginAt`, `fcmTokens` |
 | `establishments` | **Creates** accounts (bcrypt `passwordHash` and `pinHash`), edits details, sets `status`, resets password/PIN, may clear `failedPinAttempts`/`pinLockedUntil` | Updates `lastLoginAt`, `failedPinAttempts`, `pinLockedUntil` | — |
 | `cashiers` | Read only | **Creates, renames, soft-deletes** (PIN required) | — |
@@ -343,6 +357,8 @@ Rules for direct writes from the Web Portal:
 - Store `idNumber` and `branchCode` uppercase, `username` lowercase.
 - Hash passwords and PINs with bcrypt (cost 12). Never store them in plain text.
 - Store `birthdate` as UTC midnight.
+- Store `expiryDate` as a Date at UTC midnight of the last valid day. For a card with no expiry, leave the field out (`null` also means no expiry).
 - Keep money as integer centavos.
+- Never write `clientRequestId`; it belongs to the Establishment App.
 - Never set `cardholders.userId` to `null`; `$unset` it instead.
 - Never write a document for an invalid card check.

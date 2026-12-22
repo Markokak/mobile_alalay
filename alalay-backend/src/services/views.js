@@ -1,4 +1,6 @@
 import { maskIdNumber } from '../utils/idNumber.js';
+import { businessDateString } from '../utils/week.js';
+import { isCardExpired } from './cardValidity.js';
 
 /** Response shaping. Hashes and birthdates never leave through here. */
 
@@ -15,6 +17,11 @@ export function establishmentView(est) {
   };
 }
 
+/** Participating store as listed to cardholders: no id, username or hashes. */
+export function participatingEstablishmentView(est) {
+  return { name: est.name, branch: est.branch, businessType: est.businessType };
+}
+
 export function cashierView(cashier) {
   return { id: idOf(cashier), name: cashier.name };
 }
@@ -24,13 +31,17 @@ export function userView(user) {
 }
 
 /** Beneficiary profile. The ID number is always masked here. */
-export function cardholderProfileView(cardholder, bnpcWeek) {
+export function cardholderProfileView(cardholder, bnpcWeek, now = new Date()) {
   return {
     idNumberMasked: maskIdNumber(cardholder.idNumber),
     cardType: cardholder.cardType,
     displayName: cardholder.displayName,
     barangay: cardholder.barangay,
     status: cardholder.status,
+    // `YYYY-MM-DD` (Manila date), or null when the card has no expiry.
+    expiryDate: businessDateString(cardholder.expiryDate),
+    // True from the day after expiryDate, Asia/Manila.
+    expired: isCardExpired(cardholder.expiryDate, now),
     claimedAt: iso(cardholder.claimedAt),
     bnpcWeek,
   };

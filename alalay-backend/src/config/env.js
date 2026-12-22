@@ -25,6 +25,16 @@ export function readBool(name, fallback) {
   throw new Error(`${name} must be true or false.`);
 }
 
+/** One of `choices` (compared in lowercase). */
+export function readChoice(name, fallback, choices) {
+  const raw = readString(name).toLowerCase();
+  if (raw === '') return fallback;
+  if (!choices.includes(raw)) {
+    throw new Error(`${name} must be one of: ${choices.join(', ')}.`);
+  }
+  return raw;
+}
+
 function readTrustProxy() {
   const raw = readString('TRUST_PROXY', '0');
   if (/^\d+$/.test(raw)) return Number(raw);

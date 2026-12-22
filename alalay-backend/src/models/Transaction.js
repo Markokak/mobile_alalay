@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 const { Schema } = mongoose;
 
 export const REFERENCE_PATTERN = /^ALY-\d{2}-\d{7}$/;
+export const DISCOUNT_TYPES = ['twenty', 'five', 'mixed'];
 
 const centavos = {
   type: Number,
@@ -20,13 +21,17 @@ const transactionSchema = new Schema(
     cardType: { type: String, enum: ['sc', 'pwd'], required: true },
     totalCentavos: centavos,
     discountCentavos: centavos,
-    discountType: { type: String, enum: ['twenty', 'five', 'mixed'], required: true },
+    discountType: { type: String, enum: DISCOUNT_TYPES, required: true },
     // Vocabulary is OPEN (medicine, bnpc, food, general, ...).
     itemCategories: { type: [String], default: [] },
     receiptStatus: { type: String, enum: ['ok', 'needsReview'], required: true, default: 'ok' },
     cashierCorrected: { type: Boolean, default: false },
-    // Set by the server or the Web Portal only. Known: overBnpcWeeklyCap.
+    // Set by the server or the Web Portal only. Known: overBnpcWeeklyCap,
+    // unusualFrequency.
     flags: { type: [String], default: [] },
+    // UUID the cashier app makes once per save and repeats on retries. A
+    // repeat from the same store returns the saved transaction (see index).
+    clientRequestId: { type: String, trim: true, lowercase: true, maxlength: 36 },
     // Stored only when the duplicate-receipt check is on.
     receiptNumber: { type: String, trim: true, maxlength: 64 },
     receiptImageUrl: { type: String },
@@ -47,6 +52,11 @@ transactionSchema.index({ receiptStatus: 1, createdAt: -1 });
 transactionSchema.index(
   { establishmentId: 1, receiptNumber: 1 },
   { partialFilterExpression: { receiptNumber: { $exists: true } } },
+);
+// No double saving. Transactions without a clientRequestId are not indexed.
+transactionSchema.index(
+  { establishmentId: 1, clientRequestId: 1 },
+  { unique: true, partialFilterExpression: { clientRequestId: { $type: 'string' } } },
 );
 
 transactionSchema.pre('validate', function () {

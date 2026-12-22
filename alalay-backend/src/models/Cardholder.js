@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 import { rules } from '../config/rules.js';
 import { cardTypeFromIdNumber } from '../utils/idNumber.js';
-import { toDateOnly } from '../utils/week.js';
+import { toBusinessDateOnly, toDateOnly } from '../utils/week.js';
 
 const { Schema } = mongoose;
 
@@ -22,6 +22,9 @@ const cardholderSchema = new Schema(
     // Date only (UTC midnight). Used only to verify a claim; never returned.
     birthdate: { type: Date, required: true, select: false },
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
+    // Date only. The card is valid through the end of this day in
+    // Asia/Manila. Missing or null = no expiry (some PWD IDs are valid for life).
+    expiryDate: { type: Date },
     qrPayload: { type: String, trim: true },
     // Absent until claimed. Never set to null (see the partial index).
     userId: { type: Schema.Types.ObjectId, ref: 'User' },
@@ -47,6 +50,10 @@ cardholderSchema.pre('validate', function () {
   }
   if (this.birthdate instanceof Date && !Number.isNaN(this.birthdate.getTime())) {
     this.birthdate = toDateOnly(this.birthdate);
+  }
+  // Stored as UTC midnight of its Manila calendar date.
+  if (this.expiryDate instanceof Date && !Number.isNaN(this.expiryDate.getTime())) {
+    this.expiryDate = toBusinessDateOnly(this.expiryDate);
   }
 });
 

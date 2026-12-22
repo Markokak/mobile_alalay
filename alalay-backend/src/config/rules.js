@@ -1,4 +1,6 @@
-import { readBool, readInt, readString } from './env.js';
+import { readBool, readChoice, readInt, readString } from './env.js';
+
+export const FREQUENCY_PERIODS = ['day', 'week', 'month'];
 
 /**
  * Business rules in one place. Pending laws change these values, not code.
@@ -26,6 +28,23 @@ export const rules = Object.freeze({
   weekStartsOn: readInt('WEEK_STARTS_ON', 1, { min: 0, max: 6 }),
   /** Asia/Manila is UTC+8 with no daylight saving time. */
   businessTzOffsetMinutes: readInt('BUSINESS_TZ_OFFSET_MINUTES', 480, { min: -720, max: 840 }),
+
+  /**
+   * FR-08 unusual frequency: a transaction is saved with the flag
+   * `unusualFrequency` when the card has more than this many transactions in
+   * one period, the new one included. The flag never blocks saving.
+   * SAMPLE default (more than 3 in one Manila calendar day): OSCA/PDAO will
+   * set the real value.
+   */
+  unusualFrequencyMaxTransactions: readInt('UNUSUAL_FREQUENCY_MAX_TRANSACTIONS', 3, {
+    min: 1,
+    max: 1000,
+  }),
+  /**
+   * Period for that count, in business time (Asia/Manila): `day` (calendar
+   * day), `week` (the business week used for BNPC) or `month` (calendar month).
+   */
+  unusualFrequencyPeriod: readChoice('UNUSUAL_FREQUENCY_PERIOD', 'day', FREQUENCY_PERIODS),
 
   pinMinLength: 4,
   pinMaxLength: 6,

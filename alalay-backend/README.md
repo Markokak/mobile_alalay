@@ -87,18 +87,28 @@ Other scripts:
 
 | Script | What it does |
 |---|---|
-| `npm test` | Unit tests: ID masking and pattern, Manila week boundaries, reference year rollover, date parsing, log redaction |
+| `npm test` | Unit tests (ID masking and pattern, Manila day/week/month boundaries, card expiry, reference year, date parsing, log redaction) and route tests. Route tests run the real API against an **in-memory MongoDB** (`mongodb-memory-server`) and never connect to Atlas; the test settings override any `.env`. The first run downloads a MongoDB server binary into `node_modules/.cache`, so it needs internet once. |
 | `npm run sync-indexes` | Builds the indexes declared in the models. **Also drops indexes not declared in a model.** Run it in production, where automatic index building is off. |
 
 ### What the seed creates (all labelled SAMPLE)
 
 | Data | Details |
 |---|---|
-| 10 cardholders | Across QC barangays. `SC-DEMO-0187-2041` active (birthdate 1955-03-14), `SC-DEMO-3310-7781` inactive, `PWD-DEMO-3320-7788` inactive PWD. `SC-DEMO-0000-0000` does not exist (use it to test "not found"). |
+| 12 cardholders | Across QC barangays. `SC-DEMO-0187-2041` active (birthdate 1955-03-14), `SC-DEMO-3310-7781` inactive, `PWD-DEMO-3320-7788` inactive PWD. `SC-DEMO-0000-0000` does not exist (use it to test "not found"). Expiry dates are counted from the day the seed runs (see below). |
 | Establishment | "Botika Demo", pharmacy, username `botika.demo`, password from `SEED_ESTABLISHMENT_PASSWORD`, PIN from `SEED_ESTABLISHMENT_PIN` |
 | Cashiers | Marisol Santos, Juan Reyes, Ana Cruz |
-| 12 transactions | Last 7 days, including `five` and one `mixed` (needsReview). Only added if the store has none. |
+| 13 transactions | 12 in the last 7 days, including `five` and one `mixed` (needsReview), plus one 45 days ago for the expired card `SC-DEMO-8850-1029`. Only added if the store has none. |
 | 3 announcements | SC only; PWD only in Bagong Silangan; everyone |
+
+Sample card expiry (active cards):
+
+| State | Cards |
+|---|---|
+| Valid, with an expiry date | `SC-DEMO-0187-2041` (3 years), `SC-DEMO-5521-0093` (2 years), `SC-DEMO-7740-2268` (1 year), `PWD-DEMO-1201-3344` (3 years), `PWD-DEMO-4430-9900` (5 years) |
+| Valid, no expiry date | `SC-DEMO-4402-1150`, `SC-DEMO-6630-4417`, `PWD-DEMO-2210-5566` |
+| Expired | `SC-DEMO-8850-1029` (30 days ago; birthdate 1949-10-21), `PWD-DEMO-5540-2201` (yesterday; birthdate 1993-04-27) |
+
+The seed never updates existing documents. On a database seeded before expiry dates existed, the old sample cards keep no expiry date and only the two expired cards are added. Seed an empty database to get every state above.
 
 ---
 
@@ -120,7 +130,7 @@ Find the LAN IP with `ipconfig` (Windows) or `ipconfig getifaddr en0` (macOS). A
 
 Sessions are JWT (HS256), issuer `alalay-api`, audience `alalay-apps`, expiry `JWT_EXPIRES_IN` (default 12 h). Send `Authorization: Bearer <token>`.
 
-Token payload: `{ sub, role: 'establishment' | 'cardholder' | 'companion', establishmentId?, cardholderId?, bypass? }`.
+Token payload: `{ sub, role: 'establishment' | 'cardholder', establishmentId?, cardholderId?, bypass? }`.
 
 Login responses: `{ token, tokenType: 'Bearer', expiresAt, authMode: 'bypass' | 'password', establishment }` or `{ ..., user, cardholder }`.
 
@@ -169,9 +179,9 @@ Base path `/v1` (`API_BASE_PATH`). Money is always integer centavos. All errors 
 | `POST /establishments/:id/cashiers` | header `X-Pin-Token`; `{ name }` | `201 { cashier }` | `403 PIN_REQUIRED`/`PIN_TOKEN_INVALID`, `409 DUPLICATE_CASHIER` |
 | `PATCH /establishments/:id/cashiers/:cashierId` | header `X-Pin-Token`; `{ name }` | `200 { cashier }` | `404 CASHIER_NOT_FOUND`, `409 DUPLICATE_CASHIER` |
 | `DELETE /establishments/:id/cashiers/:cashierId` | header `X-Pin-Token` | `204` (soft delete) | `404 CASHIER_NOT_FOUND` |
-| `GET /cards/verify/:idNumber` | – | Always `200`, `Cache-Control: no-store`. Valid: `{ result: 'valid', cardholder: { idNumber, cardType, displayName, barangay, status, currentWeekBnpcDiscountCentavos, bnpcWeeklyCapCentavos } }`. Invalid: `{ result: 'invalid', reason: 'notFound' \| 'inactive' \| 'unreadable', maskedId }`. **Invalid checks are never stored or logged.** | |
-| `GET /cards/:idNumber/bnpc-usage` | – | `200 { maskedId, weekStart, weekEnd, usedCentavos, capCentavos, remainingCentavos, transactionCount }` | `404 CARD_NOT_FOUND` |
-| `POST /transactions` | `{ idNumber, cashierName, totalCentavos, discountCentavos, discountType: 'twenty'\|'five'\|'mixed', itemCategories?, cashierCorrected?, receiptStatus?, receiptNumber? }` | `201 { transaction, bnpcWeek }` | `400 VALIDATION_ERROR` (non-integer money, discount > total), `422 CARD_NOT_VALID` (nothing saved), `422 UNKNOWN_CASHIER`, `409 DUPLICATE_RECEIPT` (only when the check is on) |
+| `GET /cards/verify/:idNumber` | – | Always `200`, `Cache-Control: no-store`. Valid: `{ result: 'valid', cardholder: { idNumber, cardType, displayName, barangay, status, expiryDate, currentWeekBnpcDiscountCentavos, bnpcWeeklyCapCentavos } }` (`expiryDate` is `YYYY-MM-DD` or `null`). Invalid: `{ result: 'invalid', reason: 'notFound' \| 'inactive' \| 'expired' \| 'unreadable', maskedId }`, plus `expiryDate` when the reason is `expired`. Checked in that order. **Invalid checks are never stored or logged.** | |
+| `GET /cards/:idNumber/bnpc-usage` | – | `200 { maskedId, weekStart, weekEnd, usedCentavos, capCentavos, remainingCentavos, transactionCount }` | `404 CARD_NOT_FOUND`, `422 CARD_EXPIRED` |
+| `POST /transactions` | `{ idNumber, cashierName, totalCentavos, discountCentavos, discountType: 'twenty'\|'five'\|'mixed', itemCategories?, cashierCorrected?, receiptStatus?, receiptNumber?, clientRequestId? }` | `201 { transaction, bnpcWeek }`. A repeated `clientRequestId` from the same store: `200` with the saved transaction and the header `Idempotent-Replayed: true`. | `400 VALIDATION_ERROR` (non-integer money, discount > total, `clientRequestId` not a UUID), `422 CARD_NOT_VALID` (inactive or unknown; nothing saved), `422 CARD_EXPIRED` (nothing saved), `422 UNKNOWN_CASHIER`, `409 DUPLICATE_RECEIPT` (only when the check is on) |
 | `GET /transactions?from&to&cardType&receiptStatus&q&page&limit` | `from`/`to`: `YYYY-MM-DD` (whole Manila day) or ISO date-time; `limit` ≤ 200 (default 50) | `200 { items: [transaction], page, limit, total }`, newest first | |
 | `GET /transactions/:reference` | – | `200 { transaction }` | `404 TRANSACTION_NOT_FOUND` (also for other stores' references) |
 | `PUT /transactions/:reference/receipt-image` | multipart field `image`, JPEG or PNG, ≤ 5 MB | `200 { receiptImageUrl: '/v1/transactions/<ref>/receipt-image' }` (replaces an earlier upload) | `409 IMAGES_DISABLED`, `413 FILE_TOO_LARGE`, `415 UNSUPPORTED_IMAGE`, `400 IMAGE_REQUIRED` |
@@ -179,11 +189,13 @@ Base path `/v1` (`API_BASE_PATH`). Money is always integer centavos. All errors 
 
 Server rules on `POST /transactions`:
 
-- The card is checked again; an inactive or unknown card saves nothing.
+- **No double saving:** when `clientRequestId` (a UUID, any case) was already used by this store, the saved transaction is returned and nothing else is checked or saved. This runs first, so a retry still succeeds if the card expired or the cashier was removed after the first try. A unique index (store + `clientRequestId`) also stops two copies sent at the same moment. Optional until the Establishment App sends it; without it every request saves.
+- The card is checked again; an inactive, unknown or expired card saves nothing. A card is valid through the end of its `expiryDate`, Asia/Manila.
 - `cashierName` must be an active cashier of the store (case-insensitive); the stored name is the canonical one.
 - `cardType` comes from the cardholder, never from the client.
 - `mixed`, or a client `needsReview`, gives `needsReview`. A client cannot downgrade to `ok`.
 - A `five` transaction that pushes the cardholder's week past ₱125.00 is **saved** with the flag `overBnpcWeeklyCap`.
+- When the card has more than `UNUSUAL_FREQUENCY_MAX_TRANSACTIONS` transactions (new one included, every store) in one `UNUSUAL_FREQUENCY_PERIOD`, the transaction is **saved** with the flag `unusualFrequency`. SAMPLE default: more than 3 in one Manila day; OSCA/PDAO will set the real values. See `DATABASE_SCHEMA.md` §4b.
 - Client-sent `flags` and unknown fields are ignored.
 - `receiptNumber` is checked and stored only when `ENABLE_DUPLICATE_RECEIPT_CHECK=true`.
 
@@ -201,17 +213,21 @@ Establishment transaction shape:
 }
 ```
 
-### 5.3 Beneficiary App (role `cardholder`; `companion` may use the GET routes)
+### 5.3 Beneficiary App (role `cardholder` only)
+
+An expired card can still activate, sign in and use every route below; only the card check and saving refuse it.
 
 | Method and path | Request | Success | Errors |
 |---|---|---|---|
 | `POST /auth/claim` | `{ idNumber, birthdate: 'YYYY-MM-DD', password (8+), consent: true }` | `201 { token, tokenType, expiresAt, authMode, user: { id, role }, cardholder }` | `400 CLAIM_MISMATCH` (wrong ID, wrong birthdate or inactive card: same answer), `409 ALREADY_CLAIMED`, `400 VALIDATION_ERROR` |
 | `POST /auth/beneficiary/login` | `{ idNumber, password }` | `200`, same shape | `401 INVALID_CREDENTIALS`, `401 ACCOUNT_DISABLED` |
-| `GET /beneficiary/profile` | – | `200 { role, cardholder: { idNumberMasked, cardType, displayName, barangay, status, claimedAt, bnpcWeek } }` | |
+| `GET /beneficiary/profile` | – | `200 { role, cardholder: { idNumberMasked, cardType, displayName, barangay, status, expiryDate, expired, claimedAt, bnpcWeek } }`. `expiryDate` is `YYYY-MM-DD` (Manila date) or `null` (no expiry); `expired` is `true` from the day after `expiryDate`. Claim and login return the same `cardholder`. | |
 | `GET /beneficiary/card-qr` | – | `200 { qrPayload }`, `Cache-Control: no-store`. Text for the holder's own QR code: the ID number unless the registry set another `qrPayload`. | |
 | `GET /beneficiary/bnpc-usage` | – | `200 { weekStart, weekEnd, usedCentavos, capCentavos, remainingCentavos, transactionCount }` | |
-| `GET /beneficiary/transactions?from&to&page&limit` | `limit` ≤ 100 (default 20) | `200 { items: [{ id, reference, createdAt, cardType, establishment: { name, branch, businessType }, totalCentavos, discountCentavos, discountType, itemCategories, receiptStatus }], page, limit, total }` (no cashier name, no flags) | |
-| `POST /beneficiary/devices` | `{ fcmToken }` | `204` (keeps the 5 most recent) | role `cardholder` only |
+| `GET /beneficiary/transactions?from&to&discountType&businessType&page&limit` | `discountType`: `twenty`\|`five`\|`mixed`; `businessType` (of the store): `pharmacy`\|`grocery`\|`restaurant`\|`other`; `limit` ≤ 100 (default 20) | `200 { items: [{ id, reference, createdAt, cardType, establishment: { name, branch, businessType }, totalCentavos, discountCentavos, discountType, itemCategories, receiptStatus }], page, limit, total }` (no cashier name, no flags) | `400 VALIDATION_ERROR` |
+| `GET /beneficiary/savings-summary?from&to` | `from`/`to` as for transactions; both optional | `200 { totalDiscountCentavos, transactionCount, byDiscountType: { twenty, five, mixed } }`, each type `{ discountCentavos, transactionCount }` (zeros when none). Own transactions only; receipts waiting for review count. | `400 VALIDATION_ERROR` |
+| `GET /beneficiary/establishments?q&businessType&page&limit` | `q`: part of the store name, any case (max 100); `limit` ≤ 100 (default 20) | `200 { items: [{ name, branch, businessType }], page, limit, total }`. Active stores only, sorted by name. Never ids, usernames or hashes. | `400 VALIDATION_ERROR` |
+| `POST /beneficiary/devices` | `{ fcmToken }` | `204` (keeps the 5 most recent) | |
 | `GET /announcements?page&limit` | `limit` ≤ 50 (default 20) | `200 { items: [{ id, title, body, targetCardType, barangay, source, createdAt }], page, limit, total }`, only those for the cardholder's card type and barangay | |
 
 ### 5.4 Errors used everywhere
@@ -246,6 +262,8 @@ Establishment transaction shape:
 
 Not offered by the API, so not in the app: same-day correction of a saved transaction.
 
+Offered by the API but not used by the app yet: `clientRequestId` on `POST /transactions`, and the card check reason `expired` (the app currently shows any unknown reason as "No registered card") with `422 CARD_EXPIRED` on save (shown with the server's message).
+
 ---
 
 ## 6b. Beneficiary App (Flutter) mapping
@@ -259,6 +277,8 @@ Not offered by the API, so not in the app: same-day correction of a saved transa
 | `ProfileRepository.bnpcUsage` | `GET /beneficiary/bnpc-usage` | Cap and week come from the server; the app does not compute usage. |
 | `TransactionsRepository` | `GET /beneficiary/transactions` | Pages of 20, `from`/`to` as Manila dates. |
 | `AnnouncementsRepository` | `GET /announcements` | Pages of 20. |
+
+Offered by the API but not used by the app yet: `expiryDate` and `expired` in the profile, `GET /beneficiary/savings-summary`, `GET /beneficiary/establishments`, and the `discountType` / `businessType` history filters.
 
 ---
 
@@ -278,7 +298,8 @@ Not offered by the API, so not in the app: same-day correction of a saved transa
 - [ ] `ALLOW_BYPASS_AUTH=false` (the server will not start otherwise)
 - [ ] A fresh `JWT_SECRET` for production, never reused from development
 - [ ] `TRUST_PROXY=1` when behind a proxy or platform load balancer (Render, Railway, Nginx)
-- [ ] `npm run sync-indexes` against the production database
+- [ ] `npm run sync-indexes` against the production database (also after updates that add indexes, such as the unique `clientRequestId` index)
+- [ ] `UNUSUAL_FREQUENCY_MAX_TRANSACTIONS` and `UNUSUAL_FREQUENCY_PERIOD` set to the values OSCA/PDAO approve (the defaults are samples)
 - [ ] HTTPS only (terminate TLS at the platform or proxy)
 - [ ] Web Portal origin in `CORS_ORIGINS`
 - [ ] Atlas Network Access limited to the host's outbound IPs

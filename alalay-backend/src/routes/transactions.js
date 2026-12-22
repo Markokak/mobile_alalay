@@ -10,13 +10,16 @@ import { validate } from '../middleware/validate.js';
 import {
   Cardholder,
   Cashier,
+  DISCOUNT_TYPES,
   REFERENCE_PATTERN,
   Transaction,
   cashierNameKey,
 } from '../models/index.js';
 import { exceedsWeeklyCap, weeklyBnpcUsage } from '../services/bnpcUsage.js';
+import { cardState } from '../services/cardValidity.js';
 import { detectImageType, openReceiptImage, saveReceiptImage } from '../services/receiptImages.js';
 import { nextReference } from '../services/reference.js';
+import { isUnusualFrequency } from '../services/unusualFrequency.js';
 import { establishmentTransactionView } from '../services/views.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { HttpError, badRequest, conflict, notFound, unprocessable } from '../utils/httpError.js';
@@ -34,11 +37,14 @@ const createBody = z
     cashierName: z.string().trim().min(1).max(60),
     totalCentavos: centavos,
     discountCentavos: centavos,
-    discountType: z.enum(['twenty', 'five', 'mixed']),
+    discountType: z.enum(DISCOUNT_TYPES),
     itemCategories: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
     cashierCorrected: z.boolean().default(false),
     receiptStatus: z.enum(['ok', 'needsReview']).optional(),
     receiptNumber: z.string().trim().min(1).max(64).optional(),
+    // Optional until the cashier app sends it: one new UUID per save,
+    // repeated unchanged on retries of that save.
+    clientRequestId: z.uuid().optional(),
   })
   .refine((b) => b.discountCentavos <= b.totalCentavos, {
     message: 'discountCentavos cannot be more than totalCentavos.',
@@ -64,14 +70,37 @@ const establishmentOnly = requireAuth('establishment');
 // Create
 // ---------------------------------------------------------------------------
 
+const isClientRequestClash = (err) =>
+  err?.code === 11000 && Object.hasOwn(err.keyPattern ?? {}, 'clientRequestId');
+
+/** A repeat of a save that already went through: 200 with the saved transaction. */
+async function sendAlreadySaved(res, tx) {
+  const bnpcWeek = await weeklyBnpcUsage(tx.cardholderId);
+  await tx.populate('cardholderId', CARDHOLDER_FIELDS);
+  res.set('Idempotent-Replayed', 'true');
+  res.status(200).json({ transaction: establishmentTransactionView(tx), bnpcWeek });
+}
+
 router.post('/', establishmentOnly, validate({ body: createBody }), async (req, res) => {
   const body = req.valid.body;
   const establishmentId = req.auth.establishmentId;
+  const clientRequestId = body.clientRequestId?.toLowerCase();
+
+  // Checked first: if the first try was saved, a retry gets that transaction
+  // back even when the card or the cashier list changed in between.
+  if (clientRequestId) {
+    const saved = await Transaction.findOne({ establishmentId, clientRequestId });
+    if (saved) return sendAlreadySaved(res, saved);
+  }
 
   // Re-check the card: only valid cards produce transactions.
   const idNumber = normalizeIdNumber(body.idNumber);
   const cardholder = isValidIdNumber(idNumber) ? await Cardholder.findOne({ idNumber }) : null;
-  if (!cardholder || cardholder.status !== 'active') {
+  const state = cardState(cardholder);
+  if (state === 'expired') {
+    throw unprocessable('CARD_EXPIRED', 'The card has expired. Nothing was saved.');
+  }
+  if (state !== 'valid') {
     throw unprocessable('CARD_NOT_VALID', 'The card is not valid. Nothing was saved.');
   }
 
@@ -96,6 +125,7 @@ router.post('/', establishmentOnly, validate({ body: createBody }), async (req, 
     }
   }
 
+  // Flags are for the Web Portal reviewers. They never block saving.
   const flags = [];
   if (body.discountType === 'five') {
     const before = await weeklyBnpcUsage(cardholder._id);
@@ -103,22 +133,34 @@ router.post('/', establishmentOnly, validate({ body: createBody }), async (req, 
       flags.push('overBnpcWeeklyCap');
     }
   }
+  if (await isUnusualFrequency(cardholder._id)) flags.push('unusualFrequency');
 
-  const tx = await Transaction.create({
-    reference: await nextReference(),
-    cardholderId: cardholder._id,
-    establishmentId,
-    cashierName: cashier.name,
-    cardType: cardholder.cardType,
-    totalCentavos: body.totalCentavos,
-    discountCentavos: body.discountCentavos,
-    discountType: body.discountType,
-    itemCategories: body.itemCategories,
-    receiptStatus,
-    cashierCorrected: body.cashierCorrected,
-    flags,
-    ...(receiptNumber ? { receiptNumber } : {}),
-  });
+  let tx;
+  try {
+    tx = await Transaction.create({
+      reference: await nextReference(),
+      cardholderId: cardholder._id,
+      establishmentId,
+      cashierName: cashier.name,
+      cardType: cardholder.cardType,
+      totalCentavos: body.totalCentavos,
+      discountCentavos: body.discountCentavos,
+      discountType: body.discountType,
+      itemCategories: body.itemCategories,
+      receiptStatus,
+      cashierCorrected: body.cashierCorrected,
+      flags,
+      ...(receiptNumber ? { receiptNumber } : {}),
+      ...(clientRequestId ? { clientRequestId } : {}),
+    });
+  } catch (err) {
+    // Two copies of the same save arrived together: the unique index let one in.
+    if (clientRequestId && isClientRequestClash(err)) {
+      const saved = await Transaction.findOne({ establishmentId, clientRequestId });
+      if (saved) return sendAlreadySaved(res, saved);
+    }
+    throw err;
+  }
 
   tx.cardholderId = cardholder; // for the view
   res.status(201).json({
@@ -215,7 +257,7 @@ router.put(
 
 router.get(
   '/:reference/receipt-image',
-  requireAuth('establishment', 'cardholder', 'companion'),
+  requireAuth('establishment', 'cardholder'),
   validate({ params: referenceParams }),
   async (req, res) => {
     const owner =
