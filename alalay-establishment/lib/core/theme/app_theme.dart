@@ -1,95 +1,195 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
+import 'app_palette.dart';
 import 'app_text_styles.dart';
 
+/// Material theme built from an [AppPalette], the same shapes as the
+/// Beneficiary App: white cards with a thin border, filled primary buttons
+/// and white buttons with a primary border.
 abstract final class AppTheme {
-  static ThemeData light() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      primary: AppColors.primary,
-      surface: AppColors.background,
-      error: AppColors.errorForeground,
+  static ThemeData build([AppPalette p = AppPalette.standard]) {
+    final scheme = ColorScheme(
+      brightness: Brightness.light,
+      primary: p.primary,
+      onPrimary: p.onPrimary,
+      secondary: p.primary,
+      onSecondary: p.onPrimary,
+      error: p.error,
+      onError: Colors.white,
+      surface: p.card,
+      onSurface: p.text,
+      onSurfaceVariant: p.textSecondary,
+      outline: p.border,
+      outlineVariant: p.border,
+      surfaceContainerLowest: p.card,
+      surfaceContainerLow: p.card,
+      surfaceContainer: p.card,
+      surfaceContainerHigh: p.card,
+      surfaceContainerHighest: p.tint,
+      primaryContainer: p.tint,
+      onPrimaryContainer: p.primary,
     );
 
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppDimens.radiusInput),
-      borderSide: const BorderSide(color: AppColors.border),
+      borderSide: p.borderSide,
     );
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppDimens.radiusButton),
+    );
+    const buttonPadding = EdgeInsets.symmetric(horizontal: 20, vertical: 14);
+    const buttonMinimumSize = Size(64, AppDimens.buttonHeight);
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: AppTextStyles.bodyFont,
+      fontFamilyFallback: const [AppTextStyles.headingFont],
       colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.background,
-      textTheme: GoogleFonts.montserratTextTheme().apply(
-        bodyColor: AppColors.text,
-        displayColor: AppColors.text,
-      ),
+      extensions: [p],
+      scaffoldBackgroundColor: p.background,
+      canvasColor: p.background,
       materialTapTargetSize: MaterialTapTargetSize.padded,
-      inputDecorationTheme: InputDecorationTheme(
+      visualDensity: VisualDensity.standard,
+      textTheme: TextTheme(
+        displaySmall: AppTextStyles.display.copyWith(color: p.text),
+        headlineSmall: AppTextStyles.headline.copyWith(color: p.text),
+        titleLarge: AppTextStyles.title.copyWith(color: p.text),
+        titleMedium: AppTextStyles.subtitle.copyWith(color: p.text),
+        titleSmall: AppTextStyles.bodyStrong.copyWith(color: p.text),
+        bodyLarge: AppTextStyles.body.copyWith(color: p.text),
+        bodyMedium: AppTextStyles.body.copyWith(color: p.text),
+        bodySmall: AppTextStyles.caption.copyWith(color: p.textSecondary),
+        labelLarge: AppTextStyles.button.copyWith(color: p.primary),
+        labelMedium: AppTextStyles.label.copyWith(color: p.text),
+        labelSmall: AppTextStyles.label.copyWith(color: p.text),
+      ),
+      iconTheme: IconThemeData(color: p.text, size: 24),
+      inputDecorationTheme: InputDecorationThemeData(
         filled: true,
-        fillColor: AppColors.background,
+        fillColor: p.card,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
+          horizontal: 16,
+          vertical: 16,
         ),
         border: inputBorder,
         enabledBorder: inputBorder,
-        focusedBorder: inputBorder.copyWith(
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
-        ),
-        errorBorder: inputBorder.copyWith(
-          borderSide: const BorderSide(color: AppColors.errorForeground),
-        ),
-        focusedErrorBorder: inputBorder.copyWith(
-          borderSide: const BorderSide(
-            color: AppColors.errorForeground,
-            width: 2,
+        disabledBorder: inputBorder.copyWith(
+          borderSide: p.borderSide.copyWith(
+            color: p.border.withValues(alpha: 0.5),
           ),
         ),
-        labelStyle: AppTextStyles.muted,
-        hintStyle: AppTextStyles.muted,
-        errorStyle: AppTextStyles.body.copyWith(
-          color: AppColors.errorForeground,
-          fontSize: 13,
+        focusedBorder: inputBorder.copyWith(
+          borderSide: BorderSide(color: p.primary, width: 2.5),
         ),
-        errorMaxLines: 3,
+        errorBorder: inputBorder.copyWith(
+          borderSide: BorderSide(color: p.error, width: p.borderWidth + 0.5),
+        ),
+        focusedErrorBorder: inputBorder.copyWith(
+          borderSide: BorderSide(color: p.error, width: 2.5),
+        ),
+        labelStyle: AppTextStyles.body.copyWith(color: p.textSecondary),
+        floatingLabelStyle: AppTextStyles.label.copyWith(color: p.primary),
+        hintStyle: AppTextStyles.body.copyWith(color: p.textSecondary),
+        helperStyle: AppTextStyles.caption.copyWith(color: p.textSecondary),
+        helperMaxLines: 3,
+        errorStyle: AppTextStyles.caption.copyWith(
+          color: p.error,
+          fontWeight: FontWeight.w700,
+        ),
+        errorMaxLines: 4,
+        prefixIconColor: p.textSecondary,
+        suffixIconColor: p.textSecondary,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: p.primary,
+          foregroundColor: p.onPrimary,
+          disabledBackgroundColor: p.primary.withValues(alpha: 0.45),
+          disabledForegroundColor: p.onPrimary,
+          minimumSize: buttonMinimumSize,
+          padding: buttonPadding,
+          shape: buttonShape,
+          textStyle: AppTextStyles.button,
+          elevation: 0,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: p.card,
+          foregroundColor: p.primary,
+          disabledForegroundColor: p.textSecondary,
+          side: BorderSide(color: p.primary, width: 1.5),
+          minimumSize: buttonMinimumSize,
+          padding: buttonPadding,
+          shape: buttonShape,
+          textStyle: AppTextStyles.button,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: p.primary,
+          minimumSize: const Size(
+            AppDimens.minTapTarget,
+            AppDimens.minTapTarget,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          textStyle: AppTextStyles.button.copyWith(fontSize: 16),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          foregroundColor: p.text,
+          minimumSize: const Size(
+            AppDimens.minTapTarget,
+            AppDimens.minTapTarget,
+          ),
+        ),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? p.primary : p.card,
+        ),
+        checkColor: WidgetStatePropertyAll(p.onPrimary),
+        side: BorderSide(color: p.border, width: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: p.primary),
+      dividerTheme: DividerThemeData(
+        color: p.border,
+        thickness: p.borderWidth,
+        space: 1,
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.background,
+        backgroundColor: p.card,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppDimens.radiusCard),
         ),
-        titleTextStyle: AppTextStyles.subtitle,
-        contentTextStyle: AppTextStyles.body,
+        titleTextStyle: AppTextStyles.title.copyWith(color: p.primary),
+        contentTextStyle: AppTextStyles.body.copyWith(color: p.text),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.background,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: p.card,
+        surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        shape: RoundedRectangleBorder(
+        dragHandleColor: p.border,
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.text,
+        backgroundColor: p.text,
         contentTextStyle: AppTextStyles.body.copyWith(color: Colors.white),
       ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          minimumSize: const Size(
-            AppDimens.minTapTarget,
-            AppDimens.minTapTarget,
-          ),
-          textStyle: AppTextStyles.bodyStrong,
-        ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: p.card,
+        surfaceTintColor: Colors.transparent,
+        headerBackgroundColor: p.primary,
+        headerForegroundColor: p.onPrimary,
       ),
-      checkboxTheme: CheckboxThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-      ),
-      dividerTheme: const DividerThemeData(color: AppColors.border, space: 1),
     );
   }
 }

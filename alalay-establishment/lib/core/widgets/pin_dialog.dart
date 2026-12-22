@@ -6,10 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/cashier/data/establishment_repository.dart';
+import '../../l10n/l10n.dart';
 import '../config/app_config.dart';
 import '../network/api_exception.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
+import 'outlined_app_button.dart';
+import 'primary_button.dart';
 
 /// Asks for the establishment PIN. Resolves to true when the server accepts
 /// it; the server's PIN token is then held by [pinUnlockProvider]. The server
@@ -65,6 +68,7 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
   }
 
   Future<void> _submit() async {
+    final l10n = context.l10n;
     final lockout = ref.read(pinLockoutProvider);
     if (lockout.isLocked || _busy) return;
 
@@ -72,8 +76,10 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
     if (pin.length < AppConfig.pinMinLength ||
         pin.length > AppConfig.pinMaxLength) {
       setState(
-        () => _error =
-            'Enter ${AppConfig.pinMinLength} to ${AppConfig.pinMaxLength} digits.',
+        () => _error = l10n.pinLengthError(
+          AppConfig.pinMinLength,
+          AppConfig.pinMaxLength,
+        ),
       );
       return;
     }
@@ -98,9 +104,8 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
           _controller.clear();
           setState(
             () => _error = attemptsRemaining == null
-                ? 'Wrong PIN.'
-                : 'Wrong PIN. $attemptsRemaining '
-                      '${attemptsRemaining == 1 ? 'try' : 'tries'} left.',
+                ? l10n.pinWrong
+                : l10n.pinWrongTriesLeft(attemptsRemaining),
           );
         case PinLocked(:final retryAfter):
           await lockout.lockFor(retryAfter);
@@ -110,7 +115,7 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
       }
     } on ApiException catch (e) {
       // Connection problems do not count as wrong tries.
-      if (mounted) setState(() => _error = e.userMessage);
+      if (mounted) setState(() => _error = l10n.apiError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -118,16 +123,22 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = context.palette;
     final lockout = ref.watch(pinLockoutProvider);
     final locked = lockout.isLocked;
     final seconds = lockout.remaining.inSeconds + 1;
+    final message = locked ? l10n.pinLocked(seconds) : _error;
 
     return AlertDialog(
-      title: const Text('Enter establishment PIN'),
+      title: Text(l10n.pinTitle),
+      scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(l10n.pinBody),
+          const SizedBox(height: 16),
           TextField(
             controller: _controller,
             autofocus: true,
@@ -138,48 +149,48 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
             maxLength: AppConfig.pinMaxLength,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             style: AppTextStyles.subtitle.copyWith(letterSpacing: 8),
-            decoration: const InputDecoration(
-              labelText: 'PIN',
+            decoration: InputDecoration(
+              labelText: l10n.pinLabel,
               counterText: '',
-              prefixIcon: Icon(Icons.pin_outlined, semanticLabel: 'PIN'),
+              prefixIcon: const Icon(Icons.pin_outlined),
             ),
             onSubmitted: (_) => _submit(),
           ),
-          if (locked) ...[
+          if (message != null) ...[
             const SizedBox(height: 12),
-            Text(
-              'Too many wrong tries. Try again in $seconds s.',
-              style: AppTextStyles.body.copyWith(
-                color: AppColors.errorForeground,
-              ),
-            ),
-          ] else if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              _error!,
-              style: AppTextStyles.body.copyWith(
-                color: AppColors.errorForeground,
+            Semantics(
+              liveRegion: true,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.error_outline, color: palette.error),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      message,
+                      style: AppTextStyles.bodyStrong.copyWith(
+                        color: palette.error,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
+          const SizedBox(height: 20),
+          PrimaryButton(
+            label: l10n.confirm,
+            loading: _busy,
+            loadingLabel: l10n.pinChecking,
+            onPressed: locked ? null : _submit,
+          ),
+          const SizedBox(height: 10),
+          OutlinedAppButton(
+            label: l10n.cancel,
+            onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: locked || _busy ? null : _submit,
-          child: _busy
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Confirm'),
-        ),
-      ],
     );
   }
 }

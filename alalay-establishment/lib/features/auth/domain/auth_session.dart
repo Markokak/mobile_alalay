@@ -1,17 +1,10 @@
+/// The store's business type, the same values as the backend
+/// `BUSINESS_TYPES`. Words for each live in the language files.
 enum BusinessType {
   pharmacy,
   grocery,
   restaurant,
-  retail,
   other;
-
-  String get label => switch (this) {
-    BusinessType.pharmacy => 'Pharmacy',
-    BusinessType.grocery => 'Grocery',
-    BusinessType.restaurant => 'Restaurant',
-    BusinessType.retail => 'Retail',
-    BusinessType.other => 'Not set',
-  };
 
   static BusinessType fromJson(Object? value) {
     final v = value?.toString().toLowerCase().trim();

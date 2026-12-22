@@ -1,0 +1,8 @@
+# Flutter localization (`flutter gen-l10n`, also run by `flutter pub get`).
+# English is the template; Filipino strings that a person still needs to
+# check are listed in lib/l10n/FILIPINO_REVIEW.md.
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false

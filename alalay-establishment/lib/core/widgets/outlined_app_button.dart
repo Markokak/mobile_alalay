@@ -1,24 +1,27 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
+import 'primary_button.dart';
 
+/// Full-width white button with a primary border (style from the theme).
+/// [color] changes the text and border, e.g. red for Log out.
 class OutlinedAppButton extends StatelessWidget {
   const OutlinedAppButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.icon,
-    this.color = AppColors.primary,
+    this.color,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final c = color;
     return ConstrainedBox(
       constraints: const BoxConstraints(
         minHeight: AppDimens.buttonHeight,
@@ -26,25 +29,13 @@ class OutlinedAppButton extends StatelessWidget {
       ),
       child: OutlinedButton(
         onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: color,
-          side: BorderSide(color: color, width: 1.5),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDimens.radiusButton),
-          ),
-          textStyle: AppTextStyles.button,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 20),
-              const SizedBox(width: 8),
-            ],
-            Flexible(child: Text(label, textAlign: TextAlign.center)),
-          ],
-        ),
+        style: c == null
+            ? null
+            : OutlinedButton.styleFrom(
+                foregroundColor: c,
+                side: BorderSide(color: c, width: 1.5),
+              ),
+        child: ButtonContent(label: label, icon: icon),
       ),
     );
   }

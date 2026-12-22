@@ -51,28 +51,8 @@ class ApiException implements Exception {
   bool get isConnectivity =>
       type == ApiErrorType.network || type == ApiErrorType.timeout;
 
-  /// Text safe to show a cashier.
-  String get userMessage => switch (type) {
-    ApiErrorType.network =>
-      'Could not reach ALALAY. Check the internet connection and try again.',
-    ApiErrorType.timeout => 'ALALAY took too long to answer. Try again.',
-    ApiErrorType.unauthorized =>
-      endsSession
-          ? 'Your session has ended. Sign in again.'
-          : message ?? 'The details were not accepted.',
-    ApiErrorType.forbidden =>
-      message ?? 'This account is not allowed to do that.',
-    ApiErrorType.notFound => message ?? 'The record was not found.',
-    ApiErrorType.locked =>
-      message ?? 'Too many wrong tries. Wait and try again.',
-    ApiErrorType.rateLimited =>
-      'Too many requests. Wait a moment and try again.',
-    ApiErrorType.conflict => message ?? 'This record already exists.',
-    ApiErrorType.validation => message ?? 'Some values were not accepted.',
-    ApiErrorType.server => 'ALALAY had a problem. Try again in a moment.',
-    ApiErrorType.cancelled => 'The request was cancelled.',
-    ApiErrorType.unknown => 'Something went wrong. Try again.',
-  };
+  // Words shown for an error come from the language files
+  // (`AppLabels.apiError`); server messages are English and never shown.
 
   factory ApiException.fromDio(DioException e) {
     switch (e.type) {

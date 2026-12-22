@@ -4,7 +4,7 @@ import '../config/app_config.dart';
 ///
 /// Keeps the card prefix (`SC` / `PWD`), the separators and the last
 /// [AppConfig.maskVisibleDigits] characters; everything else becomes `*`.
-/// `SC-QC01-0187-2041` → `SC-****-****-*041`.
+/// `SC-XXXX-0000-1234` → `SC-****-****-*234`.
 abstract final class IdMasker {
   static final RegExp _prefix = RegExp(r'^(SC|PWD)(?=[-\s])');
   static final RegExp _separator = RegExp(r'[-\s]');
