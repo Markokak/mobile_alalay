@@ -59,7 +59,7 @@ void main() {
       );
       await SettingsRepository(storage).save(chosen);
       final api = ApiClient(Dio(BaseOptions(baseUrl: 'http://api.test/v1')));
-      await AuthRepository(api, storage).clear();
+      await AuthRepository(api, storage).signOut();
       expect(SettingsRepository(storage).load(), chosen);
     });
   });

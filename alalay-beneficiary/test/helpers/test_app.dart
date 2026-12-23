@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:alalay_beneficiary/app.dart';
 import 'package:alalay_beneficiary/core/network/api_client.dart';
+import 'package:alalay_beneficiary/core/network/api_exception.dart';
+import 'package:alalay_beneficiary/core/network/auth_interceptor.dart';
 import 'package:alalay_beneficiary/core/router/app_router.dart';
 import 'package:alalay_beneficiary/core/storage/local_storage_service.dart';
 import 'package:alalay_beneficiary/features/auth/data/auth_repository.dart';
+import 'package:alalay_beneficiary/features/auth/data/qr_scanner_service.dart';
 import 'package:alalay_beneficiary/features/auth/domain/beneficiary_session.dart';
 import 'package:alalay_beneficiary/features/settings/data/settings_repository.dart';
 import 'package:alalay_beneficiary/features/settings/domain/app_settings.dart';
@@ -20,8 +24,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fixtures.dart';
 
 /// Answers each API path with sample JSON from fixtures.dart. Tests change
-/// [routes] to send other answers: JSON (sent as 200), a [ResponseBody], or
-/// [offline] for no connection. Test-only.
+/// [routes] to send other answers: JSON (sent as 200), a [ResponseBody], a
+/// future of one, or [offline] for no connection. Test-only.
 class FakeBackend {
   FakeBackend() {
     adapter = FakeAdapter(_handle);
@@ -30,6 +34,9 @@ class FakeBackend {
   late final FakeAdapter adapter;
 
   final Map<String, Object Function(RequestOptions)> routes = {
+    '/auth/activation/check': (_) => noContent(),
+    '/auth/activation': (_) => jsonBody(201, activationJson()),
+    '/beneficiary/pin': (_) => noContent(),
     '/beneficiary/profile': (_) => {
       'role': 'cardholder',
       'cardholder': profileJson(expiryDate: '2030-12-31'),
@@ -60,15 +67,18 @@ class FakeBackend {
     ]),
   };
 
-  ResponseBody _handle(RequestOptions options) {
+  FutureOr<ResponseBody> _handle(RequestOptions options) {
     final route = routes[options.path];
     if (route == null) {
       return jsonBody(404, {
         'error': {'code': 'NOT_FOUND', 'message': 'Not found'},
       });
     }
-    final answer = route(options);
-    return answer is ResponseBody ? answer : jsonBody(200, answer);
+    return switch (route(options)) {
+      final ResponseBody answer => answer,
+      final Future<ResponseBody> answer => answer,
+      final json => jsonBody(200, json),
+    };
   }
 
   List<RequestOptions> requestsTo(String path) => [
@@ -76,15 +86,102 @@ class FakeBackend {
       if (r.path == path) r,
   ];
 
-  /// No timeouts and no retry interceptor, so no timers outlive a test.
-  ApiClient get client => ApiClient(
+  /// The paths asked for so far, in order.
+  List<String> get paths => [for (final r in adapter.requests) r.path];
+
+  /// Signs out and asks for the PIN like the real client, but without
+  /// timeouts and retries, so no timers outlive a test.
+  ApiClient client(
+    LocalStorageService storage,
+    void Function(ApiException) onAuthError,
+  ) => ApiClient(
     Dio(BaseOptions(baseUrl: 'http://api.test/v1'))
-      ..httpClientAdapter = adapter,
+      ..httpClientAdapter = adapter
+      ..interceptors.add(
+        AuthInterceptor(storage: storage, onAuthError: onAuthError),
+      ),
   );
 }
 
-AuthSession sampleSession() =>
-    AuthSession.fromLogin(LoginResponse.fromJson(loginJson()));
+/// A scanner without a camera; [scan] plays the text of a QR code. Like the
+/// real one, it reads nothing while it is stopped. Test-only.
+class FakeScanner implements QrScannerService {
+  FakeScanner({this.failure});
+
+  /// Why the camera cannot start, or null when it can.
+  CameraFailure? failure;
+  bool running = false;
+  int starts = 0;
+
+  final _detections = StreamController<String>.broadcast();
+
+  void scan(String text) {
+    if (running) _detections.add(text);
+  }
+
+  @override
+  Stream<String> get detections => _detections.stream;
+
+  @override
+  Widget buildPreview() => const SizedBox.expand();
+
+  @override
+  Future<CameraFailure?> start() async {
+    if (running) return null;
+    starts++;
+    running = failure == null;
+    return failure;
+  }
+
+  @override
+  Future<void> stop() async => running = false;
+
+  @override
+  Future<void> toggleTorch() async {}
+
+  @override
+  Future<void> dispose() async => running = false;
+}
+
+/// The scanner of the app under test.
+FakeScanner scannerOf(ProviderContainer container) =>
+    container.read(qrScannerFactoryProvider)() as FakeScanner;
+
+/// A sample card number, as in the QR code of a printed mock card.
+const sampleCard = 'SC-DEMO-0187-2041';
+const samplePin = '482915';
+
+/// Signed in, but the PIN must be entered first.
+final pinDueSession = AuthSession(pinDueAt: DateTime.utc(2026));
+
+/// Activation up to the consent page: opens the scanner and scans [text].
+Future<void> scanCard(
+  WidgetTester tester,
+  ProviderContainer container, [
+  String text = sampleCard,
+]) async {
+  if (locationOf(container) != '/activate') {
+    unawaited(routerOf(container).push('/activate'));
+    await settle(tester);
+  }
+  scannerOf(container).scan(text);
+  await settle(tester);
+}
+
+/// Activation up to the PIN page.
+Future<void> acceptConsent(WidgetTester tester) async {
+  await tapOn(tester, find.byType(Checkbox));
+  await tapOn(tester, find.byType(FilledButton));
+}
+
+/// Types [pin] in the first box, and [again] in the second if there is one.
+Future<void> typePin(WidgetTester tester, String pin, [String? again]) async {
+  await tester.enterText(find.byType(TextField).first, pin);
+  if (again != null) {
+    await tester.enterText(find.byType(TextField).last, again);
+  }
+  await settle(tester, frames: 3);
+}
 
 var _fontsLoaded = false;
 
@@ -115,7 +212,8 @@ Future<void> _loadAppFonts(WidgetTester tester) async {
 /// [systemTextScale] is the phone's own text size; the app multiplies it by
 /// the text size in [settings] and caps the result at
 /// `AppConfig.maxTextScale`. [appFonts] draws text with the app's own font,
-/// also in the tests after it.
+/// also in the tests after it. [session] says when the signed-in cardholder
+/// must enter the PIN again; [signedOut] is why a phone was signed out.
 Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
   FakeBackend? backend,
@@ -123,6 +221,9 @@ Future<ProviderContainer> pumpApp(
   double systemTextScale = 1.0,
   Size size = const Size(360, 780),
   bool signedIn = true,
+  AuthSession? session,
+  SignedOutReason? signedOut,
+  FakeScanner? scanner,
   bool appFonts = false,
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -131,6 +232,12 @@ Future<ProviderContainer> pumpApp(
     await SharedPreferences.getInstance(),
     const FlutterSecureStorage(),
   );
+  if (signedIn) await storage.writeSessionToken('header.payload.signature');
+  if (signedOut != null) {
+    await storage.setString('auth.signedOut', signedOut.name);
+  }
+  final api = backend ?? FakeBackend();
+  final camera = scanner ?? FakeScanner();
 
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
@@ -145,9 +252,15 @@ Future<ProviderContainer> pumpApp(
     retry: (_, _) => null,
     overrides: [
       localStorageProvider.overrideWithValue(storage),
-      apiClientProvider.overrideWithValue((backend ?? FakeBackend()).client),
+      apiClientProvider.overrideWith(
+        (ref) => api.client(
+          storage,
+          (e) => ref.read(authSessionProvider.notifier).handleAuthError(e),
+        ),
+      ),
+      qrScannerFactoryProvider.overrideWithValue(() => camera),
       initialSessionProvider.overrideWithValue(
-        signedIn ? sampleSession() : null,
+        signedIn ? session ?? AuthSession(pinDueAt: DateTime.utc(2099)) : null,
       ),
       initialSettingsProvider.overrideWithValue(settings),
     ],

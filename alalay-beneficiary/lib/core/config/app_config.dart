@@ -19,20 +19,16 @@ abstract final class AppConfig {
   /// Retries for idempotent requests (GET) on timeouts and connection errors.
   static const int maxRetries = 2;
 
-  // The temporary login bypass lives on the server (`ALLOW_BYPASS_AUTH` in
-  // alalay-backend/.env). The app always calls the real endpoints; the server
-  // reports `authMode: "bypass"` while it is on.
-
   // ---------------------------------------------------------------------------
   // Cardholder ID
   // ---------------------------------------------------------------------------
 
-  /// ID number format, same as the backend `ID_NUMBER_PATTERN`. [OPEN O1]
-  static const String idNumberPattern = r'^(SC|PWD)-[A-Z0-9]{4}-\d{4}-\d{4}$';
-  static final RegExp idNumberRegExp = RegExp(idNumberPattern);
-
-  /// Example shown in the ID number hint (same in every language).
-  static const String idNumberExample = 'SC-XXXX-0000-0000';
+  /// The ID number in the QR code of a printed card. The code may hold more
+  /// text around it (a link, for example). Same rule as the Establishment App
+  /// and the backend `ID_NUMBER_PATTERN`. [OPEN O1]
+  static final RegExp idNumberInQrCode = RegExp(
+    r'(SC|PWD)-[A-Z0-9]{4}-\d{4}-\d{4}',
+  );
 
   /// Characters left visible when an ID number is masked.
   static const int maskVisibleDigits = 3;
@@ -46,11 +42,15 @@ abstract final class AppConfig {
   static const Duration businessTimeOffset = Duration(hours: 8);
 
   // ---------------------------------------------------------------------------
-  // Account
+  // PIN
   // ---------------------------------------------------------------------------
 
-  /// Same minimum as the backend claim check.
-  static const int passwordMinLength = 8;
+  /// SAMPLE length. Must match `CARDHOLDER_PIN_LENGTH` on the server.
+  static const int pinLength = 6;
+
+  /// How often the PIN is asked, for the text on screen. The server decides
+  /// the date (`CARDHOLDER_PIN_VALID_DAYS`).
+  static const int pinValidDays = 7;
 
   // ---------------------------------------------------------------------------
   // Text size (Settings)

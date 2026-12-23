@@ -22,7 +22,13 @@ abstract final class AppColors {
   static const Color warning = Color(0xFF8F5400);
   static const Color warningBackground = Color(0xFFFFF3CF);
 
-  /// Header and login gradient, top left to bottom right.
+  /// Camera area of the QR scanner, as in the Establishment App.
+  static const Color scanner = Color(0xFF0E1A33);
+
+  /// Corner marks and scan line on [scanner].
+  static const Color scannerAccent = Color(0xFFFCD116);
+
+  /// Header gradient, top left to bottom right.
   static const List<Color> gradient = [
     Color(0xFF0D1C3C),
     Color(0xFF0038A8),

@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Talks to the ALALAY API. No camera, location or contacts. -->
+    <!-- Talks to the ALALAY API. No location or contacts. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Activation scans the QR code on the printed card (mobile_scanner). -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
 
     <application
         android:label="ALALAY Card"

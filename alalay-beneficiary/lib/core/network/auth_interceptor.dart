@@ -4,14 +4,14 @@ import '../storage/local_storage_service.dart';
 import 'api_exception.dart';
 
 /// Attaches the session JWT from secure storage to every request and reports
-/// 401 responses that mean the session ended (not a wrong PIN or password).
+/// the answers that end the session or ask for the PIN.
 class AuthInterceptor extends Interceptor {
-  AuthInterceptor({required this.storage, required this.onUnauthorized});
+  AuthInterceptor({required this.storage, required this.onAuthError});
 
   final LocalStorageService storage;
 
-  /// Called once per 401 response that ends the session.
-  final void Function() onUnauthorized;
+  /// Called for each of those answers (not for a wrong PIN).
+  final void Function(ApiException error) onAuthError;
 
   @override
   Future<void> onRequest(
@@ -28,9 +28,9 @@ class AuthInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     final response = err.response;
-    if (response?.statusCode == 401 &&
-        ApiException.fromStatus(401, response?.data).endsSession) {
-      onUnauthorized();
+    if (response != null) {
+      final error = ApiException.fromStatus(response.statusCode, response.data);
+      if (error.endsSession || error.asksForPin) onAuthError(error);
     }
     handler.next(err);
   }

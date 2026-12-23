@@ -48,7 +48,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorSessionEnded =>
-      'Your session has ended. Please log in again.';
+      'You were logged out. Scan your printed card to use the app again.';
 
   @override
   String get errorNotAllowed => 'Your account cannot open this.';
@@ -85,146 +85,206 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get loginIdLabel => 'ID number';
+  String get startTitle => 'Welcome to ALALAY';
 
   @override
-  String loginIdHint(String example) {
-    return 'As printed on your card, e.g. $example';
+  String get startBody =>
+      'See the status of your card, your discounts and announcements. To start, scan the QR code on your printed senior citizen or PWD card.';
+
+  @override
+  String get startScanButton => 'Scan my card';
+
+  @override
+  String get startNoCard =>
+      'No card, or lost your card? Contact OSCA if you are a senior citizen, or PDAO if you are a person with disability.';
+
+  @override
+  String get signedOutOtherPhoneTitle => 'This phone was logged out';
+
+  @override
+  String get signedOutOtherPhoneBody =>
+      'Your account was activated on another phone. It works on one phone at a time. If you did not do this, contact OSCA if you are a senior citizen, or PDAO if you are a person with disability.';
+
+  @override
+  String get accountDeactivatedTitle => 'Your account is deactivated';
+
+  @override
+  String get accountDeactivatedBody =>
+      'The office turned off your account, so you cannot use this app. Contact OSCA if you are a senior citizen, or PDAO if you are a person with disability.';
+
+  @override
+  String get signedOutEndedTitle => 'You were logged out';
+
+  @override
+  String get signedOutEndedBody =>
+      'Scan your printed card to use the app again.';
+
+  @override
+  String activateStep(int step, int total) {
+    return 'Step $step of $total';
   }
 
   @override
-  String get loginPasswordLabel => 'Password';
+  String get scanTitle => 'Scan your card';
 
   @override
-  String get loginPasswordHint => 'Enter your password';
+  String get scanCameraSemantics =>
+      'Camera for scanning the QR code on your card';
 
   @override
-  String get showPassword => 'Show password';
+  String get scanChecking => 'Checking the card…';
 
   @override
-  String get hidePassword => 'Hide password';
+  String get scanTorch => 'Flashlight';
 
   @override
-  String get loginRememberMe => 'Remember my ID number';
+  String get scanStep1 => 'Get your printed senior citizen or PWD card.';
 
   @override
-  String get loginRememberedTitle => 'Your ID number';
+  String get scanStep2 => 'Point the camera at the QR code.';
 
   @override
-  String loginRememberedSemantics(String maskedId) {
-    return 'Your saved ID number, partly hidden: $maskedId';
+  String get scanStep3 => 'Hold still until the next page opens.';
+
+  @override
+  String get scanAgain => 'Scan again';
+
+  @override
+  String get scanPermissionTitle => 'The camera is not allowed';
+
+  @override
+  String get scanPermissionBody =>
+      'ALALAY needs the camera to scan your card. Tap Try again and allow it. If nothing happens, open the phone settings, find ALALAY Card and allow the camera.';
+
+  @override
+  String get scanCameraTitle => 'The camera could not start';
+
+  @override
+  String get scanCameraBody =>
+      'Close other apps that use the camera, then try again.';
+
+  @override
+  String get scanWrongCodeTitle => 'This is not the QR code of a card';
+
+  @override
+  String get scanWrongCodeBody =>
+      'Scan the QR code on your printed senior citizen or PWD card.';
+
+  @override
+  String get activateNotRegisteredTitle => 'This card is not registered';
+
+  @override
+  String activateNotRegisteredBody(String office) {
+    return 'Check that you scanned your own card. If you did, contact $office.';
   }
 
   @override
-  String get loginUseAnotherId => 'Use another ID number';
-
-  @override
-  String get loginForgotPassword => 'Forgot password?';
-
-  @override
-  String get loginButton => 'Log In';
-
-  @override
-  String get loginFirstTime => 'First time using ALALAY?';
-
-  @override
-  String get loginActivateButton => 'Activate your Account';
-
-  @override
-  String get loginIdRequired => 'Enter your ID number.';
-
-  @override
-  String get loginPasswordRequired => 'Enter your password.';
-
-  @override
-  String get loginInvalidCredentials => 'Wrong ID number or password.';
-
-  @override
-  String get loginAccountDisabled =>
-      'This account is turned off. Contact OSCA if you are a senior citizen, or PDAO if you are a person with disability.';
-
-  @override
-  String get forgotPasswordTitle => 'Forgot your password?';
-
-  @override
-  String get forgotPasswordBody =>
-      'Passwords cannot be reset in the app yet. Contact OSCA if you are a senior citizen, or PDAO if you are a person with disability. They will help you get back into your account.';
-
-  @override
-  String get claimTitle => 'Activate your account';
-
-  @override
-  String get claimIntro =>
-      'Use the ID number and birthdate printed on your senior citizen or PWD card. Then choose a password.';
-
-  @override
-  String get claimBirthdateLabel => 'Birthdate';
-
-  @override
-  String get claimBirthdatePickerHelp => 'Birthdate on your card';
-
-  @override
-  String get claimBirthdateChoose => 'Choose your birthdate';
-
-  @override
-  String claimBirthdateSemantics(String date) {
-    return 'Birthdate: $date';
+  String activateCardBody(String office) {
+    return 'You can start using this app only with an active card. Contact $office.';
   }
 
   @override
-  String get claimBirthdateNotChosenSemantics => 'Birthdate, not chosen yet';
+  String get consentTitle => 'Your privacy';
 
   @override
-  String get claimNewPasswordLabel => 'New password';
+  String get consentKeeps =>
+      'ALALAY keeps your card details, your barangay and the discounts recorded when you use your card.';
 
   @override
-  String claimPasswordHelper(int min) {
-    return 'At least $min characters';
-  }
+  String get consentWhoSees =>
+      'You and authorized OSCA and PDAO staff can see them. A store sees only what it needs to check your card.';
 
   @override
-  String get claimConfirmPasswordLabel => 'Type the password again';
+  String get consentOnePhone =>
+      'Your account works on one phone at a time. If you already use it on another phone, that phone will be logged out.';
 
   @override
-  String claimIdFormatError(String example) {
-    return 'Check the ID number. It looks like $example.';
-  }
-
-  @override
-  String get claimBirthdateRequired => 'Choose your birthdate.';
-
-  @override
-  String claimPasswordTooShort(int min) {
-    return 'Use at least $min characters.';
-  }
-
-  @override
-  String get claimPasswordMismatch => 'The passwords do not match.';
-
-  @override
-  String get claimConsentRequired =>
-      'Read and accept the privacy notice to continue.';
-
-  @override
-  String get claimConsentText =>
+  String get consentAccept =>
       'I have read and I accept the ALALAY privacy notice.';
 
   @override
-  String get claimReadNotice => 'Read the privacy notice';
+  String get consentRequired =>
+      'Read and accept the privacy notice to continue.';
 
   @override
-  String get claimButton => 'Activate and log in';
+  String get continueButton => 'Continue';
 
   @override
-  String get claimMismatch =>
-      'We could not match these details with an active card. Check the ID number and birthdate printed on your card.';
+  String get pinCreateTitle => 'Make your PIN';
 
   @override
-  String get claimAlreadyClaimed =>
-      'This card already has an account. Log in with your password.';
+  String pinCreateBody(int length, int days) {
+    return 'Choose $length numbers that only you know. The app asks for this PIN once every $days days.';
+  }
 
   @override
-  String get claimGoToLogin => 'Go to log in';
+  String get pinNewLabel => 'New PIN';
+
+  @override
+  String get pinAgainLabel => 'Type the PIN again';
+
+  @override
+  String pinLengthError(int length) {
+    return 'Type all $length numbers of the PIN.';
+  }
+
+  @override
+  String get pinMismatch => 'The two PINs are not the same.';
+
+  @override
+  String get pinShow => 'Show the PIN';
+
+  @override
+  String get pinHide => 'Hide the PIN';
+
+  @override
+  String get activateButton => 'Activate my account';
+
+  @override
+  String get unlockTitle => 'Enter your PIN';
+
+  @override
+  String unlockBody(int days) {
+    return 'The app asks for your PIN once every $days days.';
+  }
+
+  @override
+  String get unlockPinLabel => 'PIN';
+
+  @override
+  String get unlockButton => 'Open ALALAY';
+
+  @override
+  String unlockWrong(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Wrong PIN. You have $count tries left.',
+      one: 'Wrong PIN. You have 1 try left.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String unlockLocked(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Too many wrong tries. Try again in $minutes minutes.',
+      one: 'Too many wrong tries. Try again in 1 minute.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unlockForgot => 'I forgot my PIN';
+
+  @override
+  String get unlockForgotTitle => 'Forgot your PIN?';
+
+  @override
+  String get unlockForgotBody =>
+      'This phone will be logged out. Then scan your printed card again and make a new PIN. Have your card ready.';
 
   @override
   String get privacyTitle => 'Privacy notice';
@@ -248,14 +308,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyKeepsBody =>
-      '• Your card ID number, your name as printed on the card, your card type, whether the card is active, and its expiry date if it has one.\n• Your barangay. ALALAY never keeps your full address.\n• Your birthdate, used only to confirm that the card is yours when you activate it. It is never shown or sent back to any app.\n• Your password, kept only in a form that cannot be read back.\n• The discounts recorded when you show your card at a participating store: store, branch, date, amounts, discount type and reference number.';
+      '• Your card ID number, your name as printed on the card, your card type, the status of the card, and its expiry date if it has one.\n• Your barangay. ALALAY never keeps your full address.\n• Your birthdate, if the office recorded it. The apps do not use it or show it.\n• Your PIN, kept only in a form that cannot be read back, and the date you accepted this notice.\n• The discounts recorded when you show your card at a participating store: store, branch, date, amounts, discount type, reference number and a photo of the receipt.';
 
   @override
   String get privacyNotCollectTitle => 'What ALALAY does not collect';
 
   @override
   String get privacyNotCollectBody =>
-      'Your location, contacts, photos or files. There is no advertising or analytics tracking in this app. Card checks that fail are not recorded.';
+      'Your location, contacts or files. This app uses the camera only to scan the QR code on your card and keeps no picture of it. There is no advertising or analytics tracking in this app. Card checks that fail are not recorded.';
 
   @override
   String get privacyWhyTitle => 'Why';
@@ -269,14 +329,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyWhoSeesBody =>
-      'You. When a cashier at a participating store checks your card, the store sees your ID number, name, card type, barangay, card status, expiry date and how much of your weekly BNPC discount you have used. Authorized OSCA and PDAO staff can review records through the ALALAY web portal.';
+      'You. When a cashier at a participating store checks your card, the store sees your name, card type, card status, expiry date and the last 3 digits of your ID number. A store also sees the discounts that it recorded for you. Authorized OSCA and PDAO staff can review records through the ALALAY web portal.';
 
   @override
   String get privacyPhoneTitle => 'On this phone';
 
   @override
   String get privacyPhoneBody =>
-      'Your login session is kept in the phone\'s secure storage. If you choose \"Remember my ID number\", your ID number is kept there too, never your password. A copy of your card details (with the ID number hidden) and your recent history is kept so you can see them offline. Logging out removes all of it except the remembered ID number and your settings (language, text size and contrast).';
+      'This phone stays logged in, and the login is kept in the phone\'s secure storage. Your PIN is never kept on the phone. A copy of your card details (with the ID number hidden) and your recent history is kept so you can see them offline. Logging out removes all of it except your settings (language, text size and contrast).';
 
   @override
   String get privacyRightsTitle => 'Your rights';
@@ -521,12 +581,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get officePdao => 'PDAO';
-
-  @override
-  String get officeOscaLong => 'Office of Senior Citizens Affairs (OSCA)';
-
-  @override
-  String get officePdaoLong => 'Persons with Disability Affairs Office (PDAO)';
 
   @override
   String get discountTwenty => '20%';
@@ -882,13 +936,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profilePrivacySubtitle => 'What ALALAY keeps and who can see it';
 
   @override
-  String get profileDevSignInTitle => 'Development sign-in';
-
-  @override
-  String get profileDevSignInBody =>
-      'The server is using its temporary login, so your password was not checked.';
-
-  @override
   String get profileLoading => 'Loading your profile';
 
   @override
@@ -959,7 +1006,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logoutBody =>
-      'Your card details and history will be removed from this phone. Log in again to see them.';
+      'Your card details and history will be removed from this phone. To use the app again, scan your printed card and make a new PIN.';
 
   @override
   String get logoutConfirm => 'Log Out';
@@ -989,11 +1036,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Renew your card at OSCA (senior citizens) or PDAO (persons with disability). Until then, stores cannot record your discount with ALALAY, but you can still see your history.';
 
   @override
-  String get helpPasswordQ => 'I forgot my password';
+  String get helpPinA =>
+      'When the app asks for your PIN, tap \"I forgot my PIN\". Then scan your printed card and make a new PIN.';
 
   @override
-  String get helpPasswordA =>
-      'Contact OSCA or PDAO. Passwords cannot be reset in the app yet.';
+  String get helpNewPhoneQ => 'I have a new phone';
+
+  @override
+  String get helpNewPhoneA =>
+      'Install ALALAY on the new phone and scan your printed card. The old phone will be logged out.';
 
   @override
   String get helpDetailsQ => 'My details are wrong';
@@ -1035,7 +1086,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutNoTracking => 'The app has no advertising and no tracking.';
 
   @override
-  String get aboutPrivacyButton => 'Read the privacy notice';
+  String get readPrivacyNotice => 'Read the privacy notice';
 
   @override
   String get announcementsTitle => 'Announcements';

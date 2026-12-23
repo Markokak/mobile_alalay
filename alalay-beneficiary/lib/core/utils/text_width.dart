@@ -33,8 +33,3 @@ double longestWordWidth(BuildContext context, String text, TextStyle style) => [
   for (final word in text.split(RegExp(r'\s+')))
     textWidth(context, word, style),
 ].reduce(math.max);
-
-/// Lets a long code, such as an ID number, go on to the next line after a
-/// hyphen. Without this, a code that is wider than its place breaks in the
-/// middle of a group.
-String breakAfterHyphens(String code) => code.replaceAll('-', '-\u200B');

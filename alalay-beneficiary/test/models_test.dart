@@ -1,6 +1,7 @@
 import 'package:alalay_beneficiary/core/network/page_result.dart';
 import 'package:alalay_beneficiary/features/announcements/domain/announcement.dart';
 import 'package:alalay_beneficiary/features/auth/domain/beneficiary_session.dart';
+import 'package:alalay_beneficiary/features/auth/domain/card_qr_code.dart';
 import 'package:alalay_beneficiary/features/establishments/domain/business_type.dart';
 import 'package:alalay_beneficiary/features/establishments/domain/participating_establishment.dart';
 import 'package:alalay_beneficiary/features/profile/domain/bnpc_week.dart';
@@ -18,37 +19,49 @@ import 'fixtures.dart';
 void main() {
   final en = lookupAppLocalizations(const Locale('en'));
 
-  group('LoginResponse / AuthSession', () {
-    test('reads the claim and login answer', () {
-      final login = LoginResponse.fromJson(loginJson());
-      expect(login.token, 'header.payload.signature');
-      expect(login.user.role, 'cardholder');
-      expect(login.cardholder.cardType, CardType.sc);
-      expect(AuthSession.fromLogin(login).provisional, isFalse);
+  group('activation', () {
+    test('reads the answer', () {
+      final answer = ActivationResponse.fromJson(activationJson());
+      expect(answer.token, 'header.payload.signature');
+      expect(answer.cardholder.cardType, CardType.sc);
     });
 
-    test('bypass mode marks the session provisional', () {
-      final login = LoginResponse.fromJson(loginJson(authMode: 'bypass'));
-      expect(AuthSession.fromLogin(login).provisional, isTrue);
-    });
-
-    test('a missing token is rejected', () {
+    test('an answer without a token is rejected', () {
       expect(
-        () => LoginResponse.fromJson({...loginJson(), 'token': ''}),
+        () => ActivationResponse.fromJson({...activationJson(), 'token': ''}),
         throwsFormatException,
       );
     });
 
-    test('expiry', () {
-      final s = AuthSession.fromLogin(
-        LoginResponse.fromJson(
-          loginJson(expiresAt: '2026-12-21T12:00:00.000Z'),
-        ),
-      );
-      expect(s.isExpired(DateTime.utc(2026, 12, 21, 11, 59)), isFalse);
-      expect(s.isExpired(DateTime.utc(2026, 12, 21, 12)), isTrue);
-      final again = AuthSession.fromJson(s.toJson());
-      expect(again.expiresAt, s.expiresAt);
+    test('the PIN is due 7 days after it was accepted, also after a '
+        'restart', () {
+      final before = DateTime.now();
+      final session = AuthSession.pinAccepted();
+      final after = DateTime.now();
+      const week = Duration(days: 7);
+      for (final s in [session, AuthSession.fromJson(session.toJson())]) {
+        expect(s.pinDue(), isFalse);
+        expect(
+          s.pinDue(before.add(week).subtract(const Duration(minutes: 1))),
+          isFalse,
+        );
+        expect(s.pinDue(after.add(week)), isTrue);
+      }
+    });
+
+    test('the ID number is taken from the QR code, alone or inside a text', () {
+      for (final text in [
+        'SC-DEMO-0187-2041',
+        ' sc-demo-0187-2041\n',
+        'https://alalay.example/card/SC-DEMO-0187-2041?v=1',
+        '{"id":"SC-DEMO-0187-2041"}',
+      ]) {
+        expect(idNumberFromQrCode(text), 'SC-DEMO-0187-2041', reason: text);
+      }
+      expect(idNumberFromQrCode('PWD-DEMO-2210-5566'), 'PWD-DEMO-2210-5566');
+      for (final text in ['', 'https://example.com', 'SC-DEMO-0187']) {
+        expect(idNumberFromQrCode(text), isNull, reason: text);
+      }
     });
   });
 

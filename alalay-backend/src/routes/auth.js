@@ -4,47 +4,23 @@ import { Router } from 'express';
 import { z } from 'zod';
 
 import { env } from '../config/env.js';
+import { rules } from '../config/rules.js';
 import { validate } from '../middleware/validate.js';
-import { Cardholder, Establishment, User } from '../models/index.js';
+import { Establishment } from '../models/index.js';
+import { checkActivation } from '../services/activationCheck.js';
 import { weeklyBnpcUsage } from '../services/bnpcUsage.js';
-import { hashSecret, unusableHash, verifyAgainstDummy, verifySecret } from '../services/passwords.js';
+import { activateAccount } from '../services/cardholderAccount.js';
+import { unusableHash, verifyAgainstDummy, verifySecret } from '../services/passwords.js';
 import { signSessionToken } from '../services/tokens.js';
-import {
-  cardholderProfileView,
-  establishmentView,
-  userView,
-} from '../services/views.js';
-import { badRequest, conflict, unauthorized } from '../utils/httpError.js';
-import { cardTypeFromIdNumber, isValidIdNumber, normalizeIdNumber } from '../utils/idNumber.js';
-import { parseDateOnly } from '../utils/week.js';
+import { cardholderProfileView, establishmentView } from '../services/views.js';
+import { unauthorized } from '../utils/httpError.js';
 
 const router = Router();
 
-const authMode = () => (env.allowBypassAuth ? 'bypass' : 'password');
 const nonEmpty = (max) => z.string().trim().min(1).max(max);
 
 const loginBody = z.object({
   username: nonEmpty(100),
-  password: z.string().min(1).max(200),
-});
-
-// Bypass accepts any non-empty values; the real path enforces the rules.
-const claimBody = env.allowBypassAuth
-  ? z.object({
-      idNumber: nonEmpty(40),
-      birthdate: nonEmpty(20),
-      password: z.string().max(200).optional(),
-      consent: z.boolean().optional(),
-    })
-  : z.object({
-      idNumber: nonEmpty(40),
-      birthdate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD.'),
-      password: z.string().min(8).max(200),
-      consent: z.literal(true, { message: 'The privacy notice must be accepted.' }),
-    });
-
-const beneficiaryLoginBody = z.object({
-  idNumber: nonEmpty(40),
   password: z.string().min(1).max(200),
 });
 
@@ -97,154 +73,50 @@ router.post('/login', validate({ body: loginBody }), async (req, res) => {
     establishmentId: est.id,
     ...(env.allowBypassAuth ? { bypass: true } : {}),
   });
-  res.json({ ...session, authMode: authMode(), establishment: establishmentView(est) });
+  res.json({
+    ...session,
+    authMode: env.allowBypassAuth ? 'bypass' : 'password',
+    establishment: establishmentView(est),
+  });
 });
 
 // ---------------------------------------------------------------------------
 // Beneficiary App
 // ---------------------------------------------------------------------------
 
-const DEV_SHARED_ID = 'SC-DEV0-0000-0001';
+// The ID number the app read from the QR code on the printed card.
+const activationCheckBody = z.object({ idNumber: nonEmpty(40) });
 
-/** TEMP bypass: existing cardholder, or a DEV record for unknown IDs. */
-async function bypassCardholder(rawId, birthdate) {
-  const normalized = normalizeIdNumber(rawId);
-  const idNumber = isValidIdNumber(normalized) ? normalized : DEV_SHARED_ID;
-  const existing = await Cardholder.findOne({ idNumber });
-  if (existing) return existing;
-  try {
-    return await Cardholder.create({
-      idNumber,
-      cardType: cardTypeFromIdNumber(idNumber),
-      displayName: 'DEV Cardholder',
-      barangay: 'Unassigned',
-      birthdate: parseDateOnly(birthdate ?? '') ?? new Date(Date.UTC(1950, 0, 1)),
-    });
-  } catch (err) {
-    if (err?.code === 11000) return Cardholder.findOne({ idNumber });
-    throw err;
-  }
-}
-
-/** TEMP bypass: the cardholder's user, created and linked when missing. */
-async function bypassUser(cardholder, password) {
-  let user = await User.findOne({ cardholderId: cardholder._id, role: 'cardholder' });
-  if (!user) {
-    try {
-      user = await User.create({
-        cardholderId: cardholder._id,
-        role: 'cardholder',
-        passwordHash: password ? await hashSecret(password) : await unusableHash(),
-        // Development only: bypass skips the consent screen.
-        consentAt: new Date(),
-      });
-    } catch (err) {
-      if (err?.code !== 11000) throw err;
-      user = await User.findOne({ cardholderId: cardholder._id, role: 'cardholder' });
-    }
-  }
-  if (!cardholder.userId) {
-    await Cardholder.updateOne(
-      { _id: cardholder._id, userId: { $exists: false } },
-      { $set: { userId: user._id, claimedAt: new Date() } },
-    );
-  }
-  return user;
-}
-
-async function beneficiarySession(user, cardholder, { bypass }) {
-  const fresh = await Cardholder.findById(cardholder._id);
-  const session = signSessionToken({
-    sub: user.id,
-    role: user.role,
-    cardholderId: fresh.id,
-    ...(bypass ? { bypass: true } : {}),
-  });
-  return {
-    ...session,
-    authMode: authMode(),
-    user: userView(user),
-    cardholder: cardholderProfileView(fresh, await weeklyBnpcUsage(fresh._id)),
-  };
-}
-
-router.post('/claim', validate({ body: claimBody }), async (req, res) => {
-  const body = req.valid.body;
-
-  if (env.allowBypassAuth) {
-    const cardholder = await bypassCardholder(body.idNumber, body.birthdate);
-    const user = await bypassUser(cardholder, body.password);
-    await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
-    res.status(201).json(await beneficiarySession(user, cardholder, { bypass: true }));
-    return;
-  }
-
-  const birthdate = parseDateOnly(body.birthdate);
-  if (!birthdate) throw badRequest('VALIDATION_ERROR', 'Use a real date in YYYY-MM-DD form.');
-
-  const mismatch = () => badRequest('CLAIM_MISMATCH', 'We could not match those details.');
-  const cardholder = await Cardholder.findOne({ idNumber: normalizeIdNumber(body.idNumber) }).select(
-    '+birthdate',
-  );
-  if (
-    !cardholder ||
-    cardholder.status !== 'active' ||
-    cardholder.birthdate?.getTime() !== birthdate.getTime()
-  ) {
-    throw mismatch();
-  }
-  if (cardholder.userId) throw conflict('ALREADY_CLAIMED', 'This card already has an account.');
-
-  let user;
-  try {
-    user = await User.create({
-      cardholderId: cardholder._id,
-      role: 'cardholder',
-      passwordHash: await hashSecret(body.password),
-      consentAt: new Date(),
-      lastLoginAt: new Date(),
-    });
-  } catch (err) {
-    if (err?.code === 11000) throw conflict('ALREADY_CLAIMED', 'This card already has an account.');
-    throw err;
-  }
-
-  // Link only if nobody claimed the card in the meantime.
-  const link = await Cardholder.updateOne(
-    { _id: cardholder._id, userId: { $exists: false } },
-    { $set: { userId: user._id, claimedAt: new Date() } },
-  );
-  if (link.modifiedCount !== 1) {
-    await User.deleteOne({ _id: user._id });
-    throw conflict('ALREADY_CLAIMED', 'This card already has an account.');
-  }
-
-  res.status(201).json(await beneficiarySession(user, cardholder, { bypass: false }));
+const activationBody = activationCheckBody.extend({
+  consent: z.literal(true, { message: 'The privacy notice must be accepted.' }),
+  pin: z.string().regex(rules.pinPattern, 'Not a valid PIN.'),
 });
 
-router.post('/beneficiary/login', validate({ body: beneficiaryLoginBody }), async (req, res) => {
-  const { idNumber, password } = req.valid.body;
+/**
+ * First step of activation, before the consent screen. Says only whether the
+ * card can be used: no personal information is sent before consent.
+ */
+router.post('/activation/check', validate({ body: activationCheckBody }), async (req, res) => {
+  await checkActivation(req.valid.body);
+  res.status(204).end();
+});
 
-  if (env.allowBypassAuth) {
-    const cardholder = await bypassCardholder(idNumber);
-    const user = await bypassUser(cardholder, password);
-    await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
-    res.json(await beneficiarySession(user, cardholder, { bypass: true }));
-    return;
-  }
-
-  const cardholder = await Cardholder.findOne({ idNumber: normalizeIdNumber(idNumber) });
-  const user = cardholder
-    ? await User.findOne({ cardholderId: cardholder._id, role: 'cardholder' }).select('+passwordHash')
-    : null;
-  const ok = user ? await verifySecret(password, user.passwordHash) : await verifyAgainstDummy(password);
-  if (!ok) throw unauthorized('INVALID_CREDENTIALS', 'Wrong ID number or password.');
-  if (user.status !== 'active') {
-    throw unauthorized('ACCOUNT_DISABLED', 'This account is disabled.');
-  }
-
-  await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
-  res.json(await beneficiarySession(user, cardholder, { bypass: false }));
+/**
+ * Second step: records the consent, sets the PIN and signs in this phone.
+ * The phone the account was used on before is signed out.
+ */
+router.post('/activation', validate({ body: activationBody }), async (req, res) => {
+  const card = await checkActivation(req.valid.body);
+  const { user, cardholder } = await activateAccount(card, req.valid.body.pin);
+  res.status(201).json({
+    ...signSessionToken({
+      sub: user.id,
+      role: user.role,
+      cardholderId: cardholder.id,
+      sid: user.sessionId,
+    }),
+    cardholder: cardholderProfileView(cardholder, await weeklyBnpcUsage(cardholder._id)),
+  });
 });
 
 export default router;

@@ -1,6 +1,7 @@
 // The harness must be the first import (it sets the test environment).
 import {
   DAY_MS,
+  TEST_PIN,
   cardholderToken,
   createAccount,
   createCard,
@@ -60,7 +61,14 @@ describe('card check: GET /cards/verify/:idNumber', () => {
     const card = await createCard({ expiryDate: manilaDateOnly(0) });
     const res = await api.call('GET', `/cards/verify/${card.idNumber}`, { token });
     assert.equal(res.body.result, 'valid');
-    assert.equal(res.body.cardholder.expiryDate, manilaDay(0));
+    // Only what confirms the card: no barangay, no weekly total.
+    assert.deepEqual(res.body.cardholder, {
+      idNumber: card.idNumber,
+      cardType: 'sc',
+      displayName: card.displayName,
+      status: 'active',
+      expiryDate: manilaDay(0),
+    });
   });
 
   it('a card without an expiry date is valid, with expiryDate null', async () => {
@@ -121,24 +129,23 @@ describe('saving and the BNPC lookup refuse expired cards', () => {
   });
 });
 
-describe('an expired cardholder can still sign in and see their history', () => {
-  it('login works; profile shows expiryDate and expired: true; history and savings load', async () => {
+describe('the holder of an expired card can still use the Beneficiary App', () => {
+  it('activation works; the profile says expired; history and savings load', async () => {
     const card = await createCard({ expiryDate: manilaDateOnly(-5) });
-    await createAccount(card, 'test-pass-123');
     const old = await insertTransaction({
       cardholder: card,
       store,
       createdAt: new Date(Date.now() - 20 * DAY_MS), // before the card expired
     });
 
-    const login = await api.call('POST', '/auth/beneficiary/login', {
-      body: { idNumber: card.idNumber, password: 'test-pass-123' },
+    const activated = await api.call('POST', '/auth/activation', {
+      body: { idNumber: card.idNumber, consent: true, pin: TEST_PIN },
     });
-    assert.equal(login.status, 200);
-    assert.equal(login.body.cardholder.expiryDate, manilaDay(-5));
-    assert.equal(login.body.cardholder.expired, true);
+    assert.equal(activated.status, 201);
+    assert.equal(activated.body.cardholder.expiryDate, manilaDay(-5));
+    assert.equal(activated.body.cardholder.expired, true);
 
-    const session = login.body.token;
+    const session = activated.body.token;
     const profile = await api.call('GET', '/beneficiary/profile', { token: session });
     assert.equal(profile.status, 200);
     assert.equal(profile.body.cardholder.expiryDate, manilaDay(-5));
@@ -154,15 +161,6 @@ describe('an expired cardholder can still sign in and see their history', () => 
     const savings = await api.call('GET', '/beneficiary/savings-summary', { token: session });
     assert.equal(savings.status, 200);
     assert.equal(savings.body.transactionCount, 1);
-  });
-
-  it('an expired card can still be activated (claim)', async () => {
-    const card = await createCard({ expiryDate: manilaDateOnly(-5) });
-    const res = await api.call('POST', '/auth/claim', {
-      body: { idNumber: card.idNumber, birthdate: '1950-01-01', password: 'test-pass-123', consent: true },
-    });
-    assert.equal(res.status, 201);
-    assert.equal(res.body.cardholder.expired, true);
   });
 
   it('profile of a card that expires later or never: expired false', async () => {

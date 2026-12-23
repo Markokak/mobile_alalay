@@ -5,8 +5,9 @@
 //
 // One PNG per card, named after its ID number, is saved in build/mock_cards
 // (not in git). Print them on the mock cards. Each picture is also read back
-// with a QR decoder (zxing2) and checked with the Establishment App's own
-// function, so a card that prints well can be scanned.
+// with a QR decoder (zxing2) and checked with the functions of both apps: the
+// Establishment App scans the card at the store, and the Beneficiary App scans
+// it once to activate the account.
 //
 // The cards are the sample cards of alalay-backend/scripts/seed.js, with one
 // number that is not registered, for the "Not valid" screen. For other cards:
@@ -20,6 +21,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:alalay_beneficiary/features/auth/domain/card_qr_code.dart';
 import 'package:capstone_alalay/features/verify/presentation/verify_screen.dart'
     show idFromQrPayload;
 import 'package:flutter/material.dart';
@@ -92,6 +94,7 @@ void main() {
       final text = await readQr(image);
       expect(text, id);
       expect(idFromQrPayload(text), id, reason: 'Establishment App');
+      expect(idNumberFromQrCode(text), id, reason: 'Beneficiary App');
 
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       folder.createSync(recursive: true);

@@ -103,7 +103,7 @@ export async function createStore(overrides = {}) {
   });
 }
 
-/** Card with a new test ID number. Birthdate 1950-01-01. */
+/** Card with a new test ID number. */
 export async function createCard(overrides = {}) {
   const n = String(next()).padStart(4, '0');
   const cardType = overrides.cardType ?? 'sc';
@@ -112,18 +112,22 @@ export async function createCard(overrides = {}) {
     cardType,
     displayName: `Test Holder ${n}`,
     barangay: 'Batasan Hills',
-    birthdate: new Date(Date.UTC(1950, 0, 1)),
     ...overrides,
   });
 }
 
-/** Claimed Beneficiary App account for a card. */
-export async function createAccount(cardholder, password = 'test-pass-123') {
+export const TEST_PIN = '482915';
+
+/** Activated Beneficiary App account for a card, its PIN entered just now. */
+export async function createAccount(cardholder, overrides = {}) {
   const user = await User.create({
     cardholderId: cardholder._id,
     role: 'cardholder',
-    passwordHash: await hashSecret(password),
     consentAt: new Date(),
+    pinHash: await hashSecret(TEST_PIN),
+    pinVerifiedAt: new Date(),
+    sessionId: `test-session-${next()}`,
+    ...overrides,
   });
   await Cardholder.updateOne(
     { _id: cardholder._id },
@@ -135,8 +139,14 @@ export async function createAccount(cardholder, password = 'test-pass-123') {
 export const storeToken = (store) =>
   signSessionToken({ sub: store.id, role: 'establishment', establishmentId: store.id }).token;
 
+/** The token of the phone that is signed in to the account. */
 export const cardholderToken = (user, cardholder) =>
-  signSessionToken({ sub: user.id, role: 'cardholder', cardholderId: cardholder.id }).token;
+  signSessionToken({
+    sub: user.id,
+    role: 'cardholder',
+    cardholderId: cardholder.id,
+    sid: user.sessionId,
+  }).token;
 
 /** A session token the server signed for any payload, e.g. a role it no longer accepts. */
 export const tokenWith = (payload) => signSessionToken(payload).token;

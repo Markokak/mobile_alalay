@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:alalay_beneficiary/core/widgets/alalay_bottom_nav.dart';
 import 'package:alalay_beneficiary/features/announcements/domain/announcement.dart';
+import 'package:alalay_beneficiary/features/auth/data/qr_scanner_service.dart';
+import 'package:alalay_beneficiary/features/auth/domain/beneficiary_session.dart';
 import 'package:alalay_beneficiary/features/settings/domain/app_settings.dart';
 import 'package:alalay_beneficiary/features/transactions/domain/beneficiary_transaction.dart';
 import 'package:alalay_beneficiary/l10n/app_localizations.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,12 +30,25 @@ typedef OpenScreen = Future<void> Function(
 );
 
 class Screen {
-  const Screen(this.name, this.open, {this.signedIn = true, this.backend});
+  const Screen(
+    this.name,
+    this.open, {
+    this.signedIn = true,
+    this.backend,
+    this.session,
+    this.signedOut,
+    this.camera,
+  });
 
   final String name;
   final OpenScreen open;
   final bool signedIn;
   final FakeBackend Function()? backend;
+  final AuthSession? session;
+  final SignedOutReason? signedOut;
+
+  /// Why the camera cannot start.
+  final CameraFailure? camera;
 }
 
 FakeBackend withCard(Map<String, dynamic> profile) => FakeBackend()
@@ -67,6 +85,21 @@ FakeBackend waitingForReview() => FakeBackend()
         savingsSummaryJson(withoutAmountCount: 2),
   });
 
+/// One path that answers with an error.
+FakeBackend Function() refusing(
+  String path,
+  int status,
+  String code, [
+  Map<String, dynamic>? details,
+]) =>
+    () => FakeBackend()..routes[path] = (_) => errorBody(status, code, details);
+
+/// The card check never answers.
+FakeBackend checkingForever() =>
+    FakeBackend()
+      ..routes['/auth/activation/check'] = (_) =>
+          Completer<ResponseBody>().future;
+
 final transaction = BeneficiaryTransaction.fromJson(transactionJson());
 final underReview = BeneficiaryTransaction.fromJson(
   transactionJson(
@@ -83,19 +116,114 @@ OpenScreen at(String path, [Object? extra]) => (tester, c, l10n) async {
   await settle(tester);
 };
 
+/// Activation up to the message about a scanned card.
+OpenScreen scanned([String text = sampleCard]) =>
+    (tester, c, l10n) => scanCard(tester, c, text);
+
+/// Activation up to the PIN page, after "Activate my account" with [pin] and
+/// [again].
+OpenScreen newPin(String pin, String again) => (tester, c, l10n) async {
+  await scanCard(tester, c);
+  await acceptConsent(tester);
+  await typePin(tester, pin, again);
+  await tapOn(tester, find.text(l10n.activateButton));
+};
+
+Future<void> enterPin(
+  WidgetTester tester,
+  ProviderContainer c,
+  AppLocalizations l10n,
+) async {
+  await typePin(tester, samplePin);
+  await tapOn(tester, find.text(l10n.unlockButton));
+}
+
 final screens = <Screen>[
-  Screen('login', signedIn: false, at('/login')),
-  Screen('login: nothing typed', signedIn: false, (tester, c, l10n) async {
-    await tapOn(tester, find.text(l10n.loginButton));
+  Screen('start', signedIn: false, at('/start')),
+  for (final reason in SignedOutReason.values)
+    Screen(
+      'start: signed out, ${reason.name}',
+      signedIn: false,
+      signedOut: reason,
+      at('/start'),
+    ),
+  Screen('scan', signedIn: false, at('/activate')),
+  Screen(
+    'scan: checking the card',
+    signedIn: false,
+    backend: checkingForever,
+    scanned(),
+  ),
+  Screen('scan: not a card', signedIn: false, scanned('https://example.com')),
+  Screen(
+    'scan: card not registered',
+    signedIn: false,
+    backend: refusing('/auth/activation/check', 422, 'CARD_NOT_REGISTERED'),
+    scanned(),
+  ),
+  Screen(
+    'scan: card revoked',
+    signedIn: false,
+    backend: refusing('/auth/activation/check', 422, 'CARD_REVOKED'),
+    scanned('PWD-DEMO-2210-5566'),
+  ),
+  Screen(
+    'scan: account deactivated',
+    signedIn: false,
+    backend: refusing('/auth/activation/check', 403, 'ACCOUNT_DEACTIVATED'),
+    scanned(),
+  ),
+  Screen(
+    'scan: no connection',
+    signedIn: false,
+    backend: noConnection,
+    scanned(),
+  ),
+  for (final failure in CameraFailure.values)
+    Screen(
+      'scan: camera, ${failure.name}',
+      signedIn: false,
+      camera: failure,
+      at('/activate'),
+    ),
+  Screen('consent', signedIn: false, scanned()),
+  Screen('consent: not accepted', signedIn: false, (tester, c, l10n) async {
+    await scanCard(tester, c);
+    await tapOn(tester, find.text(l10n.continueButton));
   }),
-  Screen('activation', signedIn: false, at('/claim')),
-  Screen('activation: nothing filled in', signedIn: false, (
-    tester,
-    c,
-    l10n,
-  ) async {
-    await at('/claim')(tester, c, l10n);
-    await tapOn(tester, find.text(l10n.claimButton));
+  Screen('new PIN: too short', signedIn: false, newPin('12', '')),
+  Screen('new PIN: not the same', signedIn: false, newPin(samplePin, '1')),
+  Screen(
+    'new PIN: card inactive',
+    signedIn: false,
+    backend: refusing('/auth/activation', 422, 'CARD_INACTIVE'),
+    newPin(samplePin, samplePin),
+  ),
+  Screen('PIN', session: pinDueSession, at('/unlock')),
+  Screen(
+    'PIN: wrong',
+    session: pinDueSession,
+    backend: refusing('/beneficiary/pin', 401, 'PIN_INVALID', {
+      'attemptsRemaining': 4,
+    }),
+    enterPin,
+  ),
+  Screen(
+    'PIN: locked',
+    session: pinDueSession,
+    backend: refusing('/beneficiary/pin', 423, 'PIN_LOCKED', {
+      'retryAfterSeconds': 900,
+    }),
+    enterPin,
+  ),
+  Screen(
+    'PIN: no connection',
+    session: pinDueSession,
+    backend: noConnection,
+    enterPin,
+  ),
+  Screen('PIN: forgotten', session: pinDueSession, (tester, c, l10n) async {
+    await tapOn(tester, find.text(l10n.unlockForgot));
   }),
   Screen('home', at('/home')),
   Screen(
@@ -195,6 +323,9 @@ Future<void> openScreen(
     ),
     systemTextScale: largest ? 2.0 : 1.0,
     signedIn: screen.signedIn,
+    session: screen.session,
+    signedOut: screen.signedOut,
+    scanner: FakeScanner(failure: screen.camera),
     appFonts: true,
   );
   await screen.open(tester, container, lookupAppLocalizations(language.locale));

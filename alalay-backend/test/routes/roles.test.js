@@ -1,6 +1,7 @@
 // The harness must be the first import (it sets the test environment).
 import {
   PHOTO,
+  TEST_PIN,
   cardholderToken,
   createAccount,
   createCard,
@@ -32,7 +33,7 @@ before(async () => {
   store = await createStore();
   storeTok = storeToken(store);
   card = await createCard();
-  user = await createAccount(card, 'test-pass-123');
+  user = await createAccount(card);
   holderTok = cardholderToken(user, card);
   tx = await insertTransaction({ cardholder: card, store });
 });
@@ -46,6 +47,7 @@ const beneficiaryRoutes = () => [
   ['GET', '/beneficiary/savings-summary'],
   ['GET', '/beneficiary/establishments'],
   ['POST', '/beneficiary/devices', { fcmToken: 'test-device-token' }],
+  ['POST', '/beneficiary/pin', { pin: TEST_PIN }],
   ['GET', '/announcements'],
 ];
 
@@ -105,13 +107,15 @@ describe('each app uses only its own routes', () => {
     await expectError(establishmentRoutes(), holderTok, 403, 'FORBIDDEN');
   });
 
-  it('the cashier list, the store PIN and the card QR code are gone: 404', async () => {
+  it('the cashier list, store PIN, card QR code and password sign-in are gone: 404', async () => {
     for (const [method, path, token] of [
       ['GET', `/establishments/${store.id}/cashiers`, storeTok],
       ['POST', `/establishments/${store.id}/cashiers`, storeTok],
       ['POST', `/establishments/${store.id}/verify-pin`, storeTok],
       ['PUT', `/transactions/${tx.reference}/receipt-image`, storeTok],
       ['GET', '/beneficiary/card-qr', holderTok],
+      ['POST', '/auth/claim'],
+      ['POST', '/auth/beneficiary/login'],
     ]) {
       const res = await api.call(method, path, { token });
       assert.equal(res.status, 404, `${method} ${path}`);
@@ -158,12 +162,7 @@ describe('companion role removed', () => {
   it('the User model accepts only role "cardholder"', async () => {
     const other = await createCard();
     await assert.rejects(
-      User.create({
-        cardholderId: other._id,
-        role: 'companion',
-        passwordHash: 'not-a-real-hash',
-        consentAt: new Date(),
-      }),
+      User.create({ cardholderId: other._id, role: 'companion', consentAt: new Date() }),
       (err) => err.name === 'ValidationError' && 'role' in err.errors,
     );
   });
@@ -173,13 +172,8 @@ describe('companion role removed', () => {
     await expectError([...beneficiaryRoutes(), receiptImage()], companion, 403, 'FORBIDDEN');
   });
 
-  it('sign-in and the profile report role "cardholder"', async () => {
-    const login = await api.call('POST', '/auth/beneficiary/login', {
-      body: { idNumber: card.idNumber, password: 'test-pass-123' },
-    });
-    assert.equal(login.status, 200);
-    assert.equal(login.body.user.role, 'cardholder');
-    const profile = await api.call('GET', '/beneficiary/profile', { token: login.body.token });
+  it('the profile reports role "cardholder"', async () => {
+    const profile = await api.call('GET', '/beneficiary/profile', { token: holderTok });
     assert.equal(profile.body.role, 'cardholder');
   });
 });

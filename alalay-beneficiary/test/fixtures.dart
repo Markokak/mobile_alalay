@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -77,15 +78,11 @@ Map<String, dynamic> pageJson(
   'total': total ?? items.length,
 };
 
-Map<String, dynamic> loginJson({
-  String authMode = 'password',
-  String expiresAt = '2099-01-01T00:00:00.000Z',
-}) => {
+/// `POST /auth/activation`. The session has no end date.
+Map<String, dynamic> activationJson() => {
   'token': 'header.payload.signature',
   'tokenType': 'Bearer',
-  'expiresAt': expiresAt,
-  'authMode': authMode,
-  'user': {'id': '665f1c2b9a1e4b0012345670', 'role': 'cardholder'},
+  'expiresAt': null,
   'cardholder': profileJson(),
 };
 
@@ -149,7 +146,7 @@ Map<String, dynamic> announcementJson() => {
 class FakeAdapter implements HttpClientAdapter {
   FakeAdapter(this.handler);
 
-  ResponseBody Function(RequestOptions options) handler;
+  FutureOr<ResponseBody> Function(RequestOptions options) handler;
   final List<RequestOptions> requests = [];
 
   @override
@@ -173,6 +170,18 @@ ResponseBody jsonBody(int status, Object body) => ResponseBody.fromString(
     Headers.contentTypeHeader: [Headers.jsonContentType],
   },
 );
+
+/// An error as the server sends it.
+ResponseBody errorBody(
+  int status,
+  String code, [
+  Map<String, dynamic>? details,
+]) => jsonBody(status, {
+  'error': {'code': code, 'message': 'Server text.', 'details': ?details},
+});
+
+/// 204: done, and nothing to say.
+ResponseBody noContent() => ResponseBody.fromString('', 204);
 
 Never offline(RequestOptions options) => throw DioException(
   requestOptions: options,

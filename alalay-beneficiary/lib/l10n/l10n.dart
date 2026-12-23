@@ -35,11 +35,6 @@ extension AppLabels on AppLocalizations {
     CardType.pwd => officePdao,
   };
 
-  String officeLong(CardType type) => switch (type) {
-    CardType.sc => officeOscaLong,
-    CardType.pwd => officePdaoLong,
-  };
-
   String cardState(CardState state) => switch (state) {
     CardState.valid => statusValid,
     CardState.expired => statusExpired,

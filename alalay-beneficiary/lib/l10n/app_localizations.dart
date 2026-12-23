@@ -173,7 +173,7 @@ abstract class AppLocalizations {
   /// No description provided for @errorSessionEnded.
   ///
   /// In en, this message translates to:
-  /// **'Your session has ended. Please log in again.'**
+  /// **'You were logged out. Scan your printed card to use the app again.'**
   String get errorSessionEnded;
 
   /// No description provided for @errorNotAllowed.
@@ -236,251 +236,323 @@ abstract class AppLocalizations {
   /// **'Showing what was saved on {date}.'**
   String staleSavedOn(String date);
 
-  /// No description provided for @loginIdLabel.
+  /// No description provided for @startTitle.
   ///
   /// In en, this message translates to:
-  /// **'ID number'**
-  String get loginIdLabel;
+  /// **'Welcome to ALALAY'**
+  String get startTitle;
 
-  /// No description provided for @loginIdHint.
+  /// No description provided for @startBody.
   ///
   /// In en, this message translates to:
-  /// **'As printed on your card, e.g. {example}'**
-  String loginIdHint(String example);
+  /// **'See the status of your card, your discounts and announcements. To start, scan the QR code on your printed senior citizen or PWD card.'**
+  String get startBody;
 
-  /// No description provided for @loginPasswordLabel.
+  /// No description provided for @startScanButton.
   ///
   /// In en, this message translates to:
-  /// **'Password'**
-  String get loginPasswordLabel;
+  /// **'Scan my card'**
+  String get startScanButton;
 
-  /// No description provided for @loginPasswordHint.
+  /// No description provided for @startNoCard.
   ///
   /// In en, this message translates to:
-  /// **'Enter your password'**
-  String get loginPasswordHint;
+  /// **'No card, or lost your card? Contact OSCA if you are a senior citizen, or PDAO if you are a person with disability.'**
+  String get startNoCard;
 
-  /// No description provided for @showPassword.
+  /// No description provided for @signedOutOtherPhoneTitle.
   ///
   /// In en, this message translates to:
-  /// **'Show password'**
-  String get showPassword;
+  /// **'This phone was logged out'**
+  String get signedOutOtherPhoneTitle;
 
-  /// No description provided for @hidePassword.
+  /// No description provided for @signedOutOtherPhoneBody.
   ///
   /// In en, this message translates to:
-  /// **'Hide password'**
-  String get hidePassword;
+  /// **'Your account was activated on another phone. It works on one phone at a time. If you did not do this, contact OSCA if you are a senior citizen, or PDAO if you are a person with disability.'**
+  String get signedOutOtherPhoneBody;
 
-  /// No description provided for @loginRememberMe.
+  /// No description provided for @accountDeactivatedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Remember my ID number'**
-  String get loginRememberMe;
+  /// **'Your account is deactivated'**
+  String get accountDeactivatedTitle;
 
-  /// No description provided for @loginRememberedTitle.
+  /// No description provided for @accountDeactivatedBody.
   ///
   /// In en, this message translates to:
-  /// **'Your ID number'**
-  String get loginRememberedTitle;
+  /// **'The office turned off your account, so you cannot use this app. Contact OSCA if you are a senior citizen, or PDAO if you are a person with disability.'**
+  String get accountDeactivatedBody;
 
-  /// No description provided for @loginRememberedSemantics.
+  /// No description provided for @signedOutEndedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Your saved ID number, partly hidden: {maskedId}'**
-  String loginRememberedSemantics(String maskedId);
+  /// **'You were logged out'**
+  String get signedOutEndedTitle;
 
-  /// No description provided for @loginUseAnotherId.
+  /// No description provided for @signedOutEndedBody.
   ///
   /// In en, this message translates to:
-  /// **'Use another ID number'**
-  String get loginUseAnotherId;
+  /// **'Scan your printed card to use the app again.'**
+  String get signedOutEndedBody;
 
-  /// No description provided for @loginForgotPassword.
+  /// No description provided for @activateStep.
   ///
   /// In en, this message translates to:
-  /// **'Forgot password?'**
-  String get loginForgotPassword;
+  /// **'Step {step} of {total}'**
+  String activateStep(int step, int total);
 
-  /// The design says Sign up; the button logs in.
+  /// No description provided for @scanTitle.
   ///
   /// In en, this message translates to:
-  /// **'Log In'**
-  String get loginButton;
+  /// **'Scan your card'**
+  String get scanTitle;
 
-  /// No description provided for @loginFirstTime.
+  /// No description provided for @scanCameraSemantics.
   ///
   /// In en, this message translates to:
-  /// **'First time using ALALAY?'**
-  String get loginFirstTime;
+  /// **'Camera for scanning the QR code on your card'**
+  String get scanCameraSemantics;
 
-  /// No description provided for @loginActivateButton.
+  /// No description provided for @scanChecking.
   ///
   /// In en, this message translates to:
-  /// **'Activate your Account'**
-  String get loginActivateButton;
+  /// **'Checking the card…'**
+  String get scanChecking;
 
-  /// No description provided for @loginIdRequired.
+  /// No description provided for @scanTorch.
   ///
   /// In en, this message translates to:
-  /// **'Enter your ID number.'**
-  String get loginIdRequired;
+  /// **'Flashlight'**
+  String get scanTorch;
 
-  /// No description provided for @loginPasswordRequired.
+  /// No description provided for @scanStep1.
   ///
   /// In en, this message translates to:
-  /// **'Enter your password.'**
-  String get loginPasswordRequired;
+  /// **'Get your printed senior citizen or PWD card.'**
+  String get scanStep1;
 
-  /// No description provided for @loginInvalidCredentials.
+  /// No description provided for @scanStep2.
   ///
   /// In en, this message translates to:
-  /// **'Wrong ID number or password.'**
-  String get loginInvalidCredentials;
+  /// **'Point the camera at the QR code.'**
+  String get scanStep2;
 
-  /// No description provided for @loginAccountDisabled.
+  /// No description provided for @scanStep3.
   ///
   /// In en, this message translates to:
-  /// **'This account is turned off. Contact OSCA if you are a senior citizen, or PDAO if you are a person with disability.'**
-  String get loginAccountDisabled;
+  /// **'Hold still until the next page opens.'**
+  String get scanStep3;
 
-  /// No description provided for @forgotPasswordTitle.
+  /// No description provided for @scanAgain.
   ///
   /// In en, this message translates to:
-  /// **'Forgot your password?'**
-  String get forgotPasswordTitle;
+  /// **'Scan again'**
+  String get scanAgain;
 
-  /// No description provided for @forgotPasswordBody.
+  /// No description provided for @scanPermissionTitle.
   ///
   /// In en, this message translates to:
-  /// **'Passwords cannot be reset in the app yet. Contact OSCA if you are a senior citizen, or PDAO if you are a person with disability. They will help you get back into your account.'**
-  String get forgotPasswordBody;
+  /// **'The camera is not allowed'**
+  String get scanPermissionTitle;
 
-  /// No description provided for @claimTitle.
+  /// No description provided for @scanPermissionBody.
   ///
   /// In en, this message translates to:
-  /// **'Activate your account'**
-  String get claimTitle;
+  /// **'ALALAY needs the camera to scan your card. Tap Try again and allow it. If nothing happens, open the phone settings, find ALALAY Card and allow the camera.'**
+  String get scanPermissionBody;
 
-  /// No description provided for @claimIntro.
+  /// No description provided for @scanCameraTitle.
   ///
   /// In en, this message translates to:
-  /// **'Use the ID number and birthdate printed on your senior citizen or PWD card. Then choose a password.'**
-  String get claimIntro;
+  /// **'The camera could not start'**
+  String get scanCameraTitle;
 
-  /// No description provided for @claimBirthdateLabel.
+  /// No description provided for @scanCameraBody.
   ///
   /// In en, this message translates to:
-  /// **'Birthdate'**
-  String get claimBirthdateLabel;
+  /// **'Close other apps that use the camera, then try again.'**
+  String get scanCameraBody;
 
-  /// No description provided for @claimBirthdatePickerHelp.
+  /// No description provided for @scanWrongCodeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Birthdate on your card'**
-  String get claimBirthdatePickerHelp;
+  /// **'This is not the QR code of a card'**
+  String get scanWrongCodeTitle;
 
-  /// No description provided for @claimBirthdateChoose.
+  /// No description provided for @scanWrongCodeBody.
   ///
   /// In en, this message translates to:
-  /// **'Choose your birthdate'**
-  String get claimBirthdateChoose;
+  /// **'Scan the QR code on your printed senior citizen or PWD card.'**
+  String get scanWrongCodeBody;
 
-  /// No description provided for @claimBirthdateSemantics.
+  /// No description provided for @activateNotRegisteredTitle.
   ///
   /// In en, this message translates to:
-  /// **'Birthdate: {date}'**
-  String claimBirthdateSemantics(String date);
+  /// **'This card is not registered'**
+  String get activateNotRegisteredTitle;
 
-  /// No description provided for @claimBirthdateNotChosenSemantics.
+  /// No description provided for @activateNotRegisteredBody.
   ///
   /// In en, this message translates to:
-  /// **'Birthdate, not chosen yet'**
-  String get claimBirthdateNotChosenSemantics;
+  /// **'Check that you scanned your own card. If you did, contact {office}.'**
+  String activateNotRegisteredBody(String office);
 
-  /// No description provided for @claimNewPasswordLabel.
+  /// No description provided for @activateCardBody.
   ///
   /// In en, this message translates to:
-  /// **'New password'**
-  String get claimNewPasswordLabel;
+  /// **'You can start using this app only with an active card. Contact {office}.'**
+  String activateCardBody(String office);
 
-  /// No description provided for @claimPasswordHelper.
+  /// No description provided for @consentTitle.
   ///
   /// In en, this message translates to:
-  /// **'At least {min} characters'**
-  String claimPasswordHelper(int min);
+  /// **'Your privacy'**
+  String get consentTitle;
 
-  /// No description provided for @claimConfirmPasswordLabel.
+  /// No description provided for @consentKeeps.
   ///
   /// In en, this message translates to:
-  /// **'Type the password again'**
-  String get claimConfirmPasswordLabel;
+  /// **'ALALAY keeps your card details, your barangay and the discounts recorded when you use your card.'**
+  String get consentKeeps;
 
-  /// No description provided for @claimIdFormatError.
+  /// No description provided for @consentWhoSees.
   ///
   /// In en, this message translates to:
-  /// **'Check the ID number. It looks like {example}.'**
-  String claimIdFormatError(String example);
+  /// **'You and authorized OSCA and PDAO staff can see them. A store sees only what it needs to check your card.'**
+  String get consentWhoSees;
 
-  /// No description provided for @claimBirthdateRequired.
+  /// No description provided for @consentOnePhone.
   ///
   /// In en, this message translates to:
-  /// **'Choose your birthdate.'**
-  String get claimBirthdateRequired;
+  /// **'Your account works on one phone at a time. If you already use it on another phone, that phone will be logged out.'**
+  String get consentOnePhone;
 
-  /// No description provided for @claimPasswordTooShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Use at least {min} characters.'**
-  String claimPasswordTooShort(int min);
-
-  /// No description provided for @claimPasswordMismatch.
-  ///
-  /// In en, this message translates to:
-  /// **'The passwords do not match.'**
-  String get claimPasswordMismatch;
-
-  /// No description provided for @claimConsentRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Read and accept the privacy notice to continue.'**
-  String get claimConsentRequired;
-
-  /// No description provided for @claimConsentText.
+  /// No description provided for @consentAccept.
   ///
   /// In en, this message translates to:
   /// **'I have read and I accept the ALALAY privacy notice.'**
-  String get claimConsentText;
+  String get consentAccept;
 
-  /// No description provided for @claimReadNotice.
+  /// No description provided for @consentRequired.
   ///
   /// In en, this message translates to:
-  /// **'Read the privacy notice'**
-  String get claimReadNotice;
+  /// **'Read and accept the privacy notice to continue.'**
+  String get consentRequired;
 
-  /// No description provided for @claimButton.
+  /// No description provided for @continueButton.
   ///
   /// In en, this message translates to:
-  /// **'Activate and log in'**
-  String get claimButton;
+  /// **'Continue'**
+  String get continueButton;
 
-  /// No description provided for @claimMismatch.
+  /// No description provided for @pinCreateTitle.
   ///
   /// In en, this message translates to:
-  /// **'We could not match these details with an active card. Check the ID number and birthdate printed on your card.'**
-  String get claimMismatch;
+  /// **'Make your PIN'**
+  String get pinCreateTitle;
 
-  /// No description provided for @claimAlreadyClaimed.
+  /// No description provided for @pinCreateBody.
   ///
   /// In en, this message translates to:
-  /// **'This card already has an account. Log in with your password.'**
-  String get claimAlreadyClaimed;
+  /// **'Choose {length} numbers that only you know. The app asks for this PIN once every {days} days.'**
+  String pinCreateBody(int length, int days);
 
-  /// No description provided for @claimGoToLogin.
+  /// No description provided for @pinNewLabel.
   ///
   /// In en, this message translates to:
-  /// **'Go to log in'**
-  String get claimGoToLogin;
+  /// **'New PIN'**
+  String get pinNewLabel;
+
+  /// No description provided for @pinAgainLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the PIN again'**
+  String get pinAgainLabel;
+
+  /// No description provided for @pinLengthError.
+  ///
+  /// In en, this message translates to:
+  /// **'Type all {length} numbers of the PIN.'**
+  String pinLengthError(int length);
+
+  /// No description provided for @pinMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The two PINs are not the same.'**
+  String get pinMismatch;
+
+  /// No description provided for @pinShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the PIN'**
+  String get pinShow;
+
+  /// No description provided for @pinHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the PIN'**
+  String get pinHide;
+
+  /// No description provided for @activateButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Activate my account'**
+  String get activateButton;
+
+  /// No description provided for @unlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your PIN'**
+  String get unlockTitle;
+
+  /// No description provided for @unlockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The app asks for your PIN once every {days} days.'**
+  String unlockBody(int days);
+
+  /// No description provided for @unlockPinLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN'**
+  String get unlockPinLabel;
+
+  /// No description provided for @unlockButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Open ALALAY'**
+  String get unlockButton;
+
+  /// No description provided for @unlockWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Wrong PIN. You have 1 try left.} other{Wrong PIN. You have {count} tries left.}}'**
+  String unlockWrong(int count);
+
+  /// No description provided for @unlockLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =1{Too many wrong tries. Try again in 1 minute.} other{Too many wrong tries. Try again in {minutes} minutes.}}'**
+  String unlockLocked(int minutes);
+
+  /// No description provided for @unlockForgot.
+  ///
+  /// In en, this message translates to:
+  /// **'I forgot my PIN'**
+  String get unlockForgot;
+
+  /// No description provided for @unlockForgotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot your PIN?'**
+  String get unlockForgotTitle;
+
+  /// No description provided for @unlockForgotBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone will be logged out. Then scan your printed card again and make a new PIN. Have your card ready.'**
+  String get unlockForgotBody;
 
   /// No description provided for @privacyTitle.
   ///
@@ -521,7 +593,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyKeepsBody.
   ///
   /// In en, this message translates to:
-  /// **'• Your card ID number, your name as printed on the card, your card type, whether the card is active, and its expiry date if it has one.\n• Your barangay. ALALAY never keeps your full address.\n• Your birthdate, used only to confirm that the card is yours when you activate it. It is never shown or sent back to any app.\n• Your password, kept only in a form that cannot be read back.\n• The discounts recorded when you show your card at a participating store: store, branch, date, amounts, discount type and reference number.'**
+  /// **'• Your card ID number, your name as printed on the card, your card type, the status of the card, and its expiry date if it has one.\n• Your barangay. ALALAY never keeps your full address.\n• Your birthdate, if the office recorded it. The apps do not use it or show it.\n• Your PIN, kept only in a form that cannot be read back, and the date you accepted this notice.\n• The discounts recorded when you show your card at a participating store: store, branch, date, amounts, discount type, reference number and a photo of the receipt.'**
   String get privacyKeepsBody;
 
   /// No description provided for @privacyNotCollectTitle.
@@ -533,7 +605,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyNotCollectBody.
   ///
   /// In en, this message translates to:
-  /// **'Your location, contacts, photos or files. There is no advertising or analytics tracking in this app. Card checks that fail are not recorded.'**
+  /// **'Your location, contacts or files. This app uses the camera only to scan the QR code on your card and keeps no picture of it. There is no advertising or analytics tracking in this app. Card checks that fail are not recorded.'**
   String get privacyNotCollectBody;
 
   /// No description provided for @privacyWhyTitle.
@@ -557,7 +629,7 @@ abstract class AppLocalizations {
   /// Must match what GET /cards/verify returns to the store.
   ///
   /// In en, this message translates to:
-  /// **'You. When a cashier at a participating store checks your card, the store sees your ID number, name, card type, barangay, card status, expiry date and how much of your weekly BNPC discount you have used. Authorized OSCA and PDAO staff can review records through the ALALAY web portal.'**
+  /// **'You. When a cashier at a participating store checks your card, the store sees your name, card type, card status, expiry date and the last 3 digits of your ID number. A store also sees the discounts that it recorded for you. Authorized OSCA and PDAO staff can review records through the ALALAY web portal.'**
   String get privacyWhoSeesBody;
 
   /// No description provided for @privacyPhoneTitle.
@@ -569,7 +641,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyPhoneBody.
   ///
   /// In en, this message translates to:
-  /// **'Your login session is kept in the phone\'s secure storage. If you choose \"Remember my ID number\", your ID number is kept there too, never your password. A copy of your card details (with the ID number hidden) and your recent history is kept so you can see them offline. Logging out removes all of it except the remembered ID number and your settings (language, text size and contrast).'**
+  /// **'This phone stays logged in, and the login is kept in the phone\'s secure storage. Your PIN is never kept on the phone. A copy of your card details (with the ID number hidden) and your recent history is kept so you can see them offline. Logging out removes all of it except your settings (language, text size and contrast).'**
   String get privacyPhoneBody;
 
   /// No description provided for @privacyRightsTitle.
@@ -961,18 +1033,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'PDAO'**
   String get officePdao;
-
-  /// No description provided for @officeOscaLong.
-  ///
-  /// In en, this message translates to:
-  /// **'Office of Senior Citizens Affairs (OSCA)'**
-  String get officeOscaLong;
-
-  /// No description provided for @officePdaoLong.
-  ///
-  /// In en, this message translates to:
-  /// **'Persons with Disability Affairs Office (PDAO)'**
-  String get officePdaoLong;
 
   /// No description provided for @discountTwenty.
   ///
@@ -1568,18 +1628,6 @@ abstract class AppLocalizations {
   /// **'What ALALAY keeps and who can see it'**
   String get profilePrivacySubtitle;
 
-  /// No description provided for @profileDevSignInTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Development sign-in'**
-  String get profileDevSignInTitle;
-
-  /// No description provided for @profileDevSignInBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The server is using its temporary login, so your password was not checked.'**
-  String get profileDevSignInBody;
-
   /// No description provided for @profileLoading.
   ///
   /// In en, this message translates to:
@@ -1721,7 +1769,7 @@ abstract class AppLocalizations {
   /// No description provided for @logoutBody.
   ///
   /// In en, this message translates to:
-  /// **'Your card details and history will be removed from this phone. Log in again to see them.'**
+  /// **'Your card details and history will be removed from this phone. To use the app again, scan your printed card and make a new PIN.'**
   String get logoutBody;
 
   /// No description provided for @logoutConfirm.
@@ -1772,17 +1820,23 @@ abstract class AppLocalizations {
   /// **'Renew your card at OSCA (senior citizens) or PDAO (persons with disability). Until then, stores cannot record your discount with ALALAY, but you can still see your history.'**
   String get helpExpiredA;
 
-  /// No description provided for @helpPasswordQ.
+  /// No description provided for @helpPinA.
   ///
   /// In en, this message translates to:
-  /// **'I forgot my password'**
-  String get helpPasswordQ;
+  /// **'When the app asks for your PIN, tap \"I forgot my PIN\". Then scan your printed card and make a new PIN.'**
+  String get helpPinA;
 
-  /// No description provided for @helpPasswordA.
+  /// No description provided for @helpNewPhoneQ.
   ///
   /// In en, this message translates to:
-  /// **'Contact OSCA or PDAO. Passwords cannot be reset in the app yet.'**
-  String get helpPasswordA;
+  /// **'I have a new phone'**
+  String get helpNewPhoneQ;
+
+  /// No description provided for @helpNewPhoneA.
+  ///
+  /// In en, this message translates to:
+  /// **'Install ALALAY on the new phone and scan your printed card. The old phone will be logged out.'**
+  String get helpNewPhoneA;
 
   /// No description provided for @helpDetailsQ.
   ///
@@ -1850,11 +1904,11 @@ abstract class AppLocalizations {
   /// **'The app has no advertising and no tracking.'**
   String get aboutNoTracking;
 
-  /// No description provided for @aboutPrivacyButton.
+  /// No description provided for @readPrivacyNotice.
   ///
   /// In en, this message translates to:
   /// **'Read the privacy notice'**
-  String get aboutPrivacyButton;
+  String get readPrivacyNotice;
 
   /// No description provided for @announcementsTitle.
   ///

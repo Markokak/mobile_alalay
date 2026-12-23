@@ -6,9 +6,10 @@ import '../../features/announcements/domain/announcement.dart';
 import '../../features/announcements/presentation/announcement_details_screen.dart';
 import '../../features/announcements/presentation/announcements_screen.dart';
 import '../../features/auth/data/auth_repository.dart';
-import '../../features/auth/presentation/claim_screen.dart';
-import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/activation_screen.dart';
 import '../../features/auth/presentation/privacy_notice_screen.dart';
+import '../../features/auth/presentation/start_screen.dart';
+import '../../features/auth/presentation/unlock_screen.dart';
 import '../../features/establishments/presentation/stores_screen.dart';
 import '../../features/profile/presentation/home_screen.dart';
 import '../../features/profile/presentation/my_card_screen.dart';
@@ -25,8 +26,8 @@ import '../widgets/alalay_bottom_nav.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
-/// Screens reachable without a session.
-const _publicPaths = {'/login', '/claim', '/privacy'};
+/// Screens for a phone that is not signed in.
+const _publicPaths = {'/start', '/activate', '/privacy'};
 
 BeneficiaryTransaction? _transaction(GoRouterState state) =>
     state.extra is BeneficiaryTransaction
@@ -38,7 +39,8 @@ Announcement? _announcement(GoRouterState state) =>
 
 /// Four tabs: Home, My Card, History and Profile. Screens opened from a tab
 /// stay inside it, under the bottom bar; the privacy notice covers the whole
-/// screen.
+/// screen. Without a session only the activation pages open, and while the
+/// PIN is due only the page that asks for it.
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.listen(authSessionProvider, (_, _) => refresh.value++);
@@ -49,14 +51,18 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final loc = state.matchedLocation;
-      final signedIn = ref.read(authSessionProvider) != null;
-      if (!signedIn) return _publicPaths.contains(loc) ? null : '/login';
-      if (loc == '/login' || loc == '/claim') return '/home';
+      final session = ref.read(authSessionProvider);
+      if (session == null) return _publicPaths.contains(loc) ? null : '/start';
+      if (session.pinDue()) return loc == '/unlock' ? null : '/unlock';
+      if (const {'/start', '/activate', '/unlock'}.contains(loc)) {
+        return '/home';
+      }
       return null;
     },
     routes: [
-      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      GoRoute(path: '/claim', builder: (_, _) => const ClaimScreen()),
+      GoRoute(path: '/start', builder: (_, _) => const StartScreen()),
+      GoRoute(path: '/activate', builder: (_, _) => const ActivationScreen()),
+      GoRoute(path: '/unlock', builder: (_, _) => const UnlockScreen()),
       GoRoute(
         path: '/privacy',
         parentNavigatorKey: _rootNavigatorKey,

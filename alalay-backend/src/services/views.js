@@ -23,10 +23,6 @@ export function participatingEstablishmentView(est) {
   return { name: est.name, branch: est.branch, businessType: est.businessType };
 }
 
-export function userView(user) {
-  return { id: idOf(user), role: user.role };
-}
-
 /** Beneficiary profile. The ID number is always masked here. */
 export function cardholderProfileView(cardholder, bnpcWeek, now = new Date()) {
   return {

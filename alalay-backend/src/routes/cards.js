@@ -31,7 +31,8 @@ router.get('/verify/:idNumber', async (req, res) => {
   }
   if (state !== 'valid') return invalid(state); // notFound, inactive or revoked
 
-  const usage = await weeklyBnpcUsage(cardholder._id);
+  // Only what the cashier needs to confirm the card. The privacy notice in
+  // the Beneficiary App lists these values: update it when this changes.
   return res.json({
     result: 'valid',
     cardholder: {
@@ -39,11 +40,8 @@ router.get('/verify/:idNumber', async (req, res) => {
       idNumber: cardholder.idNumber,
       cardType: cardholder.cardType,
       displayName: cardholder.displayName,
-      barangay: cardholder.barangay,
       status: cardholder.status,
       expiryDate: businessDateString(cardholder.expiryDate),
-      currentWeekBnpcDiscountCentavos: usage.usedCentavos,
-      bnpcWeeklyCapCentavos: usage.capCentavos,
     },
   });
 });

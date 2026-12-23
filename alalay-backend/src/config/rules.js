@@ -6,6 +6,8 @@ import { readBool, readInt, readString } from './env.js';
  */
 const DEFAULT_ID_NUMBER_PATTERN = '^(SC|PWD)-[A-Z0-9]{4}-\\d{4}-\\d{4}$';
 
+const pinLength = readInt('CARDHOLDER_PIN_LENGTH', 6, { min: 4, max: 12 });
+
 export const rules = Object.freeze({
   /** OPEN: format of SC / PWD ID numbers, matched against the uppercase value. */
   idNumberPattern: new RegExp(readString('ID_NUMBER_PATTERN', DEFAULT_ID_NUMBER_PATTERN)),
@@ -29,4 +31,14 @@ export const rules = Object.freeze({
 
   /** Characters left visible when an ID number is masked. */
   maskVisibleChars: 3,
+
+  // PIN of the Beneficiary App.
+  /** Digits only. The length (6) is a SAMPLE value, the same as AppConfig.pinLength in the app. */
+  pinPattern: new RegExp(`^\\d{${pinLength}}$`),
+  /** The app asks for the PIN again after this many days. */
+  pinValidDays: readInt('CARDHOLDER_PIN_VALID_DAYS', 7, { min: 1 }),
+  /** Wrong tries in a row before the PIN is locked ... */
+  pinMaxAttempts: readInt('CARDHOLDER_PIN_MAX_ATTEMPTS', 5, { min: 1 }),
+  /** ... for this long. */
+  pinLockSeconds: readInt('CARDHOLDER_PIN_LOCK_SECONDS', 900, { min: 1 }),
 });

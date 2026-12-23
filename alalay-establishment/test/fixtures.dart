@@ -45,17 +45,12 @@ Map<String, dynamic> cardholderJson({
   String? displayName = 'SAMPLE Rosa Dela Cruz',
   String status = 'active',
   String? expiryDate = '2030-12-31',
-  int usedBnpc = 0,
-  int capBnpc = 12500,
 }) => {
   'idNumber': idNumber,
   'cardType': cardType,
   'displayName': displayName,
-  'barangay': 'Sample Barangay',
   'status': status,
   'expiryDate': expiryDate,
-  'currentWeekBnpcDiscountCentavos': usedBnpc,
-  'bnpcWeeklyCapCentavos': capBnpc,
 };
 
 /// The answer of `GET /cards/verify/:idNumber` for the sample registry.

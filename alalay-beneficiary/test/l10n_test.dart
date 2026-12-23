@@ -60,7 +60,7 @@ void main() {
       for (final l in [en, fil]) {
         for (final t in CardType.values) {
           expect(l.cardType(t), isNotEmpty);
-          expect(l.officeLong(t), isNotEmpty);
+          expect(l.office(t), isNotEmpty);
         }
         for (final t in DiscountType.values) {
           expect(l.discountType(t), isNotEmpty);
@@ -116,11 +116,11 @@ void main() {
         code: 'TOKEN_EXPIRED',
       );
       expect(en.apiError(expired), en.errorSessionEnded);
-      const wrongPassword = ApiException(
+      const wrongPin = ApiException(
         ApiErrorType.unauthorized,
-        code: 'INVALID_CREDENTIALS',
+        code: 'PIN_INVALID',
       );
-      expect(en.apiError(wrongPassword), en.errorInvalid);
+      expect(en.apiError(wrongPin), en.errorInvalid);
       expect(en.apiError(StateError('x')), en.errorGeneric);
     });
 
@@ -131,6 +131,8 @@ void main() {
         expect(fil.historyShowing(n), contains('$n'), reason: 'n=$n');
         expect(fil.storesCount(n), contains('$n'), reason: 'n=$n');
         expect(fil.homeFromPurchases(n), contains('$n'), reason: 'n=$n');
+        expect(fil.unlockWrong(n), contains('$n'), reason: 'n=$n');
+        expect(fil.unlockLocked(n), contains('$n'), reason: 'n=$n');
       }
     });
   });

@@ -1,4 +1,5 @@
 import 'package:alalay_beneficiary/features/announcements/domain/announcement.dart';
+import 'package:alalay_beneficiary/features/auth/domain/beneficiary_session.dart';
 import 'package:alalay_beneficiary/features/profile/presentation/my_card_screen.dart';
 import 'package:alalay_beneficiary/features/settings/domain/app_settings.dart';
 import 'package:alalay_beneficiary/features/transactions/domain/beneficiary_transaction.dart';
@@ -387,21 +388,40 @@ void main() {
         expect(tester.takeException(), isNull, reason: 'history filters');
       });
 
-      testWidgets('login and activation, $name', (tester) async {
+      testWidgets('activation and PIN, $name', (tester) async {
+        Future<void> fits(String page) async {
+          expect(tester.takeException(), isNull, reason: page);
+          await scrollToEnd(tester);
+          expect(tester.takeException(), isNull, reason: '$page, scrolled');
+        }
+
         final c = await pumpApp(
           tester,
           settings: settings,
           systemTextScale: systemScale,
           signedIn: false,
+          signedOut: SignedOutReason.otherPhone,
         );
-        expect(find.byType(TextField), findsWidgets);
-        await scrollToEnd(tester);
-        expect(tester.takeException(), isNull, reason: '/login');
+        await fits('start');
+        await scanCard(tester, c, 'not a card');
+        await fits('scan: not a card');
+        await tapOn(tester, find.byType(FilledButton));
+        await fits('scan');
+        await scanCard(tester, c);
+        await fits('consent');
+        await acceptConsent(tester);
+        await fits('new PIN');
+        await tapOn(tester, find.byType(FilledButton));
+        await fits('new PIN: nothing typed');
 
-        routerOf(c).go('/claim');
-        await settle(tester);
-        await scrollToEnd(tester);
-        expect(tester.takeException(), isNull, reason: '/claim');
+        await pumpApp(
+          tester,
+          settings: settings,
+          systemTextScale: systemScale,
+          session: pinDueSession,
+        );
+        expect(find.byType(TextField), findsOneWidget);
+        await fits('PIN');
       });
     }
   });

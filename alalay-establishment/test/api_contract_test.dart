@@ -139,7 +139,6 @@ void main() {
       cardholder: Cardholder.fromJson(const {
         'idNumber': 'SC-TEST-0187-2041',
         'cardType': 'sc',
-        'barangay': 'Sample Barangay',
         'status': 'active',
       }),
       establishmentId: 'est-test-1',

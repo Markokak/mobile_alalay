@@ -1,55 +1,23 @@
+import '../../../core/config/app_config.dart';
+import '../../../core/network/api_exception.dart';
 import '../../profile/domain/cardholder_profile.dart';
 
-/// `user` in the claim and login answers.
-class BeneficiaryUser {
-  const BeneficiaryUser({required this.id, required this.role});
-
-  final String id;
-
-  /// Always `cardholder`: the only beneficiary role.
-  final String role;
-
-  factory BeneficiaryUser.fromJson(Map<String, dynamic> json) =>
-      BeneficiaryUser(
-        id: json['id'].toString(),
-        role: (json['role'] as String?) ?? 'cardholder',
-      );
-
-  Map<String, dynamic> toJson() => {'id': id, 'role': role};
-}
-
-/// Answer of `POST /auth/claim` and `POST /auth/beneficiary/login`:
-/// `{ token, tokenType, expiresAt, authMode, user, cardholder }`.
-class LoginResponse {
-  const LoginResponse({
-    required this.token,
-    required this.tokenType,
-    required this.expiresAt,
-    required this.authMode,
-    required this.user,
-    required this.cardholder,
-  });
+/// Answer of `POST /auth/activation`:
+/// `{ token, tokenType, expiresAt, cardholder }`. The session has no end date:
+/// the cardholder stays signed in.
+class ActivationResponse {
+  const ActivationResponse({required this.token, required this.cardholder});
 
   final String token;
-  final String tokenType;
-  final DateTime? expiresAt;
-
-  /// `password`, or `bypass` while the server's temporary login is on.
-  final String authMode;
-  final BeneficiaryUser user;
   final CardholderProfile cardholder;
 
-  factory LoginResponse.fromJson(Map<String, dynamic> json) {
+  factory ActivationResponse.fromJson(Map<String, dynamic> json) {
     final token = json['token'];
     if (token is! String || token.isEmpty) {
       throw const FormatException('The server did not return a session.');
     }
-    return LoginResponse(
+    return ActivationResponse(
       token: token,
-      tokenType: (json['tokenType'] as String?) ?? 'Bearer',
-      expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? '')?.toUtc(),
-      authMode: (json['authMode'] as String?) ?? 'password',
-      user: BeneficiaryUser.fromJson(json['user'] as Map<String, dynamic>),
       cardholder: CardholderProfile.fromJson(
         json['cardholder'] as Map<String, dynamic>,
       ),
@@ -57,40 +25,43 @@ class LoginResponse {
   }
 }
 
-/// The signed-in session kept on the device. The token lives in secure
-/// storage; nothing here holds the raw ID number.
+/// This phone is signed in. The token lives in secure storage, not here.
 class AuthSession {
-  const AuthSession({
-    required this.user,
-    required this.provisional,
-    this.expiresAt,
-  });
+  const AuthSession({required this.pinDueAt});
 
-  final BeneficiaryUser user;
+  /// The PIN was just accepted. Counted with the phone's own clock, so a phone
+  /// with a wrong date is not asked again at once. The server counts with its
+  /// own clock, and its answer `PIN_REQUIRED` comes first.
+  AuthSession.pinAccepted()
+    : pinDueAt = DateTime.now().toUtc().add(
+        const Duration(days: AppConfig.pinValidDays),
+      );
 
-  /// Signed in through the server's temporary bypass.
-  final bool provisional;
-  final DateTime? expiresAt;
+  /// The PIN is asked again from this moment on.
+  final DateTime pinDueAt;
 
-  bool isExpired([DateTime? now]) =>
-      expiresAt != null &&
-      !(now ?? DateTime.now()).toUtc().isBefore(expiresAt!);
+  /// Whether the PIN must be entered before anything else is shown.
+  bool pinDue([DateTime? now]) =>
+      !(now ?? DateTime.now()).toUtc().isBefore(pinDueAt);
 
-  factory AuthSession.fromLogin(LoginResponse login) => AuthSession(
-    user: login.user,
-    provisional: login.authMode == 'bypass',
-    expiresAt: login.expiresAt,
-  );
+  factory AuthSession.fromJson(Map<String, dynamic> json) =>
+      AuthSession(pinDueAt: DateTime.parse(json['pinDueAt'] as String).toUtc());
 
-  factory AuthSession.fromJson(Map<String, dynamic> json) => AuthSession(
-    user: BeneficiaryUser.fromJson(json['user'] as Map<String, dynamic>),
-    provisional: json['provisional'] as bool? ?? false,
-    expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? '')?.toUtc(),
-  );
+  Map<String, dynamic> toJson() => {'pinDueAt': pinDueAt.toIso8601String()};
+}
 
-  Map<String, dynamic> toJson() => {
-    'user': user.toJson(),
-    'provisional': provisional,
-    'expiresAt': expiresAt?.toIso8601String(),
+/// Why this phone was signed out without the cardholder asking for it. The
+/// start screen explains it.
+enum SignedOutReason {
+  otherPhone,
+  deactivated,
+
+  /// Any other reason, for example an app update that changed the sign-in.
+  ended;
+
+  static SignedOutReason of(ApiException error) => switch (error.code) {
+    ApiException.signedOutOtherPhone => otherPhone,
+    ApiException.accountDeactivated => deactivated,
+    _ => ended,
   };
 }

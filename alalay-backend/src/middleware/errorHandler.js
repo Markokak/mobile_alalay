@@ -26,6 +26,9 @@ export function errorHandler(err, req, res, next) {
   }
 
   if (err instanceof HttpError) {
+    if (err.details?.retryAfterSeconds) {
+      res.set('Retry-After', String(err.details.retryAfterSeconds));
+    }
     send(res, err.status, err.code, err.message, err.details);
     return;
   }

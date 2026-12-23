@@ -40,8 +40,7 @@ enum CardStatus {
 }
 
 /// What the cashier needs to confirm a valid card, from
-/// `GET /cards/verify/:idNumber`. The rest of the answer (barangay, weekly
-/// BNPC use) is not kept.
+/// `GET /cards/verify/:idNumber`.
 class Cardholder {
   const Cardholder({
     required this.idNumber,

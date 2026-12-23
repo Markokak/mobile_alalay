@@ -4,6 +4,7 @@ import 'package:alalay_beneficiary/core/config/app_config.dart';
 import 'package:alalay_beneficiary/core/network/api_client.dart';
 import 'package:alalay_beneficiary/core/storage/local_storage_service.dart';
 import 'package:alalay_beneficiary/features/auth/data/auth_repository.dart';
+import 'package:alalay_beneficiary/features/auth/domain/beneficiary_session.dart';
 import 'package:alalay_beneficiary/features/establishments/domain/business_type.dart';
 import 'package:alalay_beneficiary/features/transactions/data/transactions_repository.dart';
 import 'package:alalay_beneficiary/features/transactions/domain/beneficiary_transaction.dart';
@@ -17,7 +18,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixtures.dart';
-import 'helpers/test_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -213,7 +213,9 @@ void main() {
                 ..httpClientAdapter = adapter,
             ),
           ),
-          initialSessionProvider.overrideWithValue(sampleSession()),
+          initialSessionProvider.overrideWithValue(
+            AuthSession(pinDueAt: DateTime.utc(2099)),
+          ),
         ],
       );
       addTearDown(container.dispose);

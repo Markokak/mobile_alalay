@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Local persistence. Secrets (the session token, a remembered ID number) go
-/// to the platform keystore through [FlutterSecureStorage];
-/// everything else (masked data and settings only) to [SharedPreferences].
+/// Local persistence. The session token goes to the platform keystore through
+/// [FlutterSecureStorage]; everything else (masked data and settings only) to
+/// [SharedPreferences]. The PIN is never kept.
 class LocalStorageService {
   LocalStorageService(this._prefs, this._secure);
 
@@ -22,25 +22,9 @@ class LocalStorageService {
   Future<void> writeSessionToken(String token) =>
       _secure.write(key: _tokenKey, value: token);
 
-  /// ID number saved by "Remember my ID number" on the login screen. Never
-  /// the password.
-  static const _rememberedIdKey = 'login.rememberedId';
-
-  Future<String?> readRememberedId() => _secure.read(key: _rememberedIdKey);
-
-  Future<void> writeRememberedId(String idNumber) =>
-      _secure.write(key: _rememberedIdKey, value: idNumber);
-
-  Future<void> deleteRememberedId() => _secure.delete(key: _rememberedIdKey);
-
-  /// Deletes everything in secure storage (the session token). The
-  /// remembered ID number is kept unless [includeRememberedId] is set, so
-  /// "Remember my ID number" still works after signing out.
-  Future<void> clearSecure({bool includeRememberedId = false}) async {
-    final remembered = includeRememberedId ? null : await readRememberedId();
-    await _secure.deleteAll();
-    if (remembered != null) await writeRememberedId(remembered);
-  }
+  /// Deletes everything in secure storage, also what an older version of the
+  /// app kept there (the ID number, the text of the card's QR code).
+  Future<void> clearSecure() => _secure.deleteAll();
 
   // --- preferences ------------------------------------------------------------
 

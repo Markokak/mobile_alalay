@@ -5,6 +5,7 @@ import 'package:alalay_beneficiary/core/network/api_exception.dart';
 import 'package:alalay_beneficiary/core/network/auth_interceptor.dart';
 import 'package:alalay_beneficiary/core/storage/local_storage_service.dart';
 import 'package:alalay_beneficiary/features/auth/data/auth_repository.dart';
+import 'package:alalay_beneficiary/features/auth/domain/beneficiary_session.dart';
 import 'package:alalay_beneficiary/features/establishments/data/establishments_repository.dart';
 import 'package:alalay_beneficiary/features/establishments/domain/business_type.dart';
 import 'package:alalay_beneficiary/features/profile/data/profile_repository.dart';
@@ -17,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixtures.dart';
+import 'helpers/test_app.dart' show sampleCard, samplePin;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -41,78 +43,144 @@ void main() {
   });
 
   group('AuthRepository', () {
-    test(
-      'login normalizes the ID and stores token, session and profile',
-      () async {
-        adapter.handler = (o) => jsonBody(200, loginJson());
-        final repo = AuthRepository(api, storage);
-        await repo.login(idNumber: '  sc-demo-0187-2041 ', password: 'pw');
+    Future<AuthRepository> activated() async {
+      adapter.handler = (o) => jsonBody(201, activationJson());
+      final repo = AuthRepository(api, storage);
+      await repo.activate(idNumber: sampleCard, consent: true, pin: samplePin);
+      return repo;
+    }
 
-        final req = adapter.requests.single;
-        expect(req.path, '/auth/beneficiary/login');
-        expect(req.data, {'idNumber': 'SC-DEMO-0187-2041', 'password': 'pw'});
-        expect(await storage.readSessionToken(), 'header.payload.signature');
-        expect(
-          ProfileRepository(api, storage).cachedProfile()?.value.barangay,
-          'Batasan Hills',
-        );
-        final restored = await repo.restore();
-        expect(restored?.user.role, 'cardholder');
+    /// Everything the app keeps on the phone.
+    Future<String> onPhone() async {
+      final prefs = await SharedPreferences.getInstance();
+      final secure = await const FlutterSecureStorage().readAll();
+      return [
+        for (final key in prefs.getKeys()) '$key=${prefs.get(key)}',
+        ...secure.values,
+      ].join('\n');
+    }
+
+    test('the card check sends only the ID number', () async {
+      adapter.handler = (o) => noContent();
+      await AuthRepository(api, storage).checkCard(sampleCard);
+      final request = adapter.requests.single;
+      expect(request.path, '/auth/activation/check');
+      expect(request.data, {'idNumber': sampleCard});
+    });
+
+    test('activation sends the card, the consent and the PIN', () async {
+      final repo = await activated();
+      final request = adapter.requests.single;
+      expect(request.path, '/auth/activation');
+      expect(request.data, {
+        'idNumber': sampleCard,
+        'consent': true,
+        'pin': samplePin,
+      });
+      expect(await storage.readSessionToken(), 'header.payload.signature');
+      expect(
+        ProfileRepository(api, storage).cachedProfile()?.value.barangay,
+        'Batasan Hills',
+      );
+      expect((await repo.restore())?.pinDue(), isFalse);
+    });
+
+    test(
+      'the PIN and the full ID number are never kept on the phone',
+      () async {
+        final repo = await activated();
+        adapter.handler = (o) => noContent();
+        await repo.enterPin(samplePin);
+        final kept = await onPhone();
+        expect(kept, contains('*041'));
+        expect(kept, isNot(contains(samplePin)));
+        expect(kept, isNot(contains(sampleCard)));
       },
     );
 
-    test('claim sends the birthdate as YYYY-MM-DD and the consent', () async {
-      adapter.handler = (o) => jsonBody(201, loginJson());
-      await AuthRepository(api, storage).claim(
-        idNumber: 'SC-DEMO-0187-2041',
-        birthdate: DateTime(1955, 3, 14),
-        password: 'sample-pass-123',
-        consent: true,
-      );
-      final req = adapter.requests.single;
-      expect(req.path, '/auth/claim');
-      expect(req.data, {
-        'idNumber': 'SC-DEMO-0187-2041',
-        'birthdate': '1955-03-14',
-        'password': 'sample-pass-123',
-        'consent': true,
-      });
-    });
-
-    test('server errors keep their code', () async {
-      adapter.handler = (o) => jsonBody(400, {
-        'error': {'code': 'CLAIM_MISMATCH', 'message': 'No match.'},
-      });
+    test('a refused card keeps the error code and signs nobody in', () async {
+      adapter.handler = (o) => errorBody(422, 'CARD_REVOKED');
+      final repo = AuthRepository(api, storage);
       await expectLater(
-        AuthRepository(api, storage).claim(
-          idNumber: 'SC-DEMO-0187-2041',
-          birthdate: DateTime(1955, 3, 14),
-          password: 'sample-pass-123',
-          consent: true,
-        ),
+        repo.activate(idNumber: sampleCard, consent: true, pin: samplePin),
         throwsA(
-          isA<ApiException>().having((e) => e.code, 'code', 'CLAIM_MISMATCH'),
+          isA<ApiException>().having((e) => e.code, 'code', 'CARD_REVOKED'),
         ),
       );
       expect(await storage.readSessionToken(), isNull);
+      expect(await repo.restore(), isNull);
     });
 
-    test('an expired saved session is dropped on start', () async {
-      adapter.handler = (o) =>
-          jsonBody(200, loginJson(expiresAt: '2026-01-01T00:00:00.000Z'));
-      final repo = AuthRepository(api, storage);
-      await repo.login(idNumber: 'SC-DEMO-0187-2041', password: 'pw');
-      expect(await repo.restore(now: DateTime.utc(2026, 6, 1)), isNull);
-      expect(await storage.readSessionToken(), isNull);
+    test(
+      'once due, the PIN stays due until the right one is entered',
+      () async {
+        final repo = await activated();
+        await repo.markPinDue();
+        expect((await repo.restore())?.pinDue(), isTrue);
+
+        adapter.handler = (o) => errorBody(401, 'PIN_INVALID');
+        await expectLater(
+          repo.enterPin('000000'),
+          throwsA(isA<ApiException>()),
+        );
+        expect((await repo.restore())?.pinDue(), isTrue);
+
+        adapter.handler = (o) => noContent();
+        await repo.enterPin(samplePin);
+        expect(adapter.requests.last.path, '/beneficiary/pin');
+        expect(adapter.requests.last.data, {'pin': samplePin});
+        expect((await repo.restore())?.pinDue(), isFalse);
+      },
+    );
+
+    test('signing out removes everything about the cardholder', () async {
+      final repo = await activated();
+      await storage.setString('settings.language', 'fil');
+      await repo.signOut();
+      expect(await onPhone(), 'settings.language=fil');
+      expect(repo.signedOutReason, isNull);
     });
 
-    test('clear removes the token and the caches', () async {
-      adapter.handler = (o) => jsonBody(200, loginJson());
-      final repo = AuthRepository(api, storage);
-      await repo.login(idNumber: 'SC-DEMO-0187-2041', password: 'pw');
-      await repo.clear();
+    test('the reason for signing out is still known after a restart', () async {
+      final repo = await activated();
+      await repo.signOut(SignedOutReason.otherPhone);
       expect(await storage.readSessionToken(), isNull);
       expect(ProfileRepository(api, storage).cachedProfile(), isNull);
+
+      final restarted = AuthRepository(api, storage);
+      expect(await restarted.restore(), isNull);
+      expect(restarted.signedOutReason, SignedOutReason.otherPhone);
+
+      await activated();
+      expect(restarted.signedOutReason, isNull);
+    });
+
+    test('a session from the password version is removed', () async {
+      // As the earlier version saved it, with its QR text and ID number.
+      FlutterSecureStorage.setMockInitialValues({
+        'auth.token': 'old.jwt.token',
+        'card.qr': sampleCard,
+        'login.rememberedId': sampleCard,
+      });
+      await storage.setJson('auth.session', {
+        'user': {'id': '665f1c2b9a1e4b0012345670', 'role': 'cardholder'},
+        'provisional': false,
+        'expiresAt': '2099-01-01T00:00:00.000Z',
+      });
+      await storage.setJson('cache.profile', {'value': profileJson()});
+      final repo = AuthRepository(api, storage);
+      expect(await repo.restore(), isNull);
+      expect(repo.signedOutReason, SignedOutReason.ended);
+      expect(await onPhone(), 'auth.signedOut=ended');
+    });
+
+    test('an ID number kept after an older log out is removed', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'login.rememberedId': sampleCard,
+      });
+      final repo = AuthRepository(api, storage);
+      expect(await repo.restore(), isNull);
+      expect(await onPhone(), isEmpty);
     });
   });
 
@@ -199,12 +267,12 @@ void main() {
     test(
       'cached profile shows at once and is marked stale when offline',
       () async {
-        adapter.handler = (o) => jsonBody(200, loginJson());
+        adapter.handler = (o) => jsonBody(201, activationJson());
         final c = container();
         addTearDown(c.dispose);
         await c
             .read(authSessionProvider.notifier)
-            .login(idNumber: 'SC-DEMO-0187-2041', password: 'pw');
+            .activate(idNumber: sampleCard, consent: true, pin: samplePin);
 
         adapter.handler = offline;
         final first = await c.read(profileProvider.future);
@@ -224,75 +292,39 @@ void main() {
       },
     );
 
-    test('a session-ending 401 signs out; a wrong password does not', () async {
-      var signOuts = 0;
-      final dio = Dio(BaseOptions(baseUrl: 'http://api.test/v1'))
-        ..httpClientAdapter = adapter
-        ..interceptors.add(
-          AuthInterceptor(storage: storage, onUnauthorized: () => signOuts++),
-        );
-      final client = ApiClient(dio);
-      Future<void> call401(String code) async {
-        adapter.handler = (o) => jsonBody(401, {
-          'error': {'code': code, 'message': 'x'},
-        });
+    test('a wrong PIN is not reported as the end of the session', () async {
+      final reported = <String?>[];
+      final client = ApiClient(
+        Dio(BaseOptions(baseUrl: 'http://api.test/v1'))
+          ..httpClientAdapter = adapter
+          ..interceptors.add(
+            AuthInterceptor(
+              storage: storage,
+              onAuthError: (e) => reported.add(e.code),
+            ),
+          ),
+      );
+      for (final (status, code) in [
+        (401, 'PIN_INVALID'),
+        (423, 'PIN_LOCKED'),
+        (403, 'FORBIDDEN'),
+        (401, 'TOKEN_INVALID'),
+        (401, 'SIGNED_OUT_OTHER_PHONE'),
+        (401, 'ACCOUNT_DEACTIVATED'),
+        (403, 'PIN_REQUIRED'),
+      ]) {
+        adapter.handler = (o) => errorBody(status, code);
         await expectLater(
           client.get<Object>('/beneficiary/profile'),
           throwsA(isA<ApiException>()),
         );
       }
-
-      await call401('INVALID_CREDENTIALS');
-      expect(signOuts, 0);
-      await call401('TOKEN_EXPIRED');
-      expect(signOuts, 1);
-    });
-  });
-
-  group('remember me', () {
-    test('keeps only the ID number, in secure storage', () async {
-      adapter.handler = (o) => jsonBody(200, loginJson());
-      final repo = AuthRepository(api, storage);
-      await repo.login(
-        idNumber: 'sc-demo-0187-2041',
-        password: 'sample-pass-123',
-        rememberId: true,
-      );
-      expect(await repo.rememberedIdNumber(), 'SC-DEMO-0187-2041');
-
-      final secure = await const FlutterSecureStorage().readAll();
-      expect(
-        secure.values.any((v) => v.contains('sample-pass-123')),
-        isFalse,
-        reason: 'the password is never stored',
-      );
-      final prefs = await SharedPreferences.getInstance();
-      expect(
-        prefs
-            .getKeys()
-            .map(prefs.get)
-            .any((v) => '$v'.contains('sample-pass-123')),
-        isFalse,
-      );
-    });
-
-    test('stays after logout; unticking forgets it', () async {
-      adapter.handler = (o) => jsonBody(200, loginJson());
-      final repo = AuthRepository(api, storage);
-      await repo.login(
-        idNumber: 'SC-DEMO-0187-2041',
-        password: 'pw',
-        rememberId: true,
-      );
-      await repo.clear();
-      expect(await repo.rememberedIdNumber(), 'SC-DEMO-0187-2041');
-
-      await repo.login(
-        idNumber: 'SC-DEMO-0187-2041',
-        password: 'pw',
-        rememberId: false,
-      );
-      expect(await repo.rememberedIdNumber(), isNull);
+      expect(reported, [
+        'TOKEN_INVALID',
+        'SIGNED_OUT_OTHER_PHONE',
+        'ACCOUNT_DEACTIVATED',
+        'PIN_REQUIRED',
+      ]);
     });
   });
 

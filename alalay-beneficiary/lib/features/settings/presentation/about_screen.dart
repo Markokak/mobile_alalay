@@ -48,7 +48,7 @@ class AboutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           OutlinedAppButton(
-            label: l10n.aboutPrivacyButton,
+            label: l10n.readPrivacyNotice,
             icon: Icons.privacy_tip_outlined,
             onPressed: () => context.push('/privacy'),
           ),

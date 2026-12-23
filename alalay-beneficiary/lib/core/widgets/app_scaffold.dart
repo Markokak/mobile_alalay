@@ -7,8 +7,8 @@ import '../theme/app_text_styles.dart';
 import 'alalay_header.dart';
 import 'whole_word_text.dart';
 
-/// Page layout for every signed-in screen: the [AlalayHeader], an optional
-/// title row with a back button, and the body.
+/// Page layout: the [AlalayHeader], an optional title row with a back button,
+/// and the body.
 class AppScaffold extends StatelessWidget {
   const AppScaffold({
     super.key,

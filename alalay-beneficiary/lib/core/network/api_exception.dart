@@ -38,17 +38,28 @@ class ApiException implements Exception {
   final int? statusCode;
   final Object? data;
 
-  /// 401 codes that mean the session token is missing, expired or invalid.
-  /// Other 401s (wrong PIN, wrong password) must not end the session.
+  /// 401 codes that mean this phone is no longer signed in. Another 401 (a
+  /// wrong PIN) must not end the session.
   static const sessionEndedCodes = {
     'AUTH_REQUIRED',
     'TOKEN_EXPIRED',
     'TOKEN_INVALID',
+    signedOutOtherPhone,
+    accountDeactivated,
   };
+
+  /// The account was activated on another phone since.
+  static const signedOutOtherPhone = 'SIGNED_OUT_OTHER_PHONE';
+
+  /// The office turned the account off.
+  static const accountDeactivated = 'ACCOUNT_DEACTIVATED';
 
   bool get endsSession =>
       type == ApiErrorType.unauthorized &&
       (code == null || sessionEndedCodes.contains(code));
+
+  /// The PIN was last entered too long ago.
+  bool get asksForPin => code == 'PIN_REQUIRED';
 
   bool get isConnectivity =>
       type == ApiErrorType.network || type == ApiErrorType.timeout;

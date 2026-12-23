@@ -49,7 +49,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get errorSessionEnded =>
-      'Natapos na ang iyong session. Mag-log in muli.';
+      'Na-log out ka. I-scan ang iyong nakalimbag na card para magamit muli ang app.';
 
   @override
   String get errorNotAllowed => 'Hindi ito mabubuksan ng iyong account.';
@@ -87,148 +87,207 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get loginIdLabel => 'Numero ng ID';
+  String get startTitle => 'Maligayang pagdating sa ALALAY';
 
   @override
-  String loginIdHint(String example) {
-    return 'Gaya ng nakalimbag sa iyong card, hal. $example';
+  String get startBody =>
+      'Makikita mo rito ang status ng iyong card, ang iyong mga discount at ang mga anunsiyo. Para magsimula, i-scan ang QR code sa iyong nakalimbag na senior citizen o PWD card.';
+
+  @override
+  String get startScanButton => 'I-scan ang aking card';
+
+  @override
+  String get startNoCard =>
+      'Walang card, o nawala ang iyong card? Makipag-ugnayan sa OSCA kung ikaw ay senior citizen, o sa PDAO kung ikaw ay taong may kapansanan.';
+
+  @override
+  String get signedOutOtherPhoneTitle => 'Na-log out ang teleponong ito';
+
+  @override
+  String get signedOutOtherPhoneBody =>
+      'Na-activate ang iyong account sa ibang telepono. Sa isang telepono lang ito gumagana. Kung hindi ikaw ang gumawa nito, makipag-ugnayan sa OSCA kung ikaw ay senior citizen, o sa PDAO kung ikaw ay taong may kapansanan.';
+
+  @override
+  String get accountDeactivatedTitle => 'Naka-deactivate ang iyong account';
+
+  @override
+  String get accountDeactivatedBody =>
+      'In-off ng opisina ang iyong account kaya hindi mo magagamit ang app na ito. Makipag-ugnayan sa OSCA kung ikaw ay senior citizen, o sa PDAO kung ikaw ay taong may kapansanan.';
+
+  @override
+  String get signedOutEndedTitle => 'Na-log out ka';
+
+  @override
+  String get signedOutEndedBody =>
+      'I-scan ang iyong nakalimbag na card para magamit muli ang app.';
+
+  @override
+  String activateStep(int step, int total) {
+    return 'Hakbang $step sa $total';
   }
 
   @override
-  String get loginPasswordLabel => 'Password';
+  String get scanTitle => 'I-scan ang iyong card';
 
   @override
-  String get loginPasswordHint => 'Ilagay ang iyong password';
+  String get scanCameraSemantics =>
+      'Camera para i-scan ang QR code sa iyong card';
 
   @override
-  String get showPassword => 'Ipakita ang password';
+  String get scanChecking => 'Sinusuri ang card…';
 
   @override
-  String get hidePassword => 'Itago ang password';
+  String get scanTorch => 'Flashlight';
 
   @override
-  String get loginRememberMe => 'Tandaan ang aking numero ng ID';
+  String get scanStep1 =>
+      'Kunin ang iyong nakalimbag na senior citizen o PWD card.';
 
   @override
-  String get loginRememberedTitle => 'Ang iyong numero ng ID';
+  String get scanStep2 => 'Itapat ang camera sa QR code.';
 
   @override
-  String loginRememberedSemantics(String maskedId) {
-    return 'Ang naka-save mong numero ng ID, bahagyang nakatago: $maskedId';
+  String get scanStep3 =>
+      'Huwag gumalaw hanggang bumukas ang susunod na pahina.';
+
+  @override
+  String get scanAgain => 'I-scan muli';
+
+  @override
+  String get scanPermissionTitle => 'Hindi pinapayagan ang camera';
+
+  @override
+  String get scanPermissionBody =>
+      'Kailangan ng ALALAY ang camera para ma-scan ang iyong card. Pindutin ang Subukang muli at payagan ito. Kung walang mangyari, buksan ang settings ng telepono, hanapin ang ALALAY Card at payagan ang camera.';
+
+  @override
+  String get scanCameraTitle => 'Hindi mabuksan ang camera';
+
+  @override
+  String get scanCameraBody =>
+      'Isara ang ibang app na gumagamit ng camera, saka subukang muli.';
+
+  @override
+  String get scanWrongCodeTitle => 'Hindi ito QR code ng isang card';
+
+  @override
+  String get scanWrongCodeBody =>
+      'I-scan ang QR code sa iyong nakalimbag na senior citizen o PWD card.';
+
+  @override
+  String get activateNotRegisteredTitle => 'Hindi nakarehistro ang card na ito';
+
+  @override
+  String activateNotRegisteredBody(String office) {
+    return 'Tiyaking ang sarili mong card ang na-scan mo. Kung oo, makipag-ugnayan sa $office.';
   }
 
   @override
-  String get loginUseAnotherId => 'Gumamit ng ibang numero ng ID';
-
-  @override
-  String get loginForgotPassword => 'Nakalimutan ang password?';
-
-  @override
-  String get loginButton => 'Mag-log In';
-
-  @override
-  String get loginFirstTime => 'Unang beses gamitin ang ALALAY?';
-
-  @override
-  String get loginActivateButton => 'I-activate ang iyong Account';
-
-  @override
-  String get loginIdRequired => 'Ilagay ang iyong numero ng ID.';
-
-  @override
-  String get loginPasswordRequired => 'Ilagay ang iyong password.';
-
-  @override
-  String get loginInvalidCredentials => 'Mali ang numero ng ID o password.';
-
-  @override
-  String get loginAccountDisabled =>
-      'Naka-off ang account na ito. Makipag-ugnayan sa OSCA kung ikaw ay senior citizen, o sa PDAO kung ikaw ay taong may kapansanan.';
-
-  @override
-  String get forgotPasswordTitle => 'Nakalimutan ang password?';
-
-  @override
-  String get forgotPasswordBody =>
-      'Hindi pa maaaring i-reset ang password sa app. Makipag-ugnayan sa OSCA kung ikaw ay senior citizen, o sa PDAO kung ikaw ay taong may kapansanan. Tutulungan ka nilang makapasok muli sa iyong account.';
-
-  @override
-  String get claimTitle => 'I-activate ang iyong account';
-
-  @override
-  String get claimIntro =>
-      'Gamitin ang numero ng ID at petsa ng kapanganakan na nakalimbag sa iyong senior citizen o PWD card. Pagkatapos, pumili ng password.';
-
-  @override
-  String get claimBirthdateLabel => 'Petsa ng kapanganakan';
-
-  @override
-  String get claimBirthdatePickerHelp => 'Petsa ng kapanganakan sa iyong card';
-
-  @override
-  String get claimBirthdateChoose => 'Piliin ang iyong petsa ng kapanganakan';
-
-  @override
-  String claimBirthdateSemantics(String date) {
-    return 'Petsa ng kapanganakan: $date';
+  String activateCardBody(String office) {
+    return 'Aktibong card lang ang magagamit para makapagsimula sa app na ito. Makipag-ugnayan sa $office.';
   }
 
   @override
-  String get claimBirthdateNotChosenSemantics =>
-      'Petsa ng kapanganakan, hindi pa napipili';
+  String get consentTitle => 'Ang iyong privacy';
 
   @override
-  String get claimNewPasswordLabel => 'Bagong password';
+  String get consentKeeps =>
+      'Itinatago ng ALALAY ang mga detalye ng iyong card, ang iyong barangay at ang mga discount na naitatala kapag ginagamit mo ang iyong card.';
 
   @override
-  String claimPasswordHelper(int min) {
-    return 'Hindi bababa sa $min na character';
-  }
+  String get consentWhoSees =>
+      'Ikaw at ang mga awtorisadong kawani ng OSCA at PDAO ang nakakakita ng mga ito. Ang nakikita lang ng tindahan ay ang kailangan nito para masuri ang iyong card.';
 
   @override
-  String get claimConfirmPasswordLabel => 'I-type muli ang password';
+  String get consentOnePhone =>
+      'Sa isang telepono lang gumagana ang iyong account. Kung ginagamit mo na ito sa ibang telepono, malo-log out ang teleponong iyon.';
 
   @override
-  String claimIdFormatError(String example) {
-    return 'Suriin ang numero ng ID. Ganito ang itsura nito: $example.';
-  }
-
-  @override
-  String get claimBirthdateRequired =>
-      'Piliin ang iyong petsa ng kapanganakan.';
-
-  @override
-  String claimPasswordTooShort(int min) {
-    return 'Gumamit ng hindi bababa sa $min na character.';
-  }
-
-  @override
-  String get claimPasswordMismatch => 'Hindi magkapareho ang mga password.';
-
-  @override
-  String get claimConsentRequired =>
-      'Basahin at tanggapin ang abiso sa privacy para makapagpatuloy.';
-
-  @override
-  String get claimConsentText =>
+  String get consentAccept =>
       'Nabasa ko at tinatanggap ko ang abiso sa privacy ng ALALAY.';
 
   @override
-  String get claimReadNotice => 'Basahin ang abiso sa privacy';
+  String get consentRequired =>
+      'Basahin at tanggapin ang abiso sa privacy para makapagpatuloy.';
 
   @override
-  String get claimButton => 'I-activate at mag-log in';
+  String get continueButton => 'Magpatuloy';
 
   @override
-  String get claimMismatch =>
-      'Hindi namin maitugma ang mga detalyeng ito sa isang aktibong card. Suriin ang numero ng ID at petsa ng kapanganakan na nakalimbag sa iyong card.';
+  String get pinCreateTitle => 'Gumawa ng PIN';
 
   @override
-  String get claimAlreadyClaimed =>
-      'May account na ang card na ito. Mag-log in gamit ang iyong password.';
+  String pinCreateBody(int length, int days) {
+    return 'Pumili ng $length numero na ikaw lang ang nakaaalam. Hihingin ng app ang PIN na ito minsan tuwing $days araw.';
+  }
 
   @override
-  String get claimGoToLogin => 'Pumunta sa log in';
+  String get pinNewLabel => 'Bagong PIN';
+
+  @override
+  String get pinAgainLabel => 'I-type muli ang PIN';
+
+  @override
+  String pinLengthError(int length) {
+    return 'I-type ang lahat ng $length numero ng PIN.';
+  }
+
+  @override
+  String get pinMismatch => 'Hindi magkapareho ang dalawang PIN.';
+
+  @override
+  String get pinShow => 'Ipakita ang PIN';
+
+  @override
+  String get pinHide => 'Itago ang PIN';
+
+  @override
+  String get activateButton => 'I-activate ang aking account';
+
+  @override
+  String get unlockTitle => 'Ilagay ang iyong PIN';
+
+  @override
+  String unlockBody(int days) {
+    return 'Hinihingi ng app ang iyong PIN minsan tuwing $days araw.';
+  }
+
+  @override
+  String get unlockPinLabel => 'PIN';
+
+  @override
+  String get unlockButton => 'Buksan ang ALALAY';
+
+  @override
+  String unlockWrong(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mali ang PIN. $count subok na lang ang natitira.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String unlockLocked(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other:
+          'Masyadong maraming maling subok. Subukang muli pagkalipas ng $minutes minuto.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unlockForgot => 'Nakalimutan ko ang aking PIN';
+
+  @override
+  String get unlockForgotTitle => 'Nakalimutan ang iyong PIN?';
+
+  @override
+  String get unlockForgotBody =>
+      'Malo-log out ang teleponong ito. Pagkatapos, i-scan muli ang iyong nakalimbag na card at gumawa ng bagong PIN. Ihanda ang iyong card.';
 
   @override
   String get privacyTitle => 'Abiso sa privacy';
@@ -252,14 +311,14 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get privacyKeepsBody =>
-      '• Ang numero ng ID ng iyong card, ang iyong pangalan gaya ng nakalimbag sa card, ang uri ng card, kung aktibo ang card, at ang petsa ng pag-expire nito kung mayroon.\n• Ang iyong barangay. Hindi kailanman itinatago ng ALALAY ang buo mong address.\n• Ang iyong petsa ng kapanganakan, na ginagamit lamang para matiyak na sa iyo ang card kapag ina-activate mo ito. Hindi ito kailanman ipinapakita o ibinabalik sa anumang app.\n• Ang iyong password, na itinatago lamang sa anyong hindi na mababasa pabalik.\n• Ang mga discount na naitala kapag ipinakita mo ang iyong card sa isang kalahok na tindahan: tindahan, branch, petsa, mga halaga, uri ng discount at reference number.';
+      '• Ang numero ng ID ng iyong card, ang iyong pangalan gaya ng nakalimbag sa card, ang uri ng card, ang status ng card, at ang petsa ng pag-expire nito kung mayroon.\n• Ang iyong barangay. Hindi kailanman itinatago ng ALALAY ang buo mong address.\n• Ang iyong petsa ng kapanganakan, kung itinala ito ng opisina. Hindi ito ginagamit o ipinapakita ng mga app.\n• Ang iyong PIN, na itinatago lamang sa anyong hindi na mababasa pabalik, at ang petsa kung kailan mo tinanggap ang abisong ito.\n• Ang mga discount na naitala kapag ipinakita mo ang iyong card sa isang kalahok na tindahan: tindahan, branch, petsa, mga halaga, uri ng discount, reference number at litrato ng resibo.';
 
   @override
   String get privacyNotCollectTitle => 'Ano ang hindi kinokolekta ng ALALAY';
 
   @override
   String get privacyNotCollectBody =>
-      'Ang iyong lokasyon, contacts, litrato o file. Walang advertising o analytics tracking sa app na ito. Hindi itinatala ang mga pagsusuri ng card na hindi pumasa.';
+      'Ang iyong lokasyon, contacts o file. Ginagamit lang ng app na ito ang camera para i-scan ang QR code sa iyong card at hindi ito nagtatago ng litrato nito. Walang advertising o analytics tracking sa app na ito. Hindi itinatala ang mga pagsusuri ng card na hindi pumasa.';
 
   @override
   String get privacyWhyTitle => 'Bakit';
@@ -273,14 +332,14 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get privacyWhoSeesBody =>
-      'Ikaw. Kapag sinuri ng cashier sa isang kalahok na tindahan ang iyong card, makikita ng tindahan ang iyong numero ng ID, pangalan, uri ng card, barangay, status ng card, petsa ng pag-expire, at kung magkano na ang nagamit mo sa iyong lingguhang BNPC discount. Maaaring suriin ng awtorisadong kawani ng OSCA at PDAO ang mga record sa ALALAY web portal.';
+      'Ikaw. Kapag sinuri ng cashier sa isang kalahok na tindahan ang iyong card, makikita ng tindahan ang iyong pangalan, uri ng card, status ng card, petsa ng pag-expire at ang huling 3 digit ng iyong numero ng ID. Nakikita rin ng tindahan ang mga discount na itinala nito para sa iyo. Maaaring suriin ng awtorisadong kawani ng OSCA at PDAO ang mga record sa ALALAY web portal.';
 
   @override
   String get privacyPhoneTitle => 'Sa teleponong ito';
 
   @override
   String get privacyPhoneBody =>
-      'Ang iyong login session ay itinatago sa secure storage ng telepono. Kung pipiliin mo ang \"Tandaan ang aking numero ng ID\", doon din itatago ang iyong numero ng ID, pero hindi kailanman ang iyong password. May kopya ng mga detalye ng iyong card (nakatago ang numero ng ID) at ng iyong mga huling transaksiyon para makita mo ang mga ito kahit walang internet. Kapag nag-log out ka, buburahin ang lahat ng ito maliban sa natandaang numero ng ID at sa iyong mga setting (wika, laki ng teksto at contrast).';
+      'Mananatiling naka-log in ang teleponong ito, at ang login ay itinatago sa secure storage ng telepono. Hindi kailanman itinatago sa telepono ang iyong PIN. May kopya ng mga detalye ng iyong card (nakatago ang numero ng ID) at ng iyong mga huling transaksiyon para makita mo ang mga ito kahit walang internet. Kapag nag-log out ka, buburahin ang lahat ng ito maliban sa iyong mga setting (wika, laki ng teksto at contrast).';
 
   @override
   String get privacyRightsTitle => 'Ang iyong mga karapatan';
@@ -525,12 +584,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get officePdao => 'PDAO';
-
-  @override
-  String get officeOscaLong => 'Office of Senior Citizens Affairs (OSCA)';
-
-  @override
-  String get officePdaoLong => 'Persons with Disability Affairs Office (PDAO)';
 
   @override
   String get discountTwenty => '20%';
@@ -892,13 +945,6 @@ class AppLocalizationsFil extends AppLocalizations {
       'Ano ang itinatago ng ALALAY at sino ang nakakakita nito';
 
   @override
-  String get profileDevSignInTitle => 'Pansamantalang pag-sign in';
-
-  @override
-  String get profileDevSignInBody =>
-      'Gumagamit ang server ng pansamantalang login, kaya hindi nasuri ang iyong password.';
-
-  @override
   String get profileLoading => 'Nilo-load ang iyong profile';
 
   @override
@@ -973,7 +1019,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get logoutBody =>
-      'Buburahin sa teleponong ito ang mga detalye ng iyong card at ang iyong kasaysayan. Mag-log in muli para makita ang mga ito.';
+      'Buburahin sa teleponong ito ang mga detalye ng iyong card at ang iyong kasaysayan. Para magamit muli ang app, i-scan ang iyong nakalimbag na card at gumawa ng bagong PIN.';
 
   @override
   String get logoutConfirm => 'Mag-log Out';
@@ -1003,11 +1049,15 @@ class AppLocalizationsFil extends AppLocalizations {
       'I-renew ang iyong card sa OSCA (para sa senior citizen) o sa PDAO (para sa taong may kapansanan). Habang hindi pa ito nare-renew, hindi maitatala ng mga tindahan ang iyong discount gamit ang ALALAY, pero makikita mo pa rin ang iyong kasaysayan.';
 
   @override
-  String get helpPasswordQ => 'Nakalimutan ko ang aking password';
+  String get helpPinA =>
+      'Kapag hiningi ng app ang iyong PIN, pindutin ang \"Nakalimutan ko ang aking PIN\". Pagkatapos, i-scan ang iyong nakalimbag na card at gumawa ng bagong PIN.';
 
   @override
-  String get helpPasswordA =>
-      'Makipag-ugnayan sa OSCA o PDAO. Hindi pa maaaring i-reset ang password sa app.';
+  String get helpNewPhoneQ => 'May bago akong telepono';
+
+  @override
+  String get helpNewPhoneA =>
+      'I-install ang ALALAY sa bagong telepono at i-scan ang iyong nakalimbag na card. Malo-log out ang lumang telepono.';
 
   @override
   String get helpDetailsQ => 'Mali ang aking mga detalye';
@@ -1050,7 +1100,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'Walang advertising at walang tracking ang app.';
 
   @override
-  String get aboutPrivacyButton => 'Basahin ang abiso sa privacy';
+  String get readPrivacyNotice => 'Basahin ang abiso sa privacy';
 
   @override
   String get announcementsTitle => 'Mga Anunsiyo';

@@ -129,7 +129,6 @@ void main() {
       expect(text, contains('SAMPLE Rosa Dela Cruz'));
       expect(text, contains('Senior Citizen'));
       expect(text, contains('31 Dec 2030'));
-      expect(text, isNot(contains('Sample Barangay')));
       expect(text.toLowerCase(), isNot(contains('barangay')));
       expect(text, isNot(contains('125.00')));
     });

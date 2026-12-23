@@ -1,19 +1,16 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/alalay_logo.dart';
-import '../../../../l10n/l10n.dart';
 
-/// Blue gradient with a wavy bottom edge and the white logo, used by login
-/// and activation. [compact] draws a shorter wave for forms that need the
-/// room.
+/// Blue gradient with a wavy bottom edge and the white logo (login design),
+/// on the start and PIN pages. [compact] draws a shorter wave for a form
+/// that needs the room.
 class AuthHero extends StatelessWidget {
-  const AuthHero({super.key, this.onBack, this.compact = false});
+  const AuthHero({super.key, this.compact = false});
 
-  final VoidCallback? onBack;
   final bool compact;
 
   @override
@@ -25,42 +22,22 @@ class AuthHero extends StatelessWidget {
         final logoHeight = compact
             ? 96.0
             : math.min(180.0, constraints.maxWidth * 0.42);
-        return Stack(
-          children: [
-            ClipPath(
-              clipper: WaveClipper(),
-              child: Container(
-                decoration: BoxDecoration(gradient: palette.headerGradient),
-                // The wave rises 92 on the left: the space under the logo
-                // keeps it whole.
-                padding: EdgeInsets.fromLTRB(
-                  24,
-                  topInset + (compact ? 20 : 48),
-                  24,
-                  96,
-                ),
-                child: Center(
-                  child: AlalayLogo(
-                    AlalayLogoAsset.fullWhite,
-                    height: logoHeight,
-                  ),
-                ),
-              ),
+        return ClipPath(
+          clipper: WaveClipper(),
+          child: Container(
+            decoration: BoxDecoration(gradient: palette.headerGradient),
+            // The wave rises 92 on the left: the space under the logo keeps
+            // it whole.
+            padding: EdgeInsets.fromLTRB(
+              24,
+              topInset + (compact ? 20 : 48),
+              24,
+              96,
             ),
-            if (onBack != null)
-              Positioned(
-                left: 12,
-                top: topInset + 12,
-                child: IconButton(
-                  tooltip: context.l10n.back,
-                  onPressed: onBack,
-                  icon: Icon(
-                    Icons.arrow_back,
-                    color: context.palette.onPrimary,
-                  ),
-                ),
-              ),
-          ],
+            child: Center(
+              child: AlalayLogo(AlalayLogoAsset.fullWhite, height: logoHeight),
+            ),
+          ),
         );
       },
     );
@@ -84,13 +61,4 @@ class WaveClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
-}
-
-/// Upper-cases typed ID numbers.
-class UpperCaseFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) => newValue.copyWith(text: newValue.text.toUpperCase());
 }

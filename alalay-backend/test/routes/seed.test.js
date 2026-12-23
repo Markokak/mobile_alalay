@@ -1,5 +1,5 @@
 // The harness must be the first import (it sets the test environment).
-import { startApi } from '../helpers/harness.js';
+import { TEST_PIN, startApi } from '../helpers/harness.js';
 
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -95,12 +95,25 @@ describe('seed script (sample cards with and without expiry)', () => {
   });
 
   it('the expired sample cardholder can activate and still sees their history', async () => {
-    const claim = await api.call('POST', '/auth/claim', {
-      body: { idNumber: 'SC-DEMO-8850-1029', birthdate: '1949-10-21', password: 'test-pass-123', consent: true },
+    const activated = await api.call('POST', '/auth/activation', {
+      body: { idNumber: 'SC-DEMO-8850-1029', consent: true, pin: TEST_PIN },
     });
-    assert.equal(claim.status, 201);
-    assert.equal(claim.body.cardholder.expired, true);
-    const history = await api.call('GET', '/beneficiary/transactions', { token: claim.body.token });
+    assert.equal(activated.status, 201);
+    assert.equal(activated.body.cardholder.expired, true);
+    const history = await api.call('GET', '/beneficiary/transactions', {
+      token: activated.body.token,
+    });
     assert.equal(history.body.total, 1);
+  });
+
+  it('inactive, revoked and unknown sample cards cannot activate', async () => {
+    for (const [idNumber, code] of [
+      ['SC-DEMO-3310-7781', 'CARD_INACTIVE'],
+      ['SC-DEMO-9960-5512', 'CARD_REVOKED'],
+      ['SC-DEMO-0000-0000', 'CARD_NOT_REGISTERED'],
+    ]) {
+      const res = await api.call('POST', '/auth/activation/check', { body: { idNumber } });
+      assert.equal(res.body.error.code, code);
+    }
   });
 });

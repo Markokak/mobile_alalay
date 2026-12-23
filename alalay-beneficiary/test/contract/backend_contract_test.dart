@@ -1,11 +1,12 @@
-// Contract test: the app's real repositories against a running, freshly
-// seeded alalay-backend. Skipped in a plain `flutter test` run.
+// Contract test: the app's real repositories against a running, seeded
+// alalay-backend. Skipped in a plain `flutter test` run.
 //
-// Run (backend started with `npm run seed` then `npm run dev`):
+// Run (backend started with `npm run seed` then `npm run dev`, on a local
+// test database):
 //   flutter test test/contract --dart-define=CONTRACT_API_BASE_URL=http://127.0.0.1:3000/v1
 //
-// It claims seeded cards, so it needs a fresh seed each run (a second run
-// gets ALREADY_CLAIMED). Without CONTRACT_API_BASE_URL every test is skipped.
+// It activates two sample cards, so a phone that uses one of them is signed
+// out. Without CONTRACT_API_BASE_URL every test is skipped.
 //
 // Synthetic seed data only.
 import 'dart:async';
@@ -16,6 +17,7 @@ import 'package:alalay_beneficiary/core/network/api_exception.dart';
 import 'package:alalay_beneficiary/core/storage/local_storage_service.dart';
 import 'package:alalay_beneficiary/features/announcements/data/announcements_repository.dart';
 import 'package:alalay_beneficiary/features/auth/data/auth_repository.dart';
+import 'package:alalay_beneficiary/features/auth/domain/beneficiary_session.dart';
 import 'package:alalay_beneficiary/features/profile/data/profile_repository.dart';
 import 'package:alalay_beneficiary/features/profile/domain/card_type.dart';
 import 'package:alalay_beneficiary/features/profile/domain/cardholder_profile.dart';
@@ -34,11 +36,11 @@ const skip = base == ''
 
 // Synthetic seed cards (alalay-backend/scripts/seed.js).
 const scId = 'SC-DEMO-0187-2041';
-final scBirthdate = DateTime(1955, 3, 14);
 const pwdId = 'PWD-DEMO-2210-5566';
-final pwdBirthdate = DateTime(1985, 2, 14);
 const inactiveId = 'SC-DEMO-3310-7781';
-const password = 'contract-pass-123';
+const revokedId = 'SC-DEMO-9960-5512';
+const notRegisteredId = 'SC-DEMO-0000-0000';
+const pin = '482915';
 
 TypeMatcher<ApiException> apiError(int status, String code) =>
     isA<ApiException>()
@@ -49,6 +51,7 @@ void main() {
   late LocalStorageService storage;
   late ProviderContainer c;
 
+  /// A phone with nothing on it. Only one at a time: they share the storage.
   Future<ProviderContainer> freshContainer() async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
@@ -63,14 +66,19 @@ void main() {
           (ref) => ApiClient.create(
             storage: storage,
             baseUrl: base,
-            onUnauthorized: () => unawaited(
-              ref.read(authSessionProvider.notifier).handleUnauthorized(),
+            onAuthError: (e) => unawaited(
+              ref.read(authSessionProvider.notifier).handleAuthError(e),
             ),
           ),
         ),
       ],
     );
   }
+
+  Future<void> activate(ProviderContainer container, String idNumber) =>
+      container
+          .read(authSessionProvider.notifier)
+          .activate(idNumber: idNumber, consent: true, pin: pin);
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -81,86 +89,67 @@ void main() {
   tearDownAll(() => c.dispose());
 
   group('Senior Citizen card', skip: skip, () {
-    test('claim: wrong birthdate and an inactive card get the same '
-        'CLAIM_MISMATCH, and nothing is stored', () async {
-      final auth = c.read(authSessionProvider.notifier);
-      await expectLater(
-        auth.claim(
-          idNumber: scId,
-          birthdate: DateTime(1955, 3, 15),
-          password: password,
-          consent: true,
-        ),
-        throwsA(apiError(400, 'CLAIM_MISMATCH')),
-      );
-      await expectLater(
-        auth.claim(
-          idNumber: inactiveId,
-          birthdate: DateTime(1960, 1, 1),
-          password: password,
-          consent: true,
-        ),
-        throwsA(apiError(400, 'CLAIM_MISMATCH')),
-      );
+    test('a card that cannot be used is refused in both steps, and nothing '
+        'is stored', () async {
+      final repo = c.read(authRepositoryProvider);
+      for (final (idNumber, code) in [
+        (inactiveId, 'CARD_INACTIVE'),
+        (revokedId, 'CARD_REVOKED'),
+        (notRegisteredId, 'CARD_NOT_REGISTERED'),
+      ]) {
+        final refused = throwsA(apiError(422, code));
+        await expectLater(repo.checkCard(idNumber), refused);
+        await expectLater(activate(c, idNumber), refused);
+      }
       expect(c.read(authSessionProvider), isNull);
       expect(await storage.readSessionToken(), isNull);
     });
 
-    test('claim: right details sign in and store the session', () async {
-      // Lower case and spaces on purpose: the app normalizes the ID.
-      await c
-          .read(authSessionProvider.notifier)
-          .claim(
-            idNumber: ' sc-demo-0187-2041 ',
-            birthdate: scBirthdate,
-            password: password,
-            consent: true,
-          );
-      final session = c.read(authSessionProvider)!;
-      expect(session.user.role, 'cardholder');
-      expect(session.provisional, isFalse);
-      expect(session.expiresAt!.isAfter(DateTime.now()), isTrue);
-      expect(await storage.readSessionToken(), isNotEmpty);
-
-      final cached = c.read(profileRepositoryProvider).cachedProfile()!;
-      expect(cached.value.idNumberMasked, isNot(contains('0187')));
-    });
-
-    test('claim again: ALREADY_CLAIMED', () async {
+    test('activation needs the consent and a 6-digit PIN', () async {
+      final auth = c.read(authSessionProvider.notifier);
+      final refused = throwsA(apiError(400, 'VALIDATION_ERROR'));
       await expectLater(
-        c
-            .read(authRepositoryProvider)
-            .claim(
-              idNumber: scId,
-              birthdate: scBirthdate,
-              password: password,
-              consent: true,
-            ),
-        throwsA(apiError(409, 'ALREADY_CLAIMED')),
+        auth.activate(idNumber: scId, consent: false, pin: pin),
+        refused,
+      );
+      await expectLater(
+        auth.activate(idNumber: scId, consent: true, pin: '12345'),
+        refused,
       );
     });
 
     test(
-      'login: wrong password does not end anything; right one signs in',
+      'activation: the card is accepted and the phone is signed in',
       () async {
-        await c.read(authSessionProvider.notifier).logout();
-        expect(await storage.readSessionToken(), isNull);
+        await c.read(authRepositoryProvider).checkCard(scId);
+        await activate(c, scId);
+        expect(c.read(authSessionProvider)!.pinDue(), isFalse);
+        expect(await storage.readSessionToken(), isNotEmpty);
 
+        final cached = c.read(profileRepositoryProvider).cachedProfile()!;
+        expect(cached.value.idNumberMasked, isNot(contains('0187')));
+      },
+    );
+
+    test(
+      'a wrong PIN does not end anything; the right one is accepted',
+      () async {
+        final auth = c.read(authSessionProvider.notifier);
         await expectLater(
-          c
-              .read(authSessionProvider.notifier)
-              .login(idNumber: scId, password: 'not-the-password'),
+          auth.enterPin('000000'),
           throwsA(
-            apiError(
-              401,
-              'INVALID_CREDENTIALS',
-            ).having((e) => e.endsSession, 'endsSession', false),
+            apiError(401, 'PIN_INVALID')
+                .having((e) => e.endsSession, 'endsSession', false)
+                .having(
+                  (e) => e.details?['attemptsRemaining'],
+                  'attemptsRemaining',
+                  4,
+                ),
           ),
         );
-        await c
-            .read(authSessionProvider.notifier)
-            .login(idNumber: scId, password: password);
         expect(c.read(authSessionProvider), isNotNull);
+        await auth.enterPin(pin);
+        expect(c.read(authSessionProvider)!.pinDue(), isFalse);
       },
     );
 
@@ -265,56 +254,58 @@ void main() {
       );
     });
 
-    test('a session-ending 401 signs the holder out', () async {
-      await storage.writeSessionToken('not-a-real-token');
+    test('activating on another phone signs out this one', () async {
+      final token = (await storage.readSessionToken())!;
+      final other = await freshContainer();
+      addTearDown(other.dispose);
+      await activate(other, scId);
+      await other.read(profileRepositoryProvider).fetchProfile();
+
+      // Back to the first phone.
+      await storage.writeSessionToken(token);
       await expectLater(
         c.read(profileRepositoryProvider).fetchProfile(),
-        throwsA(
-          apiError(
-            401,
-            'TOKEN_INVALID',
-          ).having((e) => e.endsSession, 'endsSession', true),
-        ),
+        throwsA(apiError(401, 'SIGNED_OUT_OTHER_PHONE')),
       );
       await pumpEventQueue();
       expect(c.read(authSessionProvider), isNull);
       expect(await storage.readSessionToken(), isNull);
+      expect(
+        c.read(authRepositoryProvider).signedOutReason,
+        SignedOutReason.otherPhone,
+      );
     });
   });
 
   group('PWD card', skip: skip, () {
-    test('claim, profile, and PWD announcements for the barangay', () async {
-      final container = await freshContainer();
-      addTearDown(container.dispose);
-      await container
-          .read(authSessionProvider.notifier)
-          .claim(
-            idNumber: pwdId,
-            birthdate: pwdBirthdate,
-            password: password,
-            consent: true,
-          );
-      final profile =
-          (await container.read(profileRepositoryProvider).fetchProfile())
-              .value;
-      expect(profile.cardType, CardType.pwd);
-      expect(profile.barangay, 'Bagong Silangan');
-      expect(profile.idNumberMasked, startsWith('PWD-'));
-      expect(profile.idNumberMasked, isNot(contains('2210')));
+    test(
+      'activation, profile, and PWD announcements for the barangay',
+      () async {
+        final container = await freshContainer();
+        addTearDown(container.dispose);
+        await activate(container, pwdId);
+        final profile =
+            (await container.read(profileRepositoryProvider).fetchProfile())
+                .value;
+        expect(profile.cardType, CardType.pwd);
+        expect(profile.barangay, 'Bagong Silangan');
+        expect(profile.idNumberMasked, startsWith('PWD-'));
+        expect(profile.idNumberMasked, isNot(contains('2210')));
 
-      final news = await container
-          .read(announcementsRepositoryProvider)
-          .fetchPage(page: 1);
-      expect(
-        news.items.map((a) => a.targetCardType),
-        everyElement(isIn(['all', 'pwd'])),
-      );
-      expect(news.items.map((a) => a.targetCardType), contains('pwd'));
+        final news = await container
+            .read(announcementsRepositoryProvider)
+            .fetchPage(page: 1);
+        expect(
+          news.items.map((a) => a.targetCardType),
+          everyElement(isIn(['all', 'pwd'])),
+        );
+        expect(news.items.map((a) => a.targetCardType), contains('pwd'));
 
-      final week =
-          (await container.read(profileRepositoryProvider).fetchBnpcUsage())
-              .value;
-      expect(week.capCentavos, greaterThan(0));
-    });
+        final week =
+            (await container.read(profileRepositoryProvider).fetchBnpcUsage())
+                .value;
+        expect(week.capCentavos, greaterThan(0));
+      },
+    );
   });
 }

@@ -25,6 +25,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.errorBackground,
     required this.warning,
     required this.warningBackground,
+    required this.scanner,
+    required this.scannerAccent,
     required this.gradient,
     required this.isHighContrast,
   });
@@ -44,6 +46,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color errorBackground;
   final Color warning;
   final Color warningBackground;
+  final Color scanner;
+  final Color scannerAccent;
   final List<Color> gradient;
   final bool isHighContrast;
 
@@ -63,6 +67,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     errorBackground: AppColors.errorBackground,
     warning: AppColors.warning,
     warningBackground: AppColors.warningBackground,
+    scanner: AppColors.scanner,
+    scannerAccent: AppColors.scannerAccent,
     gradient: AppColors.gradient,
     isHighContrast: false,
   );
@@ -83,6 +89,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     errorBackground: AppColors.errorBackground,
     warning: Color(0xFF5E3700),
     warningBackground: AppColors.warningBackground,
+    scanner: AppColors.scanner,
+    scannerAccent: AppColors.scannerAccent,
     gradient: [Color(0xFF0D1C3C), Color(0xFF002C86)],
     isHighContrast: true,
   );
@@ -113,6 +121,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
         errorBackground: errorBackground,
         warning: warning,
         warningBackground: warningBackground,
+        scanner: scanner,
+        scannerAccent: scannerAccent,
         gradient: gradient,
         isHighContrast: isHighContrast ?? this.isHighContrast,
       );

@@ -23,8 +23,8 @@ Future<void> main() async {
   final settings = SettingsRepository(storage)
       .load(deviceLocale: PlatformDispatcher.instance.locale);
 
-  // Restore the saved session (dropping it when expired) before the first
-  // frame so the router starts on the right screen.
+  // Restore the saved session before the first frame so the router starts on
+  // the right screen.
   final bootstrap = ProviderContainer(
     overrides: [localStorageProvider.overrideWithValue(storage)],
   );

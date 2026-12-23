@@ -7,25 +7,39 @@ Map<String, dynamic> _error(String code) => {
 
 void main() {
   test('reads code and message from the error body', () {
-    final e = ApiException.fromStatus(400, _error('CLAIM_MISMATCH'));
+    final e = ApiException.fromStatus(422, _error('CARD_REVOKED'));
     expect(e.type, ApiErrorType.validation);
-    expect(e.code, 'CLAIM_MISMATCH');
+    expect(e.code, 'CARD_REVOKED');
     expect(e.message, 'Server text.');
   });
 
   test('only session codes end the session', () {
-    for (final code in ['AUTH_REQUIRED', 'TOKEN_EXPIRED', 'TOKEN_INVALID']) {
+    for (final code in [
+      'AUTH_REQUIRED',
+      'TOKEN_EXPIRED',
+      'TOKEN_INVALID',
+      'SIGNED_OUT_OTHER_PHONE',
+      'ACCOUNT_DEACTIVATED',
+    ]) {
       expect(ApiException.fromStatus(401, _error(code)).endsSession, isTrue);
     }
-    for (final code in ['INVALID_CREDENTIALS', 'ACCOUNT_DISABLED']) {
-      expect(ApiException.fromStatus(401, _error(code)).endsSession, isFalse);
+    for (final (status, code) in [
+      (401, 'PIN_INVALID'),
+      (403, 'PIN_REQUIRED'),
+      (423, 'PIN_LOCKED'),
+      // At activation, before there is a session.
+      (403, 'ACCOUNT_DEACTIVATED'),
+    ]) {
+      final e = ApiException.fromStatus(status, _error(code));
+      expect(e.endsSession, isFalse, reason: code);
+      expect(e.asksForPin, code == 'PIN_REQUIRED');
     }
   });
 
-  test('409 ALREADY_CLAIMED and 429', () {
+  test('423 and 429', () {
     expect(
-      ApiException.fromStatus(409, _error('ALREADY_CLAIMED')).type,
-      ApiErrorType.conflict,
+      ApiException.fromStatus(423, _error('PIN_LOCKED')).type,
+      ApiErrorType.locked,
     );
     expect(ApiException.fromStatus(429, null).type, ApiErrorType.rateLimited);
   });

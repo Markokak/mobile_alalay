@@ -7,14 +7,44 @@ import 'core/router/app_router.dart';
 import 'core/theme/app_palette.dart';
 import 'core/theme/app_text_scaler.dart';
 import 'core/theme/app_theme.dart';
+import 'features/auth/data/auth_repository.dart';
 import 'features/settings/data/settings_repository.dart';
 import 'l10n/l10n.dart';
 
-class AlalayBeneficiaryApp extends ConsumerWidget {
+class AlalayBeneficiaryApp extends ConsumerStatefulWidget {
   const AlalayBeneficiaryApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AlalayBeneficiaryApp> createState() =>
+      _AlalayBeneficiaryAppState();
+}
+
+class _AlalayBeneficiaryAppState extends ConsumerState<AlalayBeneficiaryApp> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _askForDuePin);
+  }
+
+  /// The app can stay open in the background for days. When it comes back and
+  /// the PIN is due, the router opens the page that asks for it.
+  void _askForDuePin() {
+    final session = ref.read(authSessionProvider);
+    if (session != null && session.pinDue()) {
+      ref.read(routerProvider).refresh();
+    }
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final settings = ref.watch(settingsProvider);
     final palette = settings.highContrast

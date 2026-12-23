@@ -2,7 +2,8 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 
-import { requireAuth } from '../middleware/auth.js';
+import { rules } from '../config/rules.js';
+import { requireAuth, requireCardholderForPin } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import {
   BUSINESS_TYPES,
@@ -14,6 +15,7 @@ import {
   User,
 } from '../models/index.js';
 import { weeklyBnpcUsage } from '../services/bnpcUsage.js';
+import { enterPin } from '../services/cardholderAccount.js';
 import { UNCONFIRMED_VALUES } from '../services/receiptValues.js';
 import {
   beneficiaryTransactionView,
@@ -26,7 +28,20 @@ import { createdAtRange, dateBound, pagination } from './query.js';
 
 const router = Router();
 
-// Cardholder accounts only. An expired card still signs in and reads its
+const pinBody = z.object({ pin: z.string().regex(rules.pinPattern, 'Not a valid PIN.') });
+
+// Asked once every 7 days. Before `requireAuth`, which refuses a due PIN.
+router.post(
+  '/pin',
+  requireCardholderForPin,
+  validate({ body: pinBody }),
+  async (req, res) => {
+    await enterPin(req.auth.sub, req.valid.body.pin);
+    res.status(204).end();
+  },
+);
+
+// Cardholder accounts only. The holder of an expired card can still read the
 // profile, history and savings; only the card check and saving refuse it.
 router.use(requireAuth('cardholder'));
 

@@ -13,9 +13,7 @@ import '../../../core/widgets/initials_avatar.dart';
 import '../../../core/widgets/key_value_row.dart';
 import '../../../core/widgets/menu_row.dart';
 import '../../../core/widgets/state_views.dart';
-import '../../../core/widgets/status_banner.dart';
 import '../../../l10n/l10n.dart';
-import '../../auth/data/auth_repository.dart';
 import '../data/profile_repository.dart';
 import '../domain/cardholder_profile.dart';
 import 'widgets/card_facts.dart';
@@ -28,7 +26,6 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final session = ref.watch(authSessionProvider);
     final profile = ref.watch(profileProvider);
     final cached = profile.value;
 
@@ -51,14 +48,6 @@ class ProfileScreen extends ConsumerWidget {
         children: [
           if (cached.error != null) ...[
             StaleBanner(error: cached.error!, savedAt: cached.savedAt),
-            const SizedBox(height: AppDimens.sectionGap),
-          ],
-          if (session?.provisional ?? false) ...[
-            StatusBanner(
-              tone: BannerTone.warning,
-              title: l10n.profileDevSignInTitle,
-              message: l10n.profileDevSignInBody,
-            ),
             const SizedBox(height: AppDimens.sectionGap),
           ],
           _ProfileHeader(profile: p),

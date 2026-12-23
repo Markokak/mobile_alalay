@@ -15,7 +15,7 @@ class ApiClient {
 
   factory ApiClient.create({
     required LocalStorageService storage,
-    required void Function() onUnauthorized,
+    required void Function(ApiException error) onAuthError,
     String baseUrl = AppConfig.apiBaseUrl,
   }) {
     final dio = Dio(
@@ -29,7 +29,7 @@ class ApiClient {
       ),
     );
     dio.interceptors.addAll([
-      AuthInterceptor(storage: storage, onUnauthorized: onUnauthorized),
+      AuthInterceptor(storage: storage, onAuthError: onAuthError),
       RetryInterceptor(dio),
     ]);
     // No logging interceptor: request URLs and bodies can hold raw ID numbers.
@@ -146,9 +146,9 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   final storage = ref.watch(localStorageProvider);
   return ApiClient.create(
     storage: storage,
-    onUnauthorized: () {
+    onAuthError: (error) {
       // Read lazily: the session provider depends on this client.
-      unawaited(ref.read(authSessionProvider.notifier).handleUnauthorized());
+      unawaited(ref.read(authSessionProvider.notifier).handleAuthError(error));
     },
   );
 });
