@@ -703,10 +703,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get historyFiltersShow => 'Show filters';
+  String get historyFiltersShow => 'Show';
 
   @override
-  String get historyFiltersHide => 'Hide filters';
+  String get historyFiltersHide => 'Hide';
 
   @override
   String get historySearchLabel => 'Search by store or reference number';
@@ -823,9 +823,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String detailsDiscount(String type) {
     return 'Discount ($type)';
   }
-
-  @override
-  String get detailsAmountPaid => 'Amount paid';
 
   @override
   String get detailsViewReceipt => 'View Receipt';
@@ -1148,6 +1145,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storesEmptyBody => 'Try another name or store type.';
+
+  @override
+  String get storesNoneYetBody => 'No store has joined yet. Check again later.';
 
   @override
   String get storesLoading => 'Loading stores';

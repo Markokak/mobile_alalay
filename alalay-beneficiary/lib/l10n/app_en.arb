@@ -243,8 +243,8 @@
   "historyFiltersTitle": "Filters",
   "historyFiltersOn": "{count, plural, =0{None on} =1{1 on} other{{count} on}}",
   "@historyFiltersOn": {"placeholders": {"count": {"type": "int"}}},
-  "historyFiltersShow": "Show filters",
-  "historyFiltersHide": "Hide filters",
+  "historyFiltersShow": "Show",
+  "historyFiltersHide": "Hide",
   "historySearchLabel": "Search by store or reference number",
   "historySearchHint": "Store name or ALY-…",
   "historyDateLabel": "Date",
@@ -284,7 +284,6 @@
   "detailsPurchaseAmount": "Purchase amount",
   "detailsDiscount": "Discount ({type})",
   "@detailsDiscount": {"placeholders": {"type": {"type": "String"}}},
-  "detailsAmountPaid": "Amount paid",
   "detailsViewReceipt": "View Receipt",
   "detailsRecord": "Record",
   "detailsReference": "Reference number",
@@ -393,6 +392,7 @@
   "@storesCount": {"placeholders": {"count": {"type": "int"}}},
   "storesEmptyTitle": "No stores found",
   "storesEmptyBody": "Try another name or store type.",
+  "storesNoneYetBody": "No store has joined yet. Check again later.",
   "storesLoading": "Loading stores",
   "clearSearch": "Clear search"
 }

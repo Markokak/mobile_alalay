@@ -84,9 +84,6 @@ class BeneficiaryTransaction {
   final List<String> itemCategories;
   final ReceiptStatus receiptStatus;
 
-  /// What was paid after the discount.
-  int get paidCentavos => totalCentavos - discountCentavos;
-
   factory BeneficiaryTransaction.fromJson(Map<String, dynamic> json) =>
       BeneficiaryTransaction(
         id: json['id'].toString(),

@@ -237,7 +237,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get privacyTitle => 'Abiso sa privacy';
 
   @override
-  String get privacyPocTitle => 'Proof of concept';
+  String get privacyPocTitle => 'Subok na bersyon lang';
 
   @override
   String get privacyPocBody =>
@@ -709,10 +709,10 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get historyFiltersShow => 'Ipakita ang mga filter';
+  String get historyFiltersShow => 'Ipakita';
 
   @override
-  String get historyFiltersHide => 'Itago ang mga filter';
+  String get historyFiltersHide => 'Itago';
 
   @override
   String get historySearchLabel =>
@@ -778,7 +778,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get historyDiscountReceived => 'Natanggap na discount';
 
   @override
-  String get historyViewDetails => 'Tingnan ang Detalye';
+  String get historyViewDetails => 'Tingnan';
 
   @override
   String historyViewDetailsSemantics(String store, String date) {
@@ -831,9 +831,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String detailsDiscount(String type) {
     return 'Discount ($type)';
   }
-
-  @override
-  String get detailsAmountPaid => 'Halagang binayaran';
 
   @override
   String get detailsViewReceipt => 'Tingnan ang Resibo';
@@ -950,7 +947,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'Ano ang itinatago ng ALALAY at sino ang nakakakita nito';
 
   @override
-  String get profileDevSignInTitle => 'Development sign-in';
+  String get profileDevSignInTitle => 'Pansamantalang pag-sign in';
 
   @override
   String get profileDevSignInBody =>
@@ -1164,6 +1161,10 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get storesEmptyBody => 'Subukan ang ibang pangalan o uri ng tindahan.';
+
+  @override
+  String get storesNoneYetBody =>
+      'Wala pang kalahok na tindahan. Tingnan ulit mamaya.';
 
   @override
   String get storesLoading => 'Nilo-load ang mga tindahan';

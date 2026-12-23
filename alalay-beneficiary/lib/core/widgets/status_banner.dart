@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
+import 'icon_text_row.dart';
+import 'whole_word_text.dart';
 
 enum BannerTone { success, warning, error, info }
 
@@ -75,37 +77,36 @@ class StatusBanner extends StatelessWidget {
             width: palette.isHighContrast ? 2 : 1,
           ),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon ?? defaultIcon(tone), color: colors.foreground, size: 28),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppTextStyles.subtitle.copyWith(
-                      color: colors.foreground,
-                    ),
-                  ),
-                  if (message != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      message!,
-                      style: AppTextStyles.body.copyWith(
-                        color: palette.isHighContrast
-                            ? palette.text
-                            : colors.foreground,
-                      ),
-                    ),
-                  ],
-                  if (action != null) ...[const SizedBox(height: 4), action!],
-                ],
+        child: IconTextRow(
+          gap: 12,
+          icon: Icon(
+            icon ?? defaultIcon(tone),
+            color: colors.foreground,
+            size: 28,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              WholeWordText(
+                title,
+                style: AppTextStyles.subtitle.copyWith(
+                  color: colors.foreground,
+                ),
               ),
-            ),
-          ],
+              if (message != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  message!,
+                  style: AppTextStyles.body.copyWith(
+                    color: palette.isHighContrast
+                        ? palette.text
+                        : colors.foreground,
+                  ),
+                ),
+              ],
+              if (action != null) ...[const SizedBox(height: 4), action!],
+            ],
+          ),
         ),
       ),
     );

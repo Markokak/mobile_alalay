@@ -25,41 +25,42 @@ class AuthHero extends StatelessWidget {
         final logoHeight = compact
             ? 96.0
             : math.min(180.0, constraints.maxWidth * 0.42);
-        return ClipPath(
-          clipper: WaveClipper(),
-          child: Container(
-            decoration: BoxDecoration(gradient: palette.headerGradient),
-            padding: EdgeInsets.fromLTRB(
-              24,
-              topInset + (compact ? 20 : 48),
-              24,
-              compact ? 64 : 96,
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Center(
+        return Stack(
+          children: [
+            ClipPath(
+              clipper: WaveClipper(),
+              child: Container(
+                decoration: BoxDecoration(gradient: palette.headerGradient),
+                // The wave rises 92 on the left: the space under the logo
+                // keeps it whole.
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  topInset + (compact ? 20 : 48),
+                  24,
+                  96,
+                ),
+                child: Center(
                   child: AlalayLogo(
                     AlalayLogoAsset.fullWhite,
                     height: logoHeight,
                   ),
                 ),
-                if (onBack != null)
-                  Positioned(
-                    left: -12,
-                    top: -8,
-                    child: IconButton(
-                      tooltip: context.l10n.back,
-                      onPressed: onBack,
-                      icon: Icon(
-                        Icons.arrow_back,
-                        color: context.palette.onPrimary,
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ),
+            if (onBack != null)
+              Positioned(
+                left: 12,
+                top: topInset + 12,
+                child: IconButton(
+                  tooltip: context.l10n.back,
+                  onPressed: onBack,
+                  icon: Icon(
+                    Icons.arrow_back,
+                    color: context.palette.onPrimary,
+                  ),
+                ),
+              ),
+          ],
         );
       },
     );

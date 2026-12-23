@@ -5,7 +5,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_scaffold.dart';
+import '../../../core/widgets/icon_text_row.dart';
 import '../../../core/widgets/info_card.dart';
+import '../../../core/widgets/whole_word_text.dart';
 import '../../../l10n/l10n.dart';
 
 /// Common questions. No phone numbers: OSCA and PDAO contact details are not
@@ -35,45 +37,35 @@ class HelpScreen extends StatelessWidget {
           for (final (i, (icon, question, answer)) in items.indexed) ...[
             if (i > 0) const SizedBox(height: 12),
             InfoCard(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: palette.tint,
-                      borderRadius: BorderRadius.circular(
-                        AppDimens.radiusBadge,
+              child: IconTextRow(
+                icon: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: palette.tint,
+                    borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
+                  ),
+                  child: Icon(icon, color: palette.primary),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: WholeWordText(
+                        question,
+                        style: AppTextStyles.subtitle.copyWith(
+                          color: palette.text,
+                        ),
                       ),
                     ),
-                    child: Icon(icon, color: palette.primary),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            question,
-                            style: AppTextStyles.subtitle.copyWith(
-                              color: palette.text,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          answer,
-                          style: AppTextStyles.body.copyWith(
-                            color: palette.text,
-                          ),
-                        ),
-                      ],
+                    const SizedBox(height: 6),
+                    Text(
+                      answer,
+                      style: AppTextStyles.body.copyWith(color: palette.text),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],

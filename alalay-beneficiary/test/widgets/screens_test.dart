@@ -248,13 +248,8 @@ void main() {
         routerOf(c).go('/history');
         await settle(tester);
         await scrollToTop(tester);
-        await tester.scrollUntilVisible(
-          find.byIcon(Icons.tune),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(find.byIcon(Icons.tune));
-        await settle(tester);
+        await scrollTo(tester, find.byIcon(Icons.tune));
+        await tapOn(tester, find.byIcon(Icons.tune));
         expect(find.byType(TextField), findsOneWidget);
         await scrollToEnd(tester);
         expect(tester.takeException(), isNull, reason: 'history filters');

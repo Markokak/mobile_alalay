@@ -10,6 +10,7 @@ import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/card_type_badge.dart';
 import '../../../core/widgets/info_card.dart';
 import '../../../core/widgets/key_value_row.dart';
+import '../../../core/widgets/one_line_text.dart';
 import '../../../core/widgets/outlined_app_button.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/state_views.dart';
@@ -100,17 +101,6 @@ class TransactionDetailsScreen extends StatelessWidget {
                     color: palette.success,
                   ),
                 ),
-                const CardDivider(space: 12),
-                KeyValueRow(
-                  label: l10n.detailsAmountPaid,
-                  labelStyle: AppTextStyles.bodyStrong.copyWith(
-                    color: palette.text,
-                  ),
-                  value: Money.format(tx.paidCentavos),
-                  valueStyle: AppTextStyles.amount.copyWith(
-                    color: palette.primary,
-                  ),
-                ),
               ],
             ),
           ),
@@ -128,7 +118,7 @@ class TransactionDetailsScreen extends StatelessWidget {
               children: [
                 KeyValueRow(
                   label: l10n.detailsReference,
-                  valueWidget: SelectableText(
+                  valueWidget: OneLineText(
                     tx.reference,
                     style: AppTextStyles.bodyStrong.copyWith(
                       color: palette.text,

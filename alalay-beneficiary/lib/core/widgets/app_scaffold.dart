@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
 import 'alalay_header.dart';
+import 'whole_word_text.dart';
 
 /// Page layout for every signed-in screen: the [AlalayHeader], an optional
 /// title row with a back button, and the body.
@@ -65,7 +66,7 @@ class AppScaffold extends StatelessWidget {
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child: Text(
+                        child: WholeWordText(
                           title!,
                           style: AppTextStyles.headline.copyWith(
                             color: palette.primary,

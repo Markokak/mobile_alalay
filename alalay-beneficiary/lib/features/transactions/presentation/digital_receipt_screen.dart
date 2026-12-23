@@ -9,8 +9,10 @@ import '../../../core/utils/money.dart';
 import '../../../core/widgets/alalay_logo.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/key_value_row.dart';
+import '../../../core/widgets/one_line_text.dart';
 import '../../../core/widgets/outlined_app_button.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../../core/widgets/whole_word_text.dart';
 import '../../../l10n/l10n.dart';
 import '../domain/beneficiary_transaction.dart';
 import 'widgets/transaction_tile.dart';
@@ -60,7 +62,7 @@ class DigitalReceiptScreen extends StatelessWidget {
             const SizedBox(height: 12),
             Semantics(
               header: true,
-              child: Text(
+              child: WholeWordText(
                 l10n.receiptTitle,
                 textAlign: centered,
                 style: AppTextStyles.title.copyWith(color: palette.primary),
@@ -73,13 +75,13 @@ class DigitalReceiptScreen extends StatelessWidget {
               style: AppTextStyles.bodyStrong.copyWith(color: palette.text),
             ),
             const _DashedDivider(),
-            Text(
+            WholeWordText(
               storeNameOf(context, tx),
               textAlign: centered,
               style: AppTextStyles.subtitle.copyWith(color: palette.text),
             ),
             if (store != null && store.branch.isNotEmpty)
-              Text(
+              WholeWordText(
                 l10n.detailsBranch(store.branch),
                 textAlign: centered,
                 style: AppTextStyles.body.copyWith(
@@ -104,14 +106,6 @@ class DigitalReceiptScreen extends StatelessWidget {
                 color: palette.success,
               ),
             ),
-            KeyValueRow(
-              label: l10n.detailsAmountPaid,
-              labelStyle: AppTextStyles.bodyStrong.copyWith(
-                color: palette.text,
-              ),
-              value: Money.format(tx.paidCentavos),
-              valueStyle: AppTextStyles.amount.copyWith(color: palette.primary),
-            ),
             const _DashedDivider(),
             KeyValueRow(
               label: l10n.receiptCardType,
@@ -119,7 +113,7 @@ class DigitalReceiptScreen extends StatelessWidget {
             ),
             KeyValueRow(
               label: l10n.receiptReference,
-              valueWidget: SelectableText(
+              valueWidget: OneLineText(
                 tx.reference,
                 style: AppTextStyles.bodyStrong.copyWith(color: palette.text),
               ),

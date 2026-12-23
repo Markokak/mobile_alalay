@@ -12,6 +12,7 @@ import '../../../core/widgets/info_card.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../../core/widgets/key_value_row.dart';
 import '../../../core/widgets/menu_row.dart';
+import '../../../core/widgets/one_line_text.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../../l10n/l10n.dart';
@@ -136,12 +137,14 @@ class _PersonalInfo extends StatelessWidget {
     final rows = <Widget>[
       LabeledValue(
         label: l10n.profileBeneficiaryId,
-        value: profile.idNumberMasked,
-        semanticValue: l10n.cardNumberSemantics(profile.idNumberMasked),
-        valueStyle: AppTextStyles.subtitle.copyWith(
-          color: palette.text,
-          letterSpacing: 1,
+        valueWidget: OneLineText(
+          profile.idNumberMasked,
+          style: AppTextStyles.subtitle.copyWith(
+            color: palette.text,
+            letterSpacing: 1,
+          ),
         ),
+        semanticValue: l10n.cardNumberSemantics(profile.idNumberMasked),
       ),
       LabeledValue(
         label: l10n.profileCardType,
@@ -160,7 +163,9 @@ class _PersonalInfo extends StatelessWidget {
         ),
       ),
       LabeledValue(
-        label: l10n.profileValidUntil,
+        label: state == CardState.expired && expiry != null
+            ? l10n.cardExpiredOnLabel
+            : l10n.profileValidUntil,
         value: expiry == null
             ? l10n.cardNoExpiry
             : ManilaTime.calendarDate(expiry),

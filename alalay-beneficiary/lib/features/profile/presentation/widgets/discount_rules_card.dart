@@ -4,6 +4,7 @@ import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/money.dart';
+import '../../../../core/widgets/icon_text_row.dart';
 import '../../../../core/widgets/info_card.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/card_type.dart';
@@ -55,26 +56,21 @@ class _Rule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: palette.tint,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, color: palette.primary, size: 24),
+    return IconTextRow(
+      gap: 12,
+      icon: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: palette.tint,
+          borderRadius: BorderRadius.circular(8),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            text,
-            style: AppTextStyles.body.copyWith(color: palette.text),
-          ),
-        ),
-      ],
+        child: Icon(icon, color: palette.primary, size: 24),
+      ),
+      child: Text(
+        text,
+        style: AppTextStyles.body.copyWith(color: palette.text),
+      ),
     );
   }
 }

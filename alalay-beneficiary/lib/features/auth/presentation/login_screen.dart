@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/id_masker.dart';
+import '../../../core/utils/text_width.dart';
 import '../../../core/widgets/form_fields.dart';
 import '../../../core/widgets/outlined_app_button.dart';
 import '../../../core/widgets/primary_button.dart';
@@ -166,9 +167,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             autofillHints: const [AutofillHints.username],
                             style: AppTextStyles.body,
                             decoration: InputDecoration(
-                              hintText: AppConfig.idNumberExample,
-                              helperText: l10n.loginIdHint(
+                              hintText: breakAfterHyphens(
                                 AppConfig.idNumberExample,
+                              ),
+                              helperText: l10n.loginIdHint(
+                                breakAfterHyphens(AppConfig.idNumberExample),
                               ),
                               prefixIcon: const Icon(Icons.badge_outlined),
                             ),

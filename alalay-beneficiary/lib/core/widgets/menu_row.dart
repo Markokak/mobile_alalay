@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
+import 'icon_text_row.dart';
+import 'whole_word_text.dart';
 
 /// White bordered card holding [MenuRow]s separated by thin lines.
 class MenuGroup extends StatelessWidget {
@@ -67,43 +69,37 @@ class MenuRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 72),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: palette.tint,
-                    borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
-                  ),
-                  child: Icon(icon, color: palette.primary, size: 26),
+            child: IconTextRow(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              gap: 16,
+              icon: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: palette.tint,
+                  borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: AppTextStyles.subtitle.copyWith(
-                          color: palette.text,
-                        ),
+                child: Icon(icon, color: palette.primary, size: 26),
+              ),
+              trailing: Icon(Icons.chevron_right, color: palette.textSecondary),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  WholeWordText(
+                    title,
+                    style: AppTextStyles.subtitle.copyWith(color: palette.text),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: AppTextStyles.body.copyWith(
+                        color: palette.textSecondary,
                       ),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle!,
-                          style: AppTextStyles.body.copyWith(
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(Icons.chevron_right, color: palette.textSecondary),
-              ],
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),

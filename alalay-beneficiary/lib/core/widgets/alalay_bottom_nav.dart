@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../config/app_config.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
+import '../utils/text_width.dart';
 
 class _NavItem {
   const _NavItem(this.icon, this.activeIcon);
@@ -33,6 +36,42 @@ class AlalayBottomNav extends StatelessWidget {
 
   /// How far the selected circle rises above the bar.
   static const double _raise = 22;
+
+  /// Tab widths and one text size for all labels. The tabs are equally wide
+  /// while every label fits; otherwise a longer label gets a wider tab.
+  /// Labels shrink only when all of them together do not fit, and then all
+  /// by the same amount.
+  static ({List<double> tabs, double textScale}) _fit(
+    BuildContext context,
+    List<String> labels,
+    double width,
+  ) {
+    const gap = 8.0;
+    final size = AppTextStyles.label.fontSize!;
+    final wanted = MediaQuery.textScalerOf(context).scale(size) / size;
+    // Measured in bold, so a tab does not change when it is selected.
+    final widths = [
+      for (final label in labels)
+        textWidth(
+          context,
+          label,
+          AppTextStyles.label.copyWith(fontWeight: FontWeight.w700),
+          scaler: TextScaler.noScaling,
+        ),
+    ];
+    final equal = width / labels.length;
+    if (widths.reduce(math.max) * wanted + gap <= equal) {
+      return (tabs: List.filled(labels.length, equal), textScale: wanted);
+    }
+    final room = width - gap * labels.length;
+    final total = widths.reduce((a, b) => a + b);
+    final textScale = math.min(wanted, room / total);
+    final extra = (room - total * textScale) / labels.length;
+    return (
+      tabs: [for (final w in widths) w * textScale + gap + extra],
+      textScale: textScale,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,20 +115,27 @@ class AlalayBottomNav extends StatelessWidget {
                 ),
               ),
             ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = 0; i < _items.length; i++)
-                  Expanded(
-                    child: _NavButton(
-                      item: _items[i],
-                      label: labels[i],
-                      active: i == currentIndex,
-                      raise: _raise,
-                      onTap: () => onTap(i),
-                    ),
-                  ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final fit = _fit(context, labels, constraints.maxWidth);
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < _items.length; i++)
+                      SizedBox(
+                        width: fit.tabs[i],
+                        child: _NavButton(
+                          item: _items[i],
+                          label: labels[i],
+                          textScale: fit.textScale,
+                          active: i == currentIndex,
+                          raise: _raise,
+                          onTap: () => onTap(i),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ],
         ),
@@ -102,6 +148,7 @@ class _NavButton extends StatelessWidget {
   const _NavButton({
     required this.item,
     required this.label,
+    required this.textScale,
     required this.active,
     required this.raise,
     required this.onTap,
@@ -109,6 +156,7 @@ class _NavButton extends StatelessWidget {
 
   final _NavItem item;
   final String label;
+  final double textScale;
   final bool active;
   final double raise;
   final VoidCallback onTap;
@@ -179,18 +227,14 @@ class _NavButton extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: AppTextStyles.label.copyWith(
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    color: active ? palette.primary : palette.textSecondary,
-                  ),
-                ),
+            Text(
+              label,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              textScaler: TextScaler.linear(textScale),
+              style: AppTextStyles.label.copyWith(
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active ? palette.primary : palette.textSecondary,
               ),
             ),
             const SizedBox(height: 10),

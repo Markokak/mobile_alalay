@@ -4,6 +4,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/manila_time.dart';
+import '../../../../core/widgets/icon_text_row.dart';
+import '../../../../core/widgets/whole_word_text.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/announcement.dart';
 
@@ -41,50 +43,46 @@ class AnnouncementTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppDimens.radiusCard),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: compact ? palette.card : palette.tint,
-                  borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
-                ),
-                child: Icon(Icons.campaign_outlined, color: palette.primary),
+          child: IconTextRow(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            icon: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: compact ? palette.card : palette.tint,
+                borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      meta,
-                      style: AppTextStyles.label.copyWith(
-                        color: palette.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      a.title,
-                      style: AppTextStyles.bodyStrong.copyWith(
-                        fontSize: 18,
-                        color: palette.text,
-                      ),
-                    ),
-                    if (!compact) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        a.body,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.body.copyWith(color: palette.text),
-                      ),
-                    ],
-                  ],
+              child: Icon(Icons.campaign_outlined, color: palette.primary),
+            ),
+            trailing: Icon(Icons.chevron_right, color: palette.textSecondary),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  meta,
+                  style: AppTextStyles.label.copyWith(
+                    color: palette.textSecondary,
+                  ),
                 ),
-              ),
-              Icon(Icons.chevron_right, color: palette.textSecondary),
-            ],
+                const SizedBox(height: 2),
+                WholeWordText(
+                  a.title,
+                  style: AppTextStyles.bodyStrong.copyWith(
+                    fontSize: 18,
+                    color: palette.text,
+                  ),
+                ),
+                if (!compact) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    a.body,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.body.copyWith(color: palette.text),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),

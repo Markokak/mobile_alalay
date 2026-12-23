@@ -89,10 +89,11 @@ abstract final class AppTheme {
         labelStyle: AppTextStyles.body.copyWith(color: p.textSecondary),
         floatingLabelStyle: AppTextStyles.label.copyWith(color: p.primary),
         hintStyle: AppTextStyles.body.copyWith(color: p.textSecondary),
+        hintMaxLines: 3,
         helperStyle: AppTextStyles.caption.copyWith(color: p.textSecondary),
-        helperMaxLines: 3,
+        helperMaxLines: 6,
         errorStyle: AppTextStyles.caption.copyWith(color: p.error),
-        errorMaxLines: 4,
+        errorMaxLines: 6,
         prefixIconColor: p.textSecondary,
         suffixIconColor: p.textSecondary,
       ),
@@ -178,6 +179,7 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: p.card,
         surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(AppDimens.dialogMargin),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppDimens.radiusCard),
           side: p.isHighContrast ? p.borderSide : BorderSide.none,

@@ -72,7 +72,7 @@
   "claimGoToLogin": "Pumunta sa log in",
 
   "privacyTitle": "Abiso sa privacy",
-  "privacyPocTitle": "Proof of concept",
+  "privacyPocTitle": "Subok na bersyon lang",
   "privacyPocBody": "Sample data lamang ang gamitin. Huwag maglagay ng totoong personal na impormasyon.",
   "privacyWhoRunsTitle": "Sino ang nagpapatakbo ng ALALAY",
   "privacyWhoRunsBody": "Ang ALALAY ay capstone project ng mga estudyante ng National University, Quezon City. Ang bersiyong ito ay proof of concept na gumagamit lamang ng sample data.",
@@ -213,8 +213,8 @@
   "historyTotalError": "Hindi ma-load ang kabuuan.",
   "historyFiltersTitle": "Mga filter",
   "historyFiltersOn": "{count, plural, =0{Walang naka-on} =1{{count} ang naka-on} other{{count} ang naka-on}}",
-  "historyFiltersShow": "Ipakita ang mga filter",
-  "historyFiltersHide": "Itago ang mga filter",
+  "historyFiltersShow": "Ipakita",
+  "historyFiltersHide": "Itago",
   "historySearchLabel": "Maghanap ayon sa tindahan o reference number",
   "historySearchHint": "Pangalan ng tindahan o ALY-…",
   "historyDateLabel": "Petsa",
@@ -232,7 +232,7 @@
   "historyShowing": "{count, plural, =0{Walang transaksiyon} =1{Ipinapakita ang {count} transaksiyon} other{Ipinapakita ang {count} transaksiyon}}",
   "historySavedTotal": "{amount} ang natipid",
   "historyDiscountReceived": "Natanggap na discount",
-  "historyViewDetails": "Tingnan ang Detalye",
+  "historyViewDetails": "Tingnan",
   "historyViewDetailsSemantics": "Tingnan ang detalye ng pagbili sa {store} noong {date}",
   "historyEmptyTitle": "Wala pang pagbili",
   "historyEmptyBody": "Lalabas dito ang mga discount na naitala kapag ipinakita mo ang iyong card sa isang kalahok na tindahan.",
@@ -248,7 +248,6 @@
   "detailsAmounts": "Mga halaga",
   "detailsPurchaseAmount": "Halaga ng pinamili",
   "detailsDiscount": "Discount ({type})",
-  "detailsAmountPaid": "Halagang binayaran",
   "detailsViewReceipt": "Tingnan ang Resibo",
   "detailsRecord": "Talaan",
   "detailsReference": "Reference number",
@@ -286,7 +285,7 @@
   "profileSettingsSubtitle": "Wika, laki ng teksto, tulong at pag-log out",
   "profilePrivacy": "Abiso sa privacy",
   "profilePrivacySubtitle": "Ano ang itinatago ng ALALAY at sino ang nakakakita nito",
-  "profileDevSignInTitle": "Development sign-in",
+  "profileDevSignInTitle": "Pansamantalang pag-sign in",
   "profileDevSignInBody": "Gumagamit ang server ng pansamantalang login, kaya hindi nasuri ang iyong password.",
   "profileLoading": "Nilo-load ang iyong profile",
 
@@ -353,6 +352,7 @@
   "storesCount": "{count, plural, =0{Walang tindahan} =1{{count} tindahan} other{{count} tindahan}}",
   "storesEmptyTitle": "Walang nakitang tindahan",
   "storesEmptyBody": "Subukan ang ibang pangalan o uri ng tindahan.",
+  "storesNoneYetBody": "Wala pang kalahok na tindahan. Tingnan ulit mamaya.",
   "storesLoading": "Nilo-load ang mga tindahan",
   "clearSearch": "Burahin ang hinahanap"
 }

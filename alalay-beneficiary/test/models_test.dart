@@ -124,7 +124,6 @@ void main() {
       expect(t.establishment?.businessType, BusinessType.pharmacy);
       expect(en.businessType(t.establishment!.businessType), 'Pharmacy');
       expect(t.discountType, DiscountType.twenty);
-      expect(t.paidCentavos, 100040);
       expect(t.receiptStatus, ReceiptStatus.ok);
     });
 

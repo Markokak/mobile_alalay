@@ -8,6 +8,7 @@ import '../../../../core/widgets/alalay_logo.dart';
 import '../../../../core/widgets/card_type_badge.dart';
 import '../../../../core/widgets/initials_avatar.dart';
 import '../../../../core/widgets/key_value_row.dart';
+import '../../../../core/widgets/one_line_text.dart';
 import '../../../../core/widgets/status_banner.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/cardholder_profile.dart';
@@ -131,13 +132,15 @@ class DigitalIdCard extends StatelessWidget {
                 const SizedBox(height: 20),
                 LabeledValue(
                   label: l10n.cardNumberLabel,
-                  value: profile.idNumberMasked,
+                  valueWidget: OneLineText(
+                    profile.idNumberMasked,
+                    style: AppTextStyles.subtitle.copyWith(
+                      color: palette.text,
+                      letterSpacing: 1,
+                    ),
+                  ),
                   semanticValue: l10n.cardNumberSemantics(
                     profile.idNumberMasked,
-                  ),
-                  valueStyle: AppTextStyles.subtitle.copyWith(
-                    color: palette.text,
-                    letterSpacing: 1,
                   ),
                 ),
                 const SizedBox(height: 16),

@@ -35,6 +35,9 @@ abstract final class AppDimens {
   static const double pagePadding = 20;
   static const double cardPadding = 18;
   static const double sectionGap = 16;
+
+  /// Space between a dialog and the sides of the phone.
+  static const double dialogMargin = 24;
   static const double radiusCard = 10;
   static const double radiusButton = 10;
   static const double radiusInput = 10;

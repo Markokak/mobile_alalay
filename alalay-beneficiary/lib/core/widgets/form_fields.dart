@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_text_styles.dart';
+import 'whole_word_text.dart';
 
 /// A visible label above a field, as in the design. The label is not cut
 /// off at large text (it wraps), and screen readers still read it as the
@@ -226,7 +227,7 @@ class _Chip extends StatelessWidget {
                     const SizedBox(width: 6),
                   ],
                   Flexible(
-                    child: Text(
+                    child: WholeWordText(
                       label,
                       style: AppTextStyles.label.copyWith(
                         fontSize: 16,

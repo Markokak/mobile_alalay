@@ -11,10 +11,12 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/card_type_badge.dart';
 import '../../../core/widgets/form_fields.dart';
+import '../../../core/widgets/icon_text_row.dart';
 import '../../../core/widgets/info_card.dart';
 import '../../../core/widgets/outlined_app_button.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/status_banner.dart';
+import '../../../core/widgets/whole_word_text.dart';
 import '../../../l10n/l10n.dart';
 import '../data/establishments_repository.dart';
 import '../domain/business_type.dart';
@@ -173,7 +175,9 @@ class _StoresScreenState extends ConsumerState<StoresScreen> {
         footer = EmptyView(
           icon: Icons.storefront_outlined,
           title: l10n.storesEmptyTitle,
-          message: l10n.storesEmptyBody,
+          message: filter.isEmpty
+              ? l10n.storesNoneYetBody
+              : l10n.storesEmptyBody,
         );
       } else if (state.loadMoreError != null) {
         footer = SectionError(
@@ -257,40 +261,34 @@ class _StoreCard extends StatelessWidget {
     final type = l10n.businessType(store.businessType);
     return MergeSemantics(
       child: InfoCard(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: palette.tint,
-                borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
-              ),
-              child: Icon(iconFor(store.businessType), color: palette.primary),
+        child: IconTextRow(
+          icon: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: palette.tint,
+              borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    store.name,
-                    style: AppTextStyles.subtitle.copyWith(color: palette.text),
+            child: Icon(iconFor(store.businessType), color: palette.primary),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              WholeWordText(
+                store.name,
+                style: AppTextStyles.subtitle.copyWith(color: palette.text),
+              ),
+              if (store.branch.isNotEmpty)
+                WholeWordText(
+                  store.branch,
+                  style: AppTextStyles.body.copyWith(
+                    color: palette.textSecondary,
                   ),
-                  if (store.branch.isNotEmpty)
-                    Text(
-                      store.branch,
-                      style: AppTextStyles.body.copyWith(
-                        color: palette.textSecondary,
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  AppBadge(label: type, tone: BannerTone.info),
-                ],
-              ),
-            ),
-          ],
+                ),
+              const SizedBox(height: 8),
+              AppBadge(label: type, tone: BannerTone.info),
+            ],
+          ),
         ),
       ),
     );

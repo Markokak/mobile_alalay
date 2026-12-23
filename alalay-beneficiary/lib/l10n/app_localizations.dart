@@ -1253,13 +1253,13 @@ abstract class AppLocalizations {
   /// No description provided for @historyFiltersShow.
   ///
   /// In en, this message translates to:
-  /// **'Show filters'**
+  /// **'Show'**
   String get historyFiltersShow;
 
   /// No description provided for @historyFiltersHide.
   ///
   /// In en, this message translates to:
-  /// **'Hide filters'**
+  /// **'Hide'**
   String get historyFiltersHide;
 
   /// No description provided for @historySearchLabel.
@@ -1453,12 +1453,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Discount ({type})'**
   String detailsDiscount(String type);
-
-  /// No description provided for @detailsAmountPaid.
-  ///
-  /// In en, this message translates to:
-  /// **'Amount paid'**
-  String get detailsAmountPaid;
 
   /// No description provided for @detailsViewReceipt.
   ///
@@ -2041,6 +2035,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try another name or store type.'**
   String get storesEmptyBody;
+
+  /// No description provided for @storesNoneYetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No store has joined yet. Check again later.'**
+  String get storesNoneYetBody;
 
   /// No description provided for @storesLoading.
   ///

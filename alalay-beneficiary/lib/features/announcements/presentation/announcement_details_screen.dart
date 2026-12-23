@@ -8,6 +8,7 @@ import '../../../core/utils/manila_time.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/info_card.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../../core/widgets/whole_word_text.dart';
 import '../../../l10n/l10n.dart';
 import '../domain/announcement.dart';
 
@@ -75,7 +76,7 @@ class AnnouncementDetailsScreen extends StatelessWidget {
             const SizedBox(height: 14),
             Semantics(
               header: true,
-              child: Text(
+              child: WholeWordText(
                 a.title,
                 style: AppTextStyles.title.copyWith(color: palette.text),
               ),
@@ -90,9 +91,12 @@ class AnnouncementDetailsScreen extends StatelessWidget {
               ),
             ],
             const CardDivider(space: 24),
-            SelectableText(
-              a.body,
-              style: AppTextStyles.bodyLarge.copyWith(color: palette.text),
+            // Can be selected, to copy a place or a number.
+            SelectionArea(
+              child: WholeWordText(
+                a.body,
+                style: AppTextStyles.bodyLarge.copyWith(color: palette.text),
+              ),
             ),
           ],
         ),

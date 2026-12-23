@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
+import '../theme/app_text_styles.dart';
+import 'whole_word_text.dart';
 
 /// Full-width filled button in the primary color (style from the theme).
 /// The label wraps instead of being cut off at large text sizes.
@@ -48,7 +50,8 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
-/// Icon and label of a button; the label may wrap onto more lines.
+/// Icon and label of a button; the label may wrap onto more lines. The
+/// color comes from the button's own style.
 class ButtonContent extends StatelessWidget {
   const ButtonContent({super.key, required this.label, this.icon});
 
@@ -61,7 +64,13 @@ class ButtonContent extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[Icon(icon, size: 24), const SizedBox(width: 10)],
-        Flexible(child: Text(label, textAlign: TextAlign.center)),
+        Flexible(
+          child: WholeWordText(
+            label,
+            style: AppTextStyles.button,
+            textAlign: TextAlign.center,
+          ),
+        ),
       ],
     );
   }
