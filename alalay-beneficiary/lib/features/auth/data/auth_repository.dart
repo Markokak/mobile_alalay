@@ -3,16 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/parse.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/storage/json_cache.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../profile/data/profile_repository.dart';
 import '../domain/beneficiary_session.dart';
 
 class AuthRepository {
-  AuthRepository(this._api, this._storage);
+  AuthRepository(this._api, this._storage, {bool? demoMode})
+    : _demoMode = demoMode ?? AppConfig.demoMode;
 
   final ApiClient _api;
   final LocalStorageService _storage;
+  final bool _demoMode;
 
   static const _sessionKey = 'auth.session';
   static const _signedOutKey = 'auth.signedOut';
@@ -23,6 +26,22 @@ class AuthRepository {
     '/auth/activation/check',
     body: {'idNumber': idNumber},
   );
+
+  /// Signs into the local sample account without contacting the API.
+  Future<AuthSession> demoLogin({
+    required String username,
+    required String password,
+  }) async {
+    if (!_demoMode) {
+      throw StateError('Demo login is only available in demo mode.');
+    }
+    if (username.trim().isEmpty || password.isEmpty) {
+      throw ArgumentError('A username and password are required.');
+    }
+    await signOut();
+    await _storage.writeSessionToken('alalay-demo-beneficiary');
+    return _save(AuthSession.pinAccepted());
+  }
 
   /// Last step: `POST /auth/activation` records the consent, sets the PIN and
   /// signs in this phone. Nothing from an account used here before stays.
@@ -101,6 +120,7 @@ final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(
     ref.watch(apiClientProvider),
     ref.watch(localStorageProvider),
+    demoMode: ref.watch(demoModeProvider),
   ),
 );
 
@@ -123,6 +143,13 @@ class AuthSessionNotifier extends Notifier<AuthSession?> {
       consent: consent,
       pin: pin,
     );
+  }
+
+  Future<void> demoLogin({
+    required String username,
+    required String password,
+  }) async {
+    state = await _repository.demoLogin(username: username, password: password);
   }
 
   Future<void> enterPin(String pin) async {

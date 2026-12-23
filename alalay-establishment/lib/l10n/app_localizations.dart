@@ -398,6 +398,12 @@ abstract class AppLocalizations {
   /// **'Use the store account from your ALALAY administrator.'**
   String get signInIntro;
 
+  /// No description provided for @demoModeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'DEMO MODE · Sample data only. Any non-empty username and password will work.'**
+  String get demoModeNotice;
+
   /// No description provided for @usernameLabel.
   ///
   /// In en, this message translates to:

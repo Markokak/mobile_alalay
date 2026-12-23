@@ -55,6 +55,7 @@
   "@signInStep": {"placeholders": {"step": {"type": "int"}, "total": {"type": "int"}}},
   "signInTitle": "Sign in to your store",
   "signInIntro": "Use the store account from your ALALAY administrator.",
+  "demoModeNotice": "DEMO MODE · Sample data only. Any non-empty username and password will work.",
   "usernameLabel": "Username",
   "usernameHint": "Store username",
   "passwordLabel": "Password",

@@ -221,6 +221,8 @@ Future<ProviderContainer> pumpApp(
   double systemTextScale = 1.0,
   Size size = const Size(360, 780),
   bool signedIn = true,
+  bool demoMode = false,
+  bool useDemoApi = false,
   AuthSession? session,
   SignedOutReason? signedOut,
   FakeScanner? scanner,
@@ -252,12 +254,14 @@ Future<ProviderContainer> pumpApp(
     retry: (_, _) => null,
     overrides: [
       localStorageProvider.overrideWithValue(storage),
-      apiClientProvider.overrideWith(
-        (ref) => api.client(
-          storage,
-          (e) => ref.read(authSessionProvider.notifier).handleAuthError(e),
+      demoModeProvider.overrideWithValue(demoMode),
+      if (!useDemoApi)
+        apiClientProvider.overrideWith(
+          (ref) => api.client(
+            storage,
+            (e) => ref.read(authSessionProvider.notifier).handleAuthError(e),
+          ),
         ),
-      ),
       qrScannerFactoryProvider.overrideWithValue(() => camera),
       initialSessionProvider.overrideWithValue(
         signedIn ? session ?? AuthSession(pinDueAt: DateTime.utc(2099)) : null,

@@ -95,6 +95,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get startScanButton => 'Scan my card';
 
   @override
+  String get demoLoginTitle => 'Sign in to ALALAY';
+
+  @override
+  String get demoLoginBody =>
+      'Demo mode is on. Enter any username and password to explore sample screens; nothing is sent to a server.';
+
+  @override
+  String get demoModeNotice => 'DEMO MODE · Sample data only';
+
+  @override
+  String get demoLoginButton => 'Sign in';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get usernameHint => 'Enter any username';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get passwordHint => 'Enter any password';
+
+  @override
+  String get showPassword => 'Show password';
+
+  @override
+  String get hidePassword => 'Hide password';
+
+  @override
+  String get usernameRequired => 'Enter a username.';
+
+  @override
+  String get passwordRequired => 'Enter a password.';
+
+  @override
+  String get demoActivationNote =>
+      'Card activation in demo mode uses sample data.';
+
+  @override
   String get startNoCard =>
       'No card, or lost your card? Contact OSCA if you are a senior citizen, or PDAO if you are a person with disability.';
 

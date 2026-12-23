@@ -307,6 +307,8 @@ Future<ProviderContainer> pumpApp(
   double textScale = 1.0,
   Size size = const Size(360, 780),
   bool signedIn = true,
+  bool demoMode = false,
+  bool useDemoApi = false,
   String? cashier = cashierAna,
   DateTime? now,
   bool appFonts = true,
@@ -343,7 +345,9 @@ Future<ProviderContainer> pumpApp(
     retry: (_, _) => null,
     overrides: [
       localStorageProvider.overrideWithValue(storage),
-      apiClientProvider.overrideWithValue((backend ?? FakeBackend()).client),
+      demoModeProvider.overrideWithValue(demoMode),
+      if (!useDemoApi)
+        apiClientProvider.overrideWithValue((backend ?? FakeBackend()).client),
       initialSessionProvider.overrideWithValue(
         signedIn ? sampleSession() : null,
       ),

@@ -170,6 +170,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Use the store account from your ALALAY administrator.';
 
   @override
+  String get demoModeNotice =>
+      'DEMO MODE · Sample data only. Any non-empty username and password will work.';
+
+  @override
   String get usernameLabel => 'Username';
 
   @override

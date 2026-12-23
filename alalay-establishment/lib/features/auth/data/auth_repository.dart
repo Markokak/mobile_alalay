@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../domain/auth_session.dart';
 
@@ -10,10 +11,12 @@ import '../domain/auth_session.dart';
 const cashierKeyPrefix = 'cashier';
 
 class AuthRepository {
-  AuthRepository(this._api, this._storage);
+  AuthRepository(this._api, this._storage, {bool? demoMode})
+    : _demoMode = demoMode ?? AppConfig.demoMode;
 
   final ApiClient _api;
   final LocalStorageService _storage;
+  final bool _demoMode;
 
   static const _sessionKey = 'auth.session';
   static const _rememberKey = 'auth.rememberMe';
@@ -27,6 +30,29 @@ class AuthRepository {
     required String password,
     required bool rememberMe,
   }) async {
+    if (_demoMode) {
+      final normalizedUsername = username.trim();
+      if (normalizedUsername.isEmpty || password.isEmpty) {
+        throw ArgumentError('A username and password are required.');
+      }
+      const establishment = Establishment(
+        id: 'demo-establishment',
+        name: 'SAMPLE Botika Demo',
+        branch: 'Commonwealth',
+        branchCode: 'DEMO-01',
+        businessType: BusinessType.pharmacy,
+      );
+      final session = AuthSession(
+        establishment: establishment,
+        username: normalizedUsername,
+        provisional: true,
+        expiresAt: DateTime.utc(2099),
+      );
+      await _storage.writeSessionToken('alalay-demo-establishment');
+      await _storage.setJson(_sessionKey, session.toJson());
+      await _storage.setBool(_rememberKey, rememberMe);
+      return session;
+    }
     final data = await _api.post<Map<String, dynamic>>(
       '/auth/login',
       body: {'username': username.trim(), 'password': password},
@@ -94,6 +120,7 @@ final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(
     ref.watch(apiClientProvider),
     ref.watch(localStorageProvider),
+    demoMode: ref.watch(demoModeProvider),
   ),
 );
 

@@ -8,6 +8,9 @@ import '../config/app_config.dart';
 import '../storage/local_storage_service.dart';
 import 'api_exception.dart';
 import 'auth_interceptor.dart';
+import 'demo_api_adapter.dart';
+
+final demoModeProvider = Provider<bool>((ref) => AppConfig.demoMode);
 
 /// Thin typed wrapper over [Dio]. Every failure surfaces as [ApiException].
 class ApiClient {
@@ -17,6 +20,7 @@ class ApiClient {
     required LocalStorageService storage,
     required void Function() onUnauthorized,
     String baseUrl = AppConfig.apiBaseUrl,
+    bool demoMode = AppConfig.demoMode,
   }) {
     final dio = Dio(
       BaseOptions(
@@ -28,6 +32,7 @@ class ApiClient {
         headers: const {'Accept': 'application/json'},
       ),
     );
+    if (demoMode) dio.httpClientAdapter = EstablishmentDemoApiAdapter();
     dio.interceptors.addAll([
       AuthInterceptor(storage: storage, onUnauthorized: onUnauthorized),
       RetryInterceptor(dio),
@@ -112,6 +117,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   final storage = ref.watch(localStorageProvider);
   return ApiClient.create(
     storage: storage,
+    demoMode: ref.watch(demoModeProvider),
     onUnauthorized: () {
       // Read lazily: the session provider depends on this client.
       unawaited(ref.read(authSessionProvider.notifier).handleUnauthorized());

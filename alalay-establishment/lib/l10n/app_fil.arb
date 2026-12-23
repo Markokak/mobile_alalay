@@ -53,6 +53,7 @@
   "signInStep": "Hakbang {step} sa {total}",
   "signInTitle": "Mag-sign in sa iyong tindahan",
   "signInIntro": "Gamitin ang account ng tindahan mula sa iyong ALALAY administrator.",
+  "demoModeNotice": "DEMO MODE · Sample na data lamang. Gagana ang kahit anong username at password na hindi blangko.",
   "usernameLabel": "Username",
   "usernameHint": "Username ng tindahan",
   "passwordLabel": "Password",

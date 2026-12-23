@@ -254,6 +254,84 @@ abstract class AppLocalizations {
   /// **'Scan my card'**
   String get startScanButton;
 
+  /// No description provided for @demoLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to ALALAY'**
+  String get demoLoginTitle;
+
+  /// No description provided for @demoLoginBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo mode is on. Enter any username and password to explore sample screens; nothing is sent to a server.'**
+  String get demoLoginBody;
+
+  /// No description provided for @demoModeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'DEMO MODE · Sample data only'**
+  String get demoModeNotice;
+
+  /// No description provided for @demoLoginButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get demoLoginButton;
+
+  /// No description provided for @usernameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get usernameLabel;
+
+  /// No description provided for @usernameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter any username'**
+  String get usernameHint;
+
+  /// No description provided for @passwordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get passwordLabel;
+
+  /// No description provided for @passwordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter any password'**
+  String get passwordHint;
+
+  /// No description provided for @showPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get showPassword;
+
+  /// No description provided for @hidePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get hidePassword;
+
+  /// No description provided for @usernameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a username.'**
+  String get usernameRequired;
+
+  /// No description provided for @passwordRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a password.'**
+  String get passwordRequired;
+
+  /// No description provided for @demoActivationNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Card activation in demo mode uses sample data.'**
+  String get demoActivationNote;
+
   /// No description provided for @startNoCard.
   ///
   /// In en, this message translates to:

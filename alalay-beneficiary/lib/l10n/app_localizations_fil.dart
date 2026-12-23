@@ -97,6 +97,47 @@ class AppLocalizationsFil extends AppLocalizations {
   String get startScanButton => 'I-scan ang aking card';
 
   @override
+  String get demoLoginTitle => 'Mag-sign in sa ALALAY';
+
+  @override
+  String get demoLoginBody =>
+      'Naka-on ang demo mode. Maglagay ng kahit anong username at password para makita ang mga sample na screen; walang ipinapadala sa server.';
+
+  @override
+  String get demoModeNotice => 'DEMO MODE · Sample na data lamang';
+
+  @override
+  String get demoLoginButton => 'Mag-sign in';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get usernameHint => 'Maglagay ng kahit anong username';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get passwordHint => 'Maglagay ng kahit anong password';
+
+  @override
+  String get showPassword => 'Ipakita ang password';
+
+  @override
+  String get hidePassword => 'Itago ang password';
+
+  @override
+  String get usernameRequired => 'Maglagay ng username.';
+
+  @override
+  String get passwordRequired => 'Maglagay ng password.';
+
+  @override
+  String get demoActivationNote =>
+      'Gumagamit ng sample na data ang pag-activate ng card sa demo mode.';
+
+  @override
   String get startNoCard =>
       'Walang card, o nawala ang iyong card? Makipag-ugnayan sa OSCA kung ikaw ay senior citizen, o sa PDAO kung ikaw ay taong may kapansanan.';
 

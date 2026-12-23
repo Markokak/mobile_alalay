@@ -37,6 +37,16 @@ The API address is set at build time with `--dart-define=API_BASE_URL=...`:
 | Physical phone (same Wi-Fi) | `flutter run --dart-define=API_BASE_URL=http://<your-computer-LAN-IP>:3000/v1` |
 | iOS simulator | `flutter run --dart-define=API_BASE_URL=http://localhost:3000/v1` |
 
+For a frontend-only walkthrough without the API or database, run:
+
+```bash
+flutter run --dart-define=ALALAY_DEMO_MODE=true
+```
+
+Demo mode accepts any non-empty username and password and uses synthetic
+sample data. The normal API-backed sign-in remains the default when the define
+is omitted.
+
 Plain `http://` works only in Android **debug** builds (`android/app/src/debug/AndroidManifest.xml`). On iOS, `NSAllowsLocalNetworking` allows `localhost` and local-network addresses. Release builds need an HTTPS API.
 
 Sample login after `npm run seed` in the backend: username `botika.demo`, password from `SEED_ESTABLISHMENT_PASSWORD`. Then type any name for the cashier on duty.

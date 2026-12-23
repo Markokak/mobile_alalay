@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Single source of truth for API settings and display rules. The weekly
 /// BNPC limit and its week come from the server.
 ///
@@ -12,6 +14,11 @@ abstract final class AppConfig {
     'API_BASE_URL',
     defaultValue: 'https://api.alalay-qc.local/v1',
   );
+
+  /// Synthetic sign-in and API data; never enabled in release builds.
+  static const bool demoMode =
+      !kReleaseMode &&
+      bool.fromEnvironment('ALALAY_DEMO_MODE', defaultValue: false);
   static const Duration connectTimeout = Duration(seconds: 10);
   static const Duration receiveTimeout = Duration(seconds: 20);
   static const Duration sendTimeout = Duration(seconds: 30);

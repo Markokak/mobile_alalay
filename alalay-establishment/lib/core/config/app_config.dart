@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Where the app takes item categories from. [OPEN]
 enum ItemCategorySource {
   /// Keywords printed on the receipt. When none match, the store's business
@@ -26,6 +28,11 @@ abstract final class AppConfig {
     'API_BASE_URL',
     defaultValue: 'https://api.alalay-qc.local/v1',
   );
+
+  /// Synthetic sign-in and API data; never enabled in release builds.
+  static const bool demoMode =
+      !kReleaseMode &&
+      bool.fromEnvironment('ALALAY_DEMO_MODE', defaultValue: false);
   static const Duration connectTimeout = Duration(seconds: 10);
   static const Duration receiveTimeout = Duration(seconds: 20);
 

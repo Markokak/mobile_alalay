@@ -172,6 +172,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Gamitin ang account ng tindahan mula sa iyong ALALAY administrator.';
 
   @override
+  String get demoModeNotice =>
+      'DEMO MODE · Sample na data lamang. Gagana ang kahit anong username at password na hindi blangko.';
+
+  @override
   String get usernameLabel => 'Username';
 
   @override

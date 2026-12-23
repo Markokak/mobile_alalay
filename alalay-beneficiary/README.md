@@ -42,6 +42,17 @@ The API address is set at build time with `--dart-define=API_BASE_URL=...`:
 | Physical phone (same Wi-Fi) | `flutter run --dart-define=API_BASE_URL=http://<your-computer-LAN-IP>:3000/v1` |
 | iOS simulator | `flutter run --dart-define=API_BASE_URL=http://localhost:3000/v1` |
 
+For a frontend-only walkthrough without the API or database, run:
+
+```bash
+flutter run --dart-define=ALALAY_DEMO_MODE=true
+```
+
+Demo mode adds a username/password sign-in on the start screen; any non-empty
+values work and the app uses synthetic sample data. Card activation also uses
+sample data. The normal API-backed flow remains the default when the define is
+omitted.
+
 Plain `http://` works only in Android **debug** builds (`android/app/src/debug/AndroidManifest.xml`). On iOS, `NSAllowsLocalNetworking` allows `localhost` and local-network addresses. Release builds need an HTTPS API.
 
 ### Sample cards

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -100,6 +101,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final palette = context.palette;
+    final demoMode = ref.watch(demoModeProvider);
     return Scaffold(
       backgroundColor: palette.background,
       body: SingleChildScrollView(
@@ -137,6 +139,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           color: palette.textSecondary,
                         ),
                       ),
+                      if (demoMode) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: palette.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            l10n.demoModeNotice,
+                            style: AppTextStyles.label.copyWith(
+                              color: palette.primary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 20),
                       if (_error != null) ...[
                         StatusBanner(

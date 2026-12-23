@@ -7,6 +7,31 @@ import '../helpers/test_app.dart';
 
 void main() {
   group('Sign in (FR-19): store account, then the cashier on duty', () {
+    testWidgets('demo mode accepts arbitrary non-empty credentials offline', (
+      tester,
+    ) async {
+      final container = await pumpApp(
+        tester,
+        signedIn: false,
+        demoMode: true,
+        useDemoApi: true,
+      );
+
+      expect(find.textContaining('DEMO MODE'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).at(0), 'anything');
+      await tester.enterText(find.byType(TextFormField).at(1), 'any-password');
+      await tapOn(tester, find.text('Sign in'));
+
+      expect(locationOf(container), '/cashier');
+      await tester.enterText(find.byType(TextFormField), 'Demo Cashier');
+      await settle(tester);
+      await tapOn(tester, find.text('Proceed'));
+
+      expect(locationOf(container), '/home');
+      expect(find.textContaining('SAMPLE Botika Demo'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('signs in, then the cashier types his or her name', (
       tester,
     ) async {
