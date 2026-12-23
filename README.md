@@ -51,3 +51,13 @@ flutter test
 ```
 
 Sample card after seeding: tap **Activate my card**, enter ID number `SC-DEMO-0187-2041` and birthdate `1955-03-14`, and choose a password. Details, the live-backend contract test and the QR check against the Establishment App: [`alalay-beneficiary/README.md`](alalay-beneficiary/README.md).
+
+## Test logins
+
+**Establishment App**
+- Username: `botika.demo`
+- Password: the `SEED_ESTABLISHMENT_PASSWORD` in `alalay-backend/.env`
+
+**Beneficiary App**
+- ID number: `SC-DEMO-0187-2041` (or `SC-DEMO-4402-1150`, `PWD-DEMO-2210-5566`)
+- Password: the one you set when you activate the card
