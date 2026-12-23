@@ -1,6 +1,7 @@
 import { maskIdNumber } from '../utils/idNumber.js';
 import { businessDateString } from '../utils/week.js';
 import { isCardExpired } from './cardValidity.js';
+import { receiptValues } from './receiptValues.js';
 
 /** Response shaping. Hashes and birthdates never leave through here. */
 
@@ -20,10 +21,6 @@ export function establishmentView(est) {
 /** Participating store as listed to cardholders: no id, username or hashes. */
 export function participatingEstablishmentView(est) {
   return { name: est.name, branch: est.branch, businessType: est.businessType };
-}
-
-export function cashierView(cashier) {
-  return { id: idOf(cashier), name: cashier.name };
 }
 
 export function userView(user) {
@@ -49,7 +46,8 @@ export function cardholderProfileView(cardholder, bnpcWeek, now = new Date()) {
 
 /**
  * Transaction as seen by the establishment. Expects `cardholderId` populated
- * with `idNumber displayName` (falls back to nulls otherwise).
+ * with `idNumber displayName` (falls back to nulls otherwise). Values that
+ * are not known yet are `null` (see receiptValues).
  */
 export function establishmentTransactionView(tx) {
   const holder = tx.cardholderId && typeof tx.cardholderId === 'object' ? tx.cardholderId : null;
@@ -62,21 +60,18 @@ export function establishmentTransactionView(tx) {
     establishmentId: idOf(tx.establishmentId),
     cashierName: tx.cashierName,
     createdAt: iso(tx.createdAt),
-    totalCentavos: tx.totalCentavos,
-    discountCentavos: tx.discountCentavos,
-    discountType: tx.discountType,
-    itemCategories: tx.itemCategories ?? [],
+    ...receiptValues(tx),
     receiptStatus: tx.receiptStatus,
-    cashierCorrected: tx.cashierCorrected ?? false,
-    flags: tx.flags ?? [],
+    reviewReasons: tx.reviewReasons ?? [],
     receiptNumber: tx.receiptNumber ?? null,
     receiptImageUrl: tx.receiptImageUrl ?? null,
   };
 }
 
 /**
- * Transaction as seen by the cardholder: no cashier name, no flags.
- * Expects `establishmentId` populated with `name branch businessType`.
+ * Transaction as seen by the cardholder: no cashier name. Expects
+ * `establishmentId` populated with `name branch businessType`. Values that
+ * are not known yet are `null` (see receiptValues).
  */
 export function beneficiaryTransactionView(tx) {
   const est = tx.establishmentId && typeof tx.establishmentId === 'object' ? tx.establishmentId : null;
@@ -88,10 +83,7 @@ export function beneficiaryTransactionView(tx) {
     establishment: est
       ? { name: est.name, branch: est.branch, businessType: est.businessType }
       : null,
-    totalCentavos: tx.totalCentavos,
-    discountCentavos: tx.discountCentavos,
-    discountType: tx.discountType,
-    itemCategories: tx.itemCategories ?? [],
+    ...receiptValues(tx),
     receiptStatus: tx.receiptStatus,
   };
 }

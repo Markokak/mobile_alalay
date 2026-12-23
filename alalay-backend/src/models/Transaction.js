@@ -5,11 +5,31 @@ const { Schema } = mongoose;
 export const REFERENCE_PATTERN = /^ALY-\d{2}-\d{7}$/;
 export const DISCOUNT_TYPES = ['twenty', 'five', 'mixed'];
 
+/**
+ * Why staff must review a receipt:
+ * - `mixed`: it has both a 5% and a 20% discount.
+ * - `unclear`: the photo was still unclear after a rescan.
+ * - `wrongValues`: the cashier found a wrong value even after a rescan.
+ */
+export const REVIEW_REASONS = ['mixed', 'unclear', 'wrongValues'];
+
+/**
+ * Empty (null) only while the receipt needs review: the photo could not be
+ * read. An amount is never stored as 0.
+ */
+function requiredUnlessReview() {
+  return this.receiptStatus !== 'needsReview';
+}
+
 const centavos = {
   type: Number,
-  required: true,
-  min: 0,
-  validate: { validator: Number.isSafeInteger, message: '{PATH} must be whole centavos.' },
+  default: null,
+  required: requiredUnlessReview,
+  min: 1,
+  validate: {
+    validator: (value) => value === null || Number.isSafeInteger(value),
+    message: '{PATH} must be whole centavos.',
+  },
 };
 
 const transactionSchema = new Schema(
@@ -21,13 +41,19 @@ const transactionSchema = new Schema(
     cardType: { type: String, enum: ['sc', 'pwd'], required: true },
     totalCentavos: centavos,
     discountCentavos: centavos,
-    discountType: { type: String, enum: DISCOUNT_TYPES, required: true },
+    discountType: {
+      type: String,
+      enum: [...DISCOUNT_TYPES, null],
+      default: null,
+      required: requiredUnlessReview,
+    },
     // Vocabulary is OPEN (medicine, bnpc, food, general, ...).
     itemCategories: { type: [String], default: [] },
     receiptStatus: { type: String, enum: ['ok', 'needsReview'], required: true, default: 'ok' },
+    reviewReasons: { type: [{ type: String, enum: REVIEW_REASONS }], default: [] },
+    // No longer written: values cannot be typed in, and the system sets no
+    // flags. Both fields stay because older transactions have them.
     cashierCorrected: { type: Boolean, default: false },
-    // Set by the server or the Web Portal only. Known: overBnpcWeeklyCap,
-    // unusualFrequency.
     flags: { type: [String], default: [] },
     // UUID the cashier app makes once per save and repeats on retries. A
     // repeat from the same store returns the saved transaction (see index).
@@ -67,7 +93,11 @@ transactionSchema.pre('validate', function () {
   ) {
     this.invalidate('discountCentavos', 'discountCentavos cannot be more than totalCentavos.');
   }
-  if (this.discountType === 'mixed') this.receiptStatus = 'needsReview';
+  // Decided once, when the transaction is made. A review can set it to `ok`.
+  if (this.isNew) {
+    if (this.discountType === 'mixed') this.reviewReasons.addToSet('mixed');
+    if (this.reviewReasons.length > 0) this.receiptStatus = 'needsReview';
+  }
 });
 
 export const Transaction = mongoose.model('Transaction', transactionSchema);

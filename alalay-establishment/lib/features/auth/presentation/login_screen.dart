@@ -13,9 +13,9 @@ import '../../../l10n/l10n.dart';
 import '../data/auth_repository.dart';
 import 'widgets/auth_hero.dart';
 
-/// Sign-in, step 1 of 2: the establishment account. Step 2 is choosing the
-/// cashier on duty (SelectCashierScreen); the router moves on once the
-/// session is set.
+/// Sign-in, step 1 of 2: the establishment account. In step 2 the cashier on
+/// duty types his or her name (CashierNameScreen); the router moves on once
+/// the session is set.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 

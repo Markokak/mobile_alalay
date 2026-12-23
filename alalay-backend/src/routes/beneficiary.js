@@ -14,6 +14,7 @@ import {
   User,
 } from '../models/index.js';
 import { weeklyBnpcUsage } from '../services/bnpcUsage.js';
+import { UNCONFIRMED_VALUES } from '../services/receiptValues.js';
 import {
   beneficiaryTransactionView,
   cardholderProfileView,
@@ -75,7 +76,10 @@ router.get('/transactions', validate({ query: listQuery }), async (req, res) => 
   const filter = { cardholderId: req.auth.cardholderId };
   const range = createdAtRange(from, to);
   if (range) filter.createdAt = range;
-  if (discountType) filter.discountType = discountType;
+  if (discountType) {
+    filter.discountType = discountType;
+    filter.$nor = [UNCONFIRMED_VALUES]; // their type is not known yet
+  }
   if (businessType) {
     // Any store status: history keeps transactions from suspended stores.
     filter.establishmentId = { $in: await Establishment.distinct('_id', { businessType }) };
@@ -96,25 +100,37 @@ const summaryQuery = z.object({ from: dateBound('from'), to: dateBound('to') });
 
 /**
  * Savings of the signed-in cardholder: total discount, number of transactions,
- * and both per discount type. Every saved transaction counts, including
- * receipts waiting for review.
+ * and both per discount type. A mixed receipt counts too. Receipts whose
+ * discount is not known yet (unclear, or reported wrong by the cashier) are
+ * left out until they are reviewed: `withoutAmountCount` says how many.
  */
 router.get('/savings-summary', validate({ query: summaryQuery }), async (req, res) => {
   const { from, to } = req.valid.query;
-  const match = {
-    cardholderId: new mongoose.Types.ObjectId(String(req.auth.cardholderId)),
-    discountType: { $in: DISCOUNT_TYPES },
-  };
+  const match = { cardholderId: new mongoose.Types.ObjectId(String(req.auth.cardholderId)) };
   const range = createdAtRange(from, to);
   if (range) match.createdAt = range;
 
-  const rows = await Transaction.aggregate([
+  const [{ counted, all }] = await Transaction.aggregate([
     { $match: match },
     {
-      $group: {
-        _id: '$discountType',
-        discountCentavos: { $sum: '$discountCentavos' },
-        transactionCount: { $sum: 1 },
+      $facet: {
+        counted: [
+          {
+            $match: {
+              discountType: { $in: DISCOUNT_TYPES },
+              discountCentavos: { $type: 'number' },
+              $nor: [UNCONFIRMED_VALUES],
+            },
+          },
+          {
+            $group: {
+              _id: '$discountType',
+              discountCentavos: { $sum: '$discountCentavos' },
+              transactionCount: { $sum: 1 },
+            },
+          },
+        ],
+        all: [{ $count: 'count' }],
       },
     },
   ]);
@@ -122,16 +138,18 @@ router.get('/savings-summary', validate({ query: summaryQuery }), async (req, re
   const byDiscountType = Object.fromEntries(
     DISCOUNT_TYPES.map((type) => [type, { discountCentavos: 0, transactionCount: 0 }]),
   );
-  for (const row of rows) {
+  for (const row of counted) {
     byDiscountType[row._id] = {
       discountCentavos: row.discountCentavos,
       transactionCount: row.transactionCount,
     };
   }
   const types = Object.values(byDiscountType);
+  const transactionCount = types.reduce((sum, t) => sum + t.transactionCount, 0);
   res.json({
     totalDiscountCentavos: types.reduce((sum, t) => sum + t.discountCentavos, 0),
-    transactionCount: types.reduce((sum, t) => sum + t.transactionCount, 0),
+    transactionCount,
+    withoutAmountCount: (all[0]?.count ?? 0) - transactionCount,
     byDiscountType,
   });
 });

@@ -340,6 +340,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get homeDiscountNotConfirmed => 'Discount not yet confirmed';
+
+  @override
   String homeViewTransactionSemantics(String store, String date) {
     return 'View the purchase at $store on $date';
   }
@@ -624,6 +627,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiptUnderReview => 'Under review';
 
   @override
+  String get notConfirmed => 'Not yet confirmed';
+
+  @override
+  String totalLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count purchases under review are not in this total.',
+      one: '$count purchase under review is not in this total.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get sourceLgu => 'Quezon City LGU';
 
   @override
@@ -671,8 +688,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This total counts only the dates and discount type you chose, not the other filters.';
 
   @override
-  String get historyTotalNoteAll =>
-      'This total counts all your purchases, not the other filters.';
+  String get historyTotalNoteAll => 'The filters do not change this total.';
 
   @override
   String get historyTotalNoteType =>
@@ -859,6 +875,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get detailsUnderReviewBody =>
       'OSCA or PDAO staff will check this receipt. Your discount stays recorded.';
+
+  @override
+  String get detailsUnderReviewNoAmount =>
+      'OSCA or PDAO staff will read the amounts from the photo of the receipt. Until then they are not in your totals.';
 
   @override
   String get detailsBackToHistory => 'Go Back to History';

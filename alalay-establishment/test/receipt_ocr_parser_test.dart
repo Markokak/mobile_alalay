@@ -1,5 +1,11 @@
+import 'package:capstone_alalay/features/auth/domain/auth_session.dart';
+import 'package:capstone_alalay/features/receipt/data/image_quality_checker.dart';
+import 'package:capstone_alalay/features/receipt/data/item_category_resolver.dart';
 import 'package:capstone_alalay/features/receipt/data/receipt_ocr_service.dart';
+import 'package:capstone_alalay/features/receipt/domain/ocr_result.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'fixtures.dart';
 
 void main() {
   group('ReceiptTextParser.lastAmount', () {
@@ -41,14 +47,11 @@ void main() {
 
       // The purchase amount before the discount, not the amount due.
       expect(r.purchaseCentavos, 47000);
-      expect(r.purchaseEstimated, isFalse);
       expect(r.amountDueCentavos, 38607);
       expect(r.discountCentavos, 8393);
       expect(r.has20, isTrue);
       expect(r.has5, isFalse);
-      expect(r.twentyPercentLineCount, 1);
       expect(r.receiptNumber, '000123456');
-      expect(r.confidence, 1.0);
     });
 
     test('grocery receipt with a 5% BNPC discount', () {
@@ -63,7 +66,6 @@ void main() {
       expect(r.discountCentavos, 6250);
       expect(r.has5, isTrue);
       expect(r.has20, isFalse);
-      expect(r.fivePercentCentavos, 6250);
     });
 
     test('receipt mixing 5% and 20% discounts', () {
@@ -78,7 +80,6 @@ void main() {
       expect(r.discountCentavos, 22500);
       expect(r.has5, isTrue);
       expect(r.has20, isTrue);
-      expect(r.fivePercentCentavos, 2500);
     });
 
     test('amount due outranks a later plain TOTAL line', () {
@@ -89,10 +90,35 @@ void main() {
         'TOTAL  200.00',
       ]);
       expect(r.amountDueCentavos, 16000);
-      // No subtotal: the purchase is the amount due plus the discount, and
-      // the cashier is asked to check it.
-      expect(r.purchaseCentavos, 20000);
-      expect(r.purchaseEstimated, isTrue);
+    });
+
+    test('no subtotal: the purchase amount stays empty, it is not worked out '
+        'from the amount due', () {
+      final r = ReceiptTextParser.parse(const [
+        'ITEM A  200.00',
+        'PWD DISCOUNT  40.00',
+        'AMOUNT DUE  160.00',
+      ]);
+      expect(r.purchaseCentavos, isNull);
+      expect(r.amountDueCentavos, 16000);
+      expect(r.discountCentavos, 4000);
+    });
+
+    test('an amount that cannot be the purchase stays empty', () {
+      // Less than what is paid: one of the two was misread.
+      final less = ReceiptTextParser.parse(const [
+        'SUBTOTAL  47.00',
+        'SC DISC 20%  83.93',
+        'AMOUNT DUE  386.07',
+      ]);
+      expect(less.purchaseCentavos, isNull);
+
+      final zero = ReceiptTextParser.parse(const [
+        'SUBTOTAL  0.00',
+        'SC DISC 20%  0.00',
+      ]);
+      expect(zero.purchaseCentavos, isNull);
+      expect(zero.discountCentavos, isNull);
     });
 
     test('a plain TOTAL before the discount lines is the purchase', () {
@@ -103,7 +129,6 @@ void main() {
         'AMOUNT DUE  208.33',
       ]);
       expect(r.purchaseCentavos, 25000);
-      expect(r.purchaseEstimated, isFalse);
       expect(r.amountDueCentavos, 20833);
       expect(r.discountCentavos, 4167);
     });
@@ -120,21 +145,20 @@ void main() {
       expect(r.discountCentavos, 8393);
       expect(r.amountDueCentavos, 33571);
       expect(r.has20, isTrue);
-      expect(r.purchaseEstimated, isFalse);
-      expect(r.confidence, 1.0);
     });
 
     test('label and amount printed on separate lines', () {
       final r = ReceiptTextParser.parse(const [
+        'SUBTOTAL',
+        '470.00',
         'SENIOR CITIZEN DISCOUNT',
         '83.93',
         'TOTAL AMOUNT DUE',
         '₱ 386.07',
       ]);
-      expect(r.amountDueCentavos, 38607);
-      expect(r.discountCentavos, 8393);
       expect(r.purchaseCentavos, 47000);
-      expect(r.purchaseEstimated, isTrue);
+      expect(r.discountCentavos, 8393);
+      expect(r.amountDueCentavos, 38607);
       expect(r.has20, isTrue);
     });
 
@@ -145,16 +169,26 @@ void main() {
         'SC/PWD DISCOUNT  100.00',
       ]);
       expect(r.discountCentavos, 10000);
-      expect(r.twentyPercentLineCount, 1);
     });
 
-    test('two different 20% discounts are reported', () {
+    test('two different 20% discounts are added', () {
       final r = ReceiptTextParser.parse(const [
         'SC DISC 20%  100.00',
-        'PWD DISC 20%  80.00',
+        'SC DISC 20%  80.00',
         'TOTAL  720.00',
       ]);
-      expect(r.twentyPercentLineCount, 2);
+      expect(r.discountCentavos, 18000);
+    });
+
+    test('a plain DISCOUNT line gives the amount, but no rate', () {
+      final r = ReceiptTextParser.parse(const [
+        'SUBTOTAL  470.00',
+        'DISCOUNT  83.93',
+        'AMOUNT DUE  386.07',
+      ]);
+      expect(r.discountCentavos, 8393);
+      expect(r.has20, isFalse);
+      expect(r.has5, isFalse);
     });
 
     test('VAT-exempt and ID lines are not discounts', () {
@@ -164,17 +198,16 @@ void main() {
         'TOTAL  470.00',
       ]);
       expect(r.discountCentavos, isNull);
-      expect(r.purchaseCentavos, 47000);
     });
 
-    test('incomplete receipt: no discount found', () {
+    test('a plain TOTAL without a discount line may be what is left to pay, '
+        'so the purchase stays empty', () {
       final r = ReceiptTextParser.parse(const [
         'ITEM 1  100.00',
         'TOTAL  100.00',
       ]);
-      expect(r.purchaseCentavos, 10000);
+      expect(r.purchaseCentavos, isNull);
       expect(r.discountCentavos, isNull);
-      expect(r.confidence, lessThan(1));
     });
 
     test('receipt number is skipped unless requested', () {
@@ -183,6 +216,106 @@ void main() {
         'TOTAL 1.00',
       ]);
       expect(r.receiptNumber, isNull);
+    });
+  });
+
+  group('ReceiptOcrService.interpret: a value that was not read stays '
+      'empty', () {
+    final service = ReceiptOcrService(
+      const ImageQualityChecker(),
+      const FallbackItemCategoryResolver(
+        KeywordItemCategoryResolver(),
+        BusinessTypeItemCategoryResolver(),
+      ),
+    );
+    ReceiptOcrOutcome interpret(List<String> rows, {int lineCount = 20}) =>
+        service.interpret(
+          rows,
+          lineCount: lineCount,
+          establishment: Establishment.fromJson(establishmentJson()),
+        );
+    OcrUnclear unclearOf(List<String> rows, {int lineCount = 20}) =>
+        interpret(rows, lineCount: lineCount) as OcrUnclear;
+
+    test('a clear receipt', () {
+      final outcome = interpret(const [
+        'PARACETAMOL 500MG TAB  2  120.00',
+        'SUBTOTAL  470.00',
+        'LESS: SC DISC 20%  83.93',
+        'TOTAL AMOUNT DUE  386.07',
+      ]);
+      final read = (outcome as OcrSuccess).result;
+      expect(read.purchaseCentavos, 47000);
+      expect(read.discountCentavos, 8393);
+      expect((read.has5, read.has20), (false, true));
+      expect(read.categories, [ItemCategory.medicine]);
+      expect(read.categoriesSuggested, isFalse);
+    });
+
+    test('clear, but no item name: the category comes from the store type '
+        'and says so', () {
+      final outcome = interpret(const [
+        'ITEM 0001  470.00',
+        'SUBTOTAL  470.00',
+        'SC DISC 20%  83.93',
+      ]);
+      final read = (outcome as OcrSuccess).result;
+      expect(read.categories, [ItemCategory.medicine]);
+      expect(read.categoriesSuggested, isTrue);
+    });
+
+    test('5% and 20% on one receipt', () {
+      final outcome = interpret(const [
+        'SUBTOTAL  2,000.00',
+        'SC DISC 20%  200.00',
+        'BNPC 5% DISC  25.00',
+      ]);
+      final read = (outcome as OcrSuccess).result;
+      expect((read.has5, read.has20), (true, true));
+      expect(read.discountCentavos, 22500);
+    });
+
+    for (final (name, rows, purchase, discount, has20) in [
+      ('the total', const ['SC DISC 20%  83.93'], null, 8393, true),
+      ('the discount', const ['SUBTOTAL  470.00'], 47000, null, false),
+      (
+        'the rate',
+        const ['SUBTOTAL  470.00', 'DISCOUNT  83.93'],
+        47000,
+        8393,
+        false,
+      ),
+    ]) {
+      test('$name is missing', () {
+        final outcome = unclearOf(rows);
+        expect(outcome.reason, UnclearReason.valuesMissing);
+        expect(outcome.read.purchaseCentavos, purchase);
+        expect(outcome.read.discountCentavos, discount);
+        expect(outcome.read.has20, has20);
+        // Nothing stands in for item names that were not read.
+        expect(outcome.read.categories, isEmpty);
+      });
+    }
+
+    test('a discount above the total: neither amount is kept', () {
+      final outcome = unclearOf(const [
+        'SUBTOTAL  47.00',
+        'SC DISC 20%  83.93',
+      ]);
+      expect(outcome.reason, UnclearReason.discountAboveTotal);
+      expect(outcome.read.purchaseCentavos, isNull);
+      expect(outcome.read.discountCentavos, isNull);
+    });
+
+    test('too little text for a whole receipt: nothing is kept', () {
+      final outcome = unclearOf(const [
+        'SUBTOTAL  470.00',
+        'SC DISC 20%  83.93',
+      ], lineCount: 1);
+      expect(outcome.reason, UnclearReason.notEnoughText);
+      expect(outcome.read.purchaseCentavos, isNull);
+      expect(outcome.read.discountCentavos, isNull);
+      expect(outcome.read.categories, isEmpty);
     });
   });
 

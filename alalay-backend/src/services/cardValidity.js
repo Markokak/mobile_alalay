@@ -24,10 +24,11 @@ export function isCardExpired(expiryDate, now = new Date()) {
 
 /**
  * State used by the card check and by saving:
- * `notFound`, `inactive`, `expired` or `valid` (checked in that order).
+ * `notFound`, `revoked`, `inactive`, `expired` or `valid` (checked in that order).
  */
 export function cardState(cardholder, now = new Date()) {
   if (!cardholder) return 'notFound';
+  if (cardholder.status === 'revoked') return 'revoked';
   if (cardholder.status !== 'active') return 'inactive';
   if (isCardExpired(cardholder.expiryDate, now)) return 'expired';
   return 'valid';

@@ -12,6 +12,8 @@ import {
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
+import { Transaction } from '../../src/models/index.js';
+
 let api;
 let token; // the cardholder under test
 let emptyToken; // a cardholder with no transactions
@@ -66,6 +68,7 @@ describe('GET /beneficiary/savings-summary', () => {
     assert.deepEqual(res.body, {
       totalDiscountCentavos: 1_786 + 500 + 3_000 + 700 + 9_000 + 2_000,
       transactionCount: 6,
+      withoutAmountCount: 0,
       byDiscountType: {
         twenty: { discountCentavos: 6_786, transactionCount: 3 },
         five: { discountCentavos: 1_200, transactionCount: 2 },
@@ -98,12 +101,69 @@ describe('GET /beneficiary/savings-summary', () => {
     assert.deepEqual(res.body, {
       totalDiscountCentavos: 0,
       transactionCount: 0,
+      withoutAmountCount: 0,
       byDiscountType: {
         twenty: { discountCentavos: 0, transactionCount: 0 },
         five: { discountCentavos: 0, transactionCount: 0 },
         mixed: { discountCentavos: 0, transactionCount: 0 },
       },
     });
+  });
+
+  it('discounts that are not known yet are left out and counted apart', async () => {
+    const card = await createCard();
+    const as = cardholderToken(await createAccount(card), card);
+    const add = (values) => insertTransaction({ cardholder: card, store: stores.botikaUno, ...values });
+    const good = await add({ discountCentavos: 1_000 });
+    const mixed = await add({ discountCentavos: 400, discountType: 'mixed' });
+    const partlyRead = await add({
+      totalCentavos: null,
+      discountCentavos: 300,
+      reviewReasons: ['unclear'],
+    });
+    const unread = await add({
+      totalCentavos: null,
+      discountCentavos: null,
+      discountType: null,
+      reviewReasons: ['unclear'],
+    });
+    const wrong = await add({ discountCentavos: 9_999, reviewReasons: ['wrongValues'] });
+
+    const savings = await get('/beneficiary/savings-summary', as);
+    assert.equal(savings.body.totalDiscountCentavos, 1_400);
+    assert.equal(savings.body.transactionCount, 2);
+    assert.equal(savings.body.withoutAmountCount, 3);
+
+    // All five are in the history; the unknown amounts are empty, never 0.
+    const history = await get('/beneficiary/transactions', as);
+    assert.equal(history.body.total, 5);
+    const discounts = Object.fromEntries(
+      history.body.items.map((t) => [t.reference, t.discountCentavos]),
+    );
+    assert.deepEqual(discounts, {
+      [good.reference]: 1_000,
+      [mixed.reference]: 400,
+      [partlyRead.reference]: null,
+      [unread.reference]: null,
+      [wrong.reference]: null,
+    });
+    for (const item of history.body.items) {
+      for (const hidden of ['flags', 'cashierName', 'reviewReasons']) {
+        assert.equal(hidden in item, false, hidden);
+      }
+    }
+    // A type filter leaves out receipts whose type is not known.
+    const twenty = await get('/beneficiary/transactions?discountType=twenty', as);
+    assert.deepEqual(refs(twenty), [good.reference]);
+
+    // Confirmed by staff with the right amount: counted.
+    await Transaction.updateOne(
+      { reference: wrong.reference },
+      { $set: { discountCentavos: 999, receiptStatus: 'ok' } },
+    );
+    const later = await get('/beneficiary/savings-summary', as);
+    assert.equal(later.body.totalDiscountCentavos, 2_399);
+    assert.equal(later.body.withoutAmountCount, 2);
   });
 
   it('a date that does not exist is a 400', async () => {

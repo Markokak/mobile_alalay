@@ -52,14 +52,19 @@ FakeBackend nothingYet() => FakeBackend()
     '/beneficiary/transactions': (_) => pageJson([]),
     '/announcements': (_) => pageJson([]),
     '/beneficiary/establishments': (_) => pageJson([]),
-    '/beneficiary/savings-summary': (_) => {
-      'totalDiscountCentavos': 0,
-      'transactionCount': 0,
-      'byDiscountType': {
-        for (final type in ['twenty', 'five', 'mixed'])
-          type: {'discountCentavos': 0, 'transactionCount': 0},
-      },
-    },
+    '/beneficiary/savings-summary': (_) => emptySummaryJson(),
+  });
+
+/// Two of the purchases wait for staff to read their receipts.
+FakeBackend waitingForReview() => FakeBackend()
+  ..routes.addAll({
+    '/beneficiary/transactions': (_) => pageJson([
+      unconfirmedJson(),
+      transactionJson(),
+      unconfirmedJson(id: '665f1c2b9a1e4b0012345698'),
+    ]),
+    '/beneficiary/savings-summary': (_) =>
+        savingsSummaryJson(withoutAmountCount: 2),
   });
 
 final transaction = BeneficiaryTransaction.fromJson(transactionJson());
@@ -70,6 +75,8 @@ final underReview = BeneficiaryTransaction.fromJson(
     storeName: 'Grocery Demo With A Fairly Long Store Name',
   ),
 );
+
+final unconfirmed = BeneficiaryTransaction.fromJson(unconfirmedJson());
 
 OpenScreen at(String path, [Object? extra]) => (tester, c, l10n) async {
   routerOf(c).go(path, extra: extra);
@@ -104,6 +111,7 @@ final screens = <Screen>[
   ),
   Screen('home: no connection', at('/home'), backend: noConnection),
   Screen('home: nothing yet', at('/home'), backend: nothingYet),
+  Screen('home: under review', at('/home'), backend: waitingForReview),
   Screen('card', at('/card')),
   Screen(
     'card: expired',
@@ -131,9 +139,15 @@ final screens = <Screen>[
   }),
   Screen('history: no connection', at('/history'), backend: noConnection),
   Screen('history: nothing yet', at('/history'), backend: nothingYet),
+  Screen('history: under review', at('/history'), backend: waitingForReview),
   Screen('details', at('/history/details', transaction)),
   Screen('details: under review', at('/history/details', underReview)),
+  Screen('details: no amounts yet', at('/history/details', unconfirmed)),
   Screen('digital receipt', at('/history/details/receipt', transaction)),
+  Screen(
+    'digital receipt: no amounts yet',
+    at('/history/details/receipt', unconfirmed),
+  ),
   Screen('profile', at('/profile')),
   Screen('profile: no connection', at('/profile'), backend: noConnection),
   Screen('settings', at('/profile/settings')),

@@ -7,7 +7,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/utils/id_masker.dart';
 import '../../../core/utils/manila_time.dart';
-import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/card_type_badge.dart';
 import '../../../core/widgets/info_card.dart';
@@ -19,6 +18,7 @@ import '../../../l10n/l10n.dart';
 import '../domain/discount_transaction.dart';
 import 'transaction_details_screen.dart';
 import 'widgets/receipt_photo.dart';
+import 'widgets/transaction_values.dart';
 
 /// Digital receipt (design 16): the real receipt photo from the API, with
 /// pinch zoom, instead of the drawn receipt, and the linked transaction
@@ -69,7 +69,7 @@ class _Receipt extends StatelessWidget {
     final palette = context.palette;
     final name = AppConfig.showCardholderName ? tx.cardholderName : null;
     final orNumber = tx.receiptNumber;
-    final path = tx.receiptImagePath;
+    final path = tx.receiptImageUrl;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,18 +132,7 @@ class _Receipt extends StatelessWidget {
                 label: l10n.resultCardType,
                 valueWidget: CardTypeBadge(cardType: tx.cardType),
               ),
-              KeyValueRow(
-                label: l10n.labelPurchase,
-                value: Money.format(tx.totalCentavos),
-              ),
-              KeyValueRow(
-                label: l10n.labelDiscount,
-                value: '− ${Money.format(tx.discountCentavos)}',
-              ),
-              KeyValueRow(
-                label: l10n.labelDiscountType,
-                valueWidget: DiscountTypeBadge(type: tx.discountType),
-              ),
+              TransactionValues.of(tx, withCategories: false),
               if (tx.needsReview)
                 KeyValueRow(
                   label: l10n.labelStatus,

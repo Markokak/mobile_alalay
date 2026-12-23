@@ -14,7 +14,8 @@ import '../../../transactions/domain/discount_transaction.dart';
 import '../../../verify/domain/cardholder.dart';
 
 /// Daily discount totals per card type over the last [days] Manila days.
-/// Counts recorded transactions only; no projections.
+/// Counts recorded transactions only; no projections. Receipts whose
+/// discount is not known yet are left out.
 class DailyDiscountSeries {
   const DailyDiscountSeries(this.days, this.sc, this.pwd);
 
@@ -39,11 +40,12 @@ class DailyDiscountSeries {
     final pwd = List<int>.filled(days, 0);
     for (final t in items) {
       final index = dayList.indexOf(ManilaTime.day(t.createdAt));
-      if (index == -1) continue;
+      final discount = t.discountCentavos;
+      if (index == -1 || discount == null) continue;
       if (t.cardType == CardType.sc) {
-        sc[index] += t.discountCentavos;
+        sc[index] += discount;
       } else {
-        pwd[index] += t.discountCentavos;
+        pwd[index] += discount;
       }
     }
     return DailyDiscountSeries(dayList, sc, pwd);

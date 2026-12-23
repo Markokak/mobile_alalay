@@ -10,7 +10,6 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/utils/id_masker.dart';
 import '../../../core/utils/manila_time.dart';
-import '../../../core/utils/money.dart';
 import '../../../core/utils/scroll_into_view.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/card_type_badge.dart';
@@ -21,18 +20,21 @@ import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../../l10n/l10n.dart';
 import '../../receipt/data/receipt_camera.dart';
-import '../../receipt/domain/discount_rules.dart';
 import '../../transactions/data/pending_save_store.dart';
 import '../../transactions/data/transaction_repository.dart';
 import '../../transactions/domain/pending_save.dart';
+import '../../transactions/presentation/widgets/transaction_values.dart';
 import '../data/card_registry_repository.dart';
 import '../domain/cardholder.dart';
 import '../domain/verification_result.dart';
 import 'verification_flow.dart';
 
-/// Result of a card check (designs 06 valid, 07 expired, 08 not found; and
-/// inactive, unreadable and no connection in the same style). Only a valid
-/// card can continue. Card numbers are always masked here.
+/// Result of a card check. A valid card (design 06) can continue. A card
+/// that is not registered, inactive, revoked or expired gets one "Not valid"
+/// screen (style of designs 07 and 08) with a short reason and no way to
+/// continue. A QR code without an ID number and a lost connection are not
+/// results of a check, so they have their own messages. Card numbers are
+/// always masked here.
 ///
 /// When an earlier save for the same card was never confirmed, the cashier
 /// finishes or removes that one first, so one receipt is never recorded
@@ -52,7 +54,8 @@ class _VerificationResultScreenState
   Object? _finishError;
   final _finishErrorKey = GlobalKey();
 
-  void _restart(VerifyMode mode) {
+  /// Back to the Verify tabs: to [mode], or to the tab used last.
+  void _restart([VerifyMode? mode]) {
     if (_finishing) return;
     ref.read(verificationFlowProvider.notifier).reset(mode: mode);
     context.go(VerifyRoutes.root);
@@ -74,13 +77,13 @@ class _VerificationResultScreenState
       _finishError = null;
     });
     try {
-      final result = await ref
+      final saved = await ref
           .read(transactionRepositoryProvider)
           .create(save.toDraft(valid.cardholder));
-      transactions.addLocal(result.transaction);
+      transactions.addLocal(saved);
       unawaited(deleteQuietly(cameraPhoto));
       if (!mounted) return;
-      flow.setSaved(result.transaction, photoPending: result.photoPending);
+      flow.setSaved(saved);
       context.go(VerifyRoutes.saved);
     } on Object catch (e) {
       if (!mounted) return;
@@ -136,9 +139,22 @@ class _VerificationResultScreenState
     return switch (error.code) {
       'CARD_EXPIRED' => l10n.saveCardExpired,
       'CARD_NOT_VALID' => l10n.saveCardNotValid,
-      'UNKNOWN_CASHIER' => l10n.unconfirmedUnknownCashier,
       'DUPLICATE_RECEIPT' => l10n.saveDuplicateReceipt,
+      'IMAGE_REQUIRED' => l10n.unconfirmedPhotoGone,
       _ => l10n.apiError(error),
+    };
+  }
+
+  static String _notValidReason(AppLocalizations l10n, Invalid result) {
+    final expired = result.expiryDate;
+    return switch (result.reason) {
+      InvalidReason.inactive => l10n.reasonInactive,
+      InvalidReason.revoked => l10n.reasonRevoked,
+      InvalidReason.expired when expired != null => l10n.reasonExpiredOn(
+        ManilaTime.calendarDate(expired),
+      ),
+      InvalidReason.expired => l10n.reasonExpired,
+      _ => l10n.reasonNotRegistered,
     };
   }
 
@@ -191,7 +207,7 @@ class _VerificationResultScreenState
     final verifyAnother = PrimaryButton(
       label: l10n.resultVerifyAnother,
       icon: Icons.qr_code_scanner,
-      onPressed: () => _restart(VerifyMode.scan),
+      onPressed: _restart,
     );
 
     final (Widget body, Widget bottom) = switch (result) {
@@ -232,36 +248,22 @@ class _VerificationResultScreenState
                 ],
               ),
       ),
-      Invalid(reason: InvalidReason.expired) => (
-        _InvalidBody(
-          result: result,
-          tone: BannerTone.error,
-          icon: Icons.close,
-          title: l10n.resultExpiredTitle,
-          message: l10n.resultExpiredBody,
+      Invalid(
+        reason: InvalidReason.notFound ||
+            InvalidReason.inactive ||
+            InvalidReason.revoked ||
+            InvalidReason.expired,
+      ) =>
+        (
+          _InvalidBody(
+            result: result,
+            tone: BannerTone.error,
+            icon: Icons.close,
+            title: l10n.resultNotValidTitle,
+            message: _notValidReason(l10n, result),
+          ),
+          verifyAnother,
         ),
-        verifyAnother,
-      ),
-      Invalid(reason: InvalidReason.inactive) => (
-        _InvalidBody(
-          result: result,
-          tone: BannerTone.error,
-          icon: Icons.remove,
-          title: l10n.resultInactiveTitle,
-          message: l10n.resultInactiveBody,
-        ),
-        verifyAnother,
-      ),
-      Invalid(reason: InvalidReason.notFound) => (
-        _InvalidBody(
-          result: result,
-          tone: BannerTone.warning,
-          icon: Icons.priority_high,
-          title: l10n.resultNotFoundTitle,
-          message: l10n.resultNotFoundBody,
-        ),
-        scanOrType,
-      ),
       Invalid(reason: InvalidReason.unreadable) => (
         _InvalidBody(
           result: result,
@@ -302,11 +304,11 @@ class _VerificationResultScreenState
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _restart(VerifyMode.scan);
+        if (!didPop) _restart();
       },
       child: AppScaffold(
         title: l10n.resultTitle,
-        onBack: () => _restart(VerifyMode.scan),
+        onBack: _restart,
         body: body,
         bottom: bottom,
       ),
@@ -335,8 +337,6 @@ class _ValidBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final masked = IdMasker.mask(cardholder.idNumber);
-    final cap =
-        cardholder.bnpcWeeklyCapCentavos ?? DiscountRules.bnpcWeeklyCapCentavos;
     final name = cardholder.displayName;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -390,21 +390,6 @@ class _ValidBody extends StatelessWidget {
                     ? l10n.resultNoExpiry
                     : ManilaTime.calendarDate(cardholder.expiryDate!),
               ),
-              if (cardholder.barangay.isNotEmpty) ...[
-                const CardDivider(space: 8),
-                KeyValueRow(
-                  label: l10n.resultBarangay,
-                  value: cardholder.barangay,
-                ),
-              ],
-              const CardDivider(space: 8),
-              KeyValueRow(
-                label: l10n.resultBnpcUsed,
-                value: l10n.resultBnpcUsedValue(
-                  Money.format(cardholder.currentWeekBnpcDiscountCentavos),
-                  Money.format(cap),
-                ),
-              ),
             ],
           ),
         ),
@@ -436,17 +421,12 @@ class _UnconfirmedSave extends StatelessWidget {
         InfoCard(
           child: Column(
             children: [
-              KeyValueRow(
-                label: l10n.labelPurchase,
-                value: Money.format(save.totalCentavos),
-              ),
-              KeyValueRow(
-                label: l10n.labelDiscount,
-                value: Money.format(save.discountCentavos),
-              ),
-              KeyValueRow(
-                label: l10n.labelDiscountType,
-                value: l10n.discountType(save.discountType),
+              TransactionValues(
+                totalCentavos: save.valuesWrong ? null : save.totalCentavos,
+                discountCentavos: save.valuesWrong
+                    ? null
+                    : save.discountCentavos,
+                discountType: save.valuesWrong ? null : save.discountType,
               ),
               KeyValueRow(
                 label: l10n.labelDateTime,
@@ -480,42 +460,19 @@ class _InvalidBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final masked = result.maskedId;
-    final type = result.cardType;
-    final expired = result.expiryDate;
-    final rows = <Widget>[
-      if (masked != null)
-        KeyValueRow(
-          label: l10n.resultNumberChecked,
-          value: masked,
-          semanticValue: l10n.maskedNumberSemantics(
-            IdMasker.visibleTail(masked),
-          ),
-        ),
-      if (type != null)
-        KeyValueRow(
-          label: l10n.resultCardType,
-          valueWidget: CardTypeBadge(cardType: type),
-        ),
-      if (result.reason == InvalidReason.expired && expired != null)
-        KeyValueRow(
-          label: l10n.resultExpiredOn,
-          value: ManilaTime.calendarDate(expired),
-        ),
-    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ResultBanner(tone: tone, icon: icon, title: title, message: message),
-        if (rows.isNotEmpty) ...[
+        if (masked != null) ...[
           const SizedBox(height: 16),
           InfoCard(
-            child: Column(
-              children: [
-                for (var i = 0; i < rows.length; i++) ...[
-                  if (i > 0) const CardDivider(space: 8),
-                  rows[i],
-                ],
-              ],
+            child: KeyValueRow(
+              label: l10n.resultNumberChecked,
+              value: masked,
+              semanticValue: l10n.maskedNumberSemantics(
+                IdMasker.visibleTail(masked),
+              ),
             ),
           ),
         ],

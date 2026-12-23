@@ -1,4 +1,3 @@
-import '../../../core/config/app_config.dart';
 import '../../receipt/domain/ocr_result.dart';
 import '../../verify/domain/cardholder.dart';
 import 'discount_transaction.dart';
@@ -14,22 +13,28 @@ class NewTransaction {
     required this.discountCentavos,
     required this.discountType,
     required this.itemCategories,
-    required this.receiptStatus,
-    required this.cashierCorrected,
+    required this.reviewReasons,
     required this.clientRequestId,
+    required this.receiptImagePath,
     this.receiptNumber,
-    this.receiptImagePath,
   });
 
   final Cardholder cardholder;
   final String establishmentId;
+
+  /// As typed by the cashier on duty.
   final String cashierName;
-  final int totalCentavos;
-  final int discountCentavos;
-  final DiscountType discountType;
+
+  /// Null when it could not be read from the photo. The server accepts empty
+  /// values only for a receipt that needs review.
+  final int? totalCentavos;
+  final int? discountCentavos;
+  final DiscountType? discountType;
   final List<ItemCategory> itemCategories;
-  final ReceiptStatus receiptStatus;
-  final bool cashierCorrected;
+
+  /// Why staff must check the receipt. Empty when the cashier found the
+  /// values right. The server adds [ReviewReason.mixed] itself.
+  final List<ReviewReason> reviewReasons;
   final String? receiptNumber;
 
   /// One per receipt (a UUID). The same value is sent again when the
@@ -37,21 +42,22 @@ class NewTransaction {
   /// the record it already saved instead of saving a second one.
   final String clientRequestId;
 
-  /// Uploaded after the save only when [AppConfig.storeReceiptImage] is true.
+  /// The receipt photo, sent in the same request. The server saves nothing
+  /// without it. Null only when an earlier save is finished and its photo is
+  /// no longer on this phone: the server may already have the record.
   final String? receiptImagePath;
 
-  /// Body of `POST /transactions`. The server re-checks the card, sets the
-  /// reference, card type and flags, and can only raise `needsReview`.
-  /// `totalCentavos` is the purchase amount before the discount.
+  /// The `data` field of `POST /transactions`. The server re-checks the card
+  /// and sets the reference, card type and receipt status. `totalCentavos` is
+  /// the purchase amount before the discount.
   Map<String, dynamic> toRequestJson() => {
     'idNumber': cardholder.idNumber,
     'cashierName': cashierName,
     'totalCentavos': totalCentavos,
     'discountCentavos': discountCentavos,
-    'discountType': discountType.toJson(),
+    'discountType': discountType?.toJson(),
     'itemCategories': itemCategories.map((c) => c.toJson()).toList(),
-    'receiptStatus': receiptStatus.toJson(),
-    'cashierCorrected': cashierCorrected,
+    'reviewReasons': reviewReasons.map((r) => r.toJson()).toList(),
     'receiptNumber': ?receiptNumber,
     'clientRequestId': clientRequestId,
   };

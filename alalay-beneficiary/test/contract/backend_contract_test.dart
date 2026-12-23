@@ -23,6 +23,7 @@ import 'package:alalay_beneficiary/features/profile/data/profile_repository.dart
 import 'package:alalay_beneficiary/features/profile/domain/card_type.dart';
 import 'package:alalay_beneficiary/features/profile/domain/cardholder_profile.dart';
 import 'package:alalay_beneficiary/features/transactions/data/transactions_repository.dart';
+import 'package:alalay_beneficiary/features/transactions/domain/beneficiary_transaction.dart';
 import 'package:alalay_beneficiary/core/utils/manila_time.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -219,8 +220,14 @@ void main() {
       expect(all.items, hasLength(all.total));
       for (final t in all.items) {
         expect(t.cardType, CardType.sc);
-        expect(t.discountCentavos, lessThanOrEqualTo(t.totalCentavos));
         expect(t.reference, isNotEmpty);
+        final (total, discount) = (t.totalCentavos, t.discountCentavos);
+        if (total == null || discount == null) {
+          // Only a receipt that staff still have to check has no amounts.
+          expect(t.receiptStatus, ReceiptStatus.needsReview);
+        } else {
+          expect(discount, lessThanOrEqualTo(total));
+        }
       }
       final times = all.items.map((t) => t.createdAt).toList();
       final sorted = [...times]..sort((a, b) => b.compareTo(a));

@@ -33,14 +33,27 @@ Map<String, dynamic> profileJson({
   'bnpcWeek': bnpcWeekJson(),
 };
 
-/// `GET /beneficiary/savings-summary`.
-Map<String, dynamic> savingsSummaryJson() => {
+/// `GET /beneficiary/savings-summary`. [withoutAmountCount] receipts are
+/// still under review and in none of the totals.
+Map<String, dynamic> savingsSummaryJson({int withoutAmountCount = 0}) => {
   'totalDiscountCentavos': 30010,
   'transactionCount': 2,
+  'withoutAmountCount': withoutAmountCount,
   'byDiscountType': {
     'twenty': {'discountCentavos': 25010, 'transactionCount': 1},
     'five': {'discountCentavos': 5000, 'transactionCount': 1},
     'mixed': {'discountCentavos': 0, 'transactionCount': 0},
+  },
+};
+
+/// The summary of a card without confirmed purchases.
+Map<String, dynamic> emptySummaryJson({int withoutAmountCount = 0}) => {
+  'totalDiscountCentavos': 0,
+  'transactionCount': 0,
+  'withoutAmountCount': withoutAmountCount,
+  'byDiscountType': {
+    for (final type in ['twenty', 'five', 'mixed'])
+      type: {'discountCentavos': 0, 'transactionCount': 0},
   },
 };
 
@@ -101,6 +114,25 @@ Map<String, dynamic> transactionJson({
   'discountType': discountType,
   'itemCategories': ['medicine'],
   'receiptStatus': receiptStatus,
+};
+
+/// A purchase whose receipt could not be read: the API sends no amounts, no
+/// discount type and no items until staff have checked the photo.
+Map<String, dynamic> unconfirmedJson({
+  String id = '665f1c2b9a1e4b0012345699',
+  String reference = 'ALY-26-0000044',
+  String createdAt = '2026-12-22T02:30:00.000Z',
+}) => {
+  ...transactionJson(
+    id: id,
+    reference: reference,
+    createdAt: createdAt,
+    receiptStatus: 'needsReview',
+  ),
+  'totalCentavos': null,
+  'discountCentavos': null,
+  'discountType': null,
+  'itemCategories': <String>[],
 };
 
 Map<String, dynamic> announcementJson() => {

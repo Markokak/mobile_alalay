@@ -70,18 +70,21 @@ describe('card check: GET /cards/verify/:idNumber', () => {
     assert.equal(res.body.cardholder.expiryDate, null);
   });
 
-  it('an inactive card that is also expired reports "inactive"', async () => {
-    const card = await createCard({ status: 'inactive', expiryDate: manilaDateOnly(-10) });
-    const res = await api.call('GET', `/cards/verify/${card.idNumber}`, { token });
-    assert.equal(res.body.result, 'invalid');
-    assert.equal(res.body.reason, 'inactive');
+  it('an inactive or revoked card that is also expired reports its status', async () => {
+    for (const status of ['inactive', 'revoked']) {
+      const card = await createCard({ status, expiryDate: manilaDateOnly(-10) });
+      const res = await api.call('GET', `/cards/verify/${card.idNumber}`, { token });
+      assert.equal(res.body.result, 'invalid');
+      assert.equal(res.body.reason, status);
+      assert.equal(res.body.cardholder, undefined);
+    }
   });
 });
 
 describe('saving and the BNPC lookup refuse expired cards', () => {
   it('POST /transactions answers 422 CARD_EXPIRED and saves nothing', async () => {
     const card = await createCard({ expiryDate: manilaDateOnly(-1) });
-    const res = await api.call('POST', '/transactions', { token, body: saleBody(card) });
+    const res = await api.save(token, saleBody(card));
     assert.equal(res.status, 422);
     assert.equal(res.body.error.code, 'CARD_EXPIRED');
     assert.equal(await Transaction.countDocuments({ cardholderId: card._id }), 0);
@@ -89,15 +92,20 @@ describe('saving and the BNPC lookup refuse expired cards', () => {
 
   it('POST /transactions still saves on the expiry date itself', async () => {
     const card = await createCard({ expiryDate: manilaDateOnly(0) });
-    const res = await api.call('POST', '/transactions', { token, body: saleBody(card) });
+    const res = await api.save(token, saleBody(card));
     assert.equal(res.status, 201);
   });
 
-  it('an inactive card still answers 422 CARD_NOT_VALID', async () => {
-    const card = await createCard({ status: 'inactive' });
-    const res = await api.call('POST', '/transactions', { token, body: saleBody(card) });
-    assert.equal(res.status, 422);
-    assert.equal(res.body.error.code, 'CARD_NOT_VALID');
+  it('an inactive, revoked or unknown card answers 422 CARD_NOT_VALID', async () => {
+    for (const card of [
+      await createCard({ status: 'inactive' }),
+      await createCard({ status: 'revoked' }),
+      { idNumber: 'SC-NONE-0000-0000' },
+    ]) {
+      const res = await api.save(token, saleBody(card));
+      assert.equal(res.status, 422);
+      assert.equal(res.body.error.code, 'CARD_NOT_VALID');
+    }
   });
 
   it('GET /cards/:idNumber/bnpc-usage answers 422 CARD_EXPIRED; valid cards still answer', async () => {

@@ -138,6 +138,29 @@ void main() {
       expect(t.receiptStatus, ReceiptStatus.needsReview);
       expect(t.discountType, DiscountType.mixed);
     });
+
+    test('amounts that are not known stay empty, never 0', () {
+      final t = BeneficiaryTransaction.fromJson(unconfirmedJson());
+      expect(t.underReview, isTrue);
+      expect(t.totalCentavos, isNull);
+      expect(t.discountCentavos, isNull);
+      expect(t.discountType, isNull);
+      expect(en.amount(t.discountCentavos), 'Not yet confirmed');
+      expect(en.itemsOf(t), 'Not yet confirmed');
+
+      // The copy kept for reading without a connection.
+      final again = BeneficiaryTransaction.fromJson(t.toJson());
+      expect(again.discountCentavos, isNull);
+      expect(again.discountType, isNull);
+    });
+
+    test('a checked receipt without items says so', () {
+      final t = BeneficiaryTransaction.fromJson({
+        ...transactionJson(),
+        'itemCategories': <String>[],
+      });
+      expect(en.itemsOf(t), 'No item types recorded');
+    });
   });
 
   test('Announcement', () {
@@ -225,7 +248,17 @@ void main() {
         },
       });
       expect(s.forType(DiscountType.five).discountCentavos, 0);
+      expect(s.withoutAmountCount, 0, reason: 'a copy saved by an older app');
       expect(SavingsSummary.fromJson(s.toJson()).totalDiscountCentavos, 100);
+    });
+
+    test('counts the receipts that are not in the totals', () {
+      final s = SavingsSummary.fromJson(
+        savingsSummaryJson(withoutAmountCount: 3),
+      );
+      expect(s.withoutAmountCount, 3);
+      expect(s.transactionCount, 2);
+      expect(SavingsSummary.fromJson(s.toJson()).withoutAmountCount, 3);
     });
   });
 

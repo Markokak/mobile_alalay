@@ -25,16 +25,6 @@ export function readBool(name, fallback) {
   throw new Error(`${name} must be true or false.`);
 }
 
-/** One of `choices` (compared in lowercase). */
-export function readChoice(name, fallback, choices) {
-  const raw = readString(name).toLowerCase();
-  if (raw === '') return fallback;
-  if (!choices.includes(raw)) {
-    throw new Error(`${name} must be one of: ${choices.join(', ')}.`);
-  }
-  return raw;
-}
-
 function readTrustProxy() {
   const raw = readString('TRUST_PROXY', '0');
   if (/^\d+$/.test(raw)) return Number(raw);
@@ -57,11 +47,9 @@ export const env = Object.freeze({
 
   jwtSecret: readString('JWT_SECRET'),
   jwtExpiresIn: readString('JWT_EXPIRES_IN', '12h'),
-  pinTokenExpiresIn: readString('PIN_TOKEN_EXPIRES_IN', '5m'),
   bcryptCost: readInt('BCRYPT_COST', 12, { min: 4, max: 15 }),
 
   allowBypassAuth: readBool('ALLOW_BYPASS_AUTH', false),
-  bypassDefaultPin: readString('BYPASS_DEFAULT_PIN', '1234'),
 
   corsOrigins: readString('CORS_ORIGINS')
     .split(',')
@@ -69,7 +57,6 @@ export const env = Object.freeze({
     .filter(Boolean),
   trustProxy: readTrustProxy(),
 
-  storeReceiptImages: readBool('STORE_RECEIPT_IMAGES', true),
   receiptImageMaxBytes: readInt('RECEIPT_IMAGE_MAX_BYTES', 5 * 1024 * 1024, {
     min: 1024,
     max: 50 * 1024 * 1024,
@@ -77,7 +64,6 @@ export const env = Object.freeze({
   enableDuplicateReceiptCheck: readBool('ENABLE_DUPLICATE_RECEIPT_CHECK', false),
 
   seedEstablishmentPassword: readString('SEED_ESTABLISHMENT_PASSWORD'),
-  seedEstablishmentPin: readString('SEED_ESTABLISHMENT_PIN', '1234'),
 });
 
 /** Throws with every problem listed when the server must not start. */
@@ -89,9 +75,6 @@ export function assertStartupConfig() {
   }
   if (env.allowBypassAuth && env.isProduction) {
     problems.push('ALLOW_BYPASS_AUTH=true is not allowed when NODE_ENV=production.');
-  }
-  if (!/^\d{4,6}$/.test(env.bypassDefaultPin)) {
-    problems.push('BYPASS_DEFAULT_PIN must be 4 to 6 digits.');
   }
   if (problems.length > 0) {
     throw new Error(`Invalid configuration:\n- ${problems.join('\n- ')}`);

@@ -29,7 +29,7 @@ router.get('/verify/:idNumber', async (req, res) => {
   if (state === 'expired') {
     return invalid('expired', { expiryDate: businessDateString(cardholder.expiryDate) });
   }
-  if (state !== 'valid') return invalid(state); // notFound or inactive
+  if (state !== 'valid') return invalid(state); // notFound, inactive or revoked
 
   const usage = await weeklyBnpcUsage(cardholder._id);
   return res.json({

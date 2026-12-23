@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { env } from '../config/env.js';
 import { validate } from '../middleware/validate.js';
-import { Cardholder, Cashier, Establishment, User } from '../models/index.js';
+import { Cardholder, Establishment, User } from '../models/index.js';
 import { weeklyBnpcUsage } from '../services/bnpcUsage.js';
 import { hashSecret, unusableHash, verifyAgainstDummy, verifySecret } from '../services/passwords.js';
 import { signSessionToken } from '../services/tokens.js';
@@ -59,17 +59,14 @@ async function bypassEstablishment(username) {
   if (existing) return existing;
 
   try {
-    const est = await Establishment.create({
+    return await Establishment.create({
       name: `DEV ${username}`,
       branch: 'Development',
       branchCode: `DEV-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
       businessType: 'pharmacy',
       username: key,
       passwordHash: await unusableHash(),
-      pinHash: await hashSecret(env.bypassDefaultPin),
     });
-    await Cashier.create({ establishmentId: est._id, name: 'Dev Cashier' });
-    return est;
   } catch (err) {
     // A parallel request created it first.
     if (err?.code === 11000) return Establishment.findOne({ username: key });

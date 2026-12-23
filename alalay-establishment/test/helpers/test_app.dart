@@ -16,6 +16,7 @@ import 'package:capstone_alalay/features/receipt/data/receipt_camera.dart';
 import 'package:capstone_alalay/features/receipt/data/receipt_ocr_service.dart';
 import 'package:capstone_alalay/features/settings/data/settings_repository.dart';
 import 'package:capstone_alalay/features/settings/domain/app_settings.dart';
+import 'package:capstone_alalay/features/transactions/data/transaction_repository.dart';
 import 'package:capstone_alalay/features/verify/data/qr_scanner_service.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -28,8 +29,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures.dart';
 
-/// A test stand-in for the ALALAY API: the sample registry, the store's
-/// cashiers and its transactions, answering like the real endpoints.
+/// A test stand-in for the ALALAY API: the sample registry and the store's
+/// transactions, answering like the real endpoints.
 /// [routes] replaces the answer for `METHOD /path`; a route that returns
 /// null falls through to the normal answer. Test-only.
 class FakeBackend {
@@ -41,11 +42,6 @@ class FakeBackend {
 
   /// What `GET /transactions` returns (newest first).
   List<Map<String, dynamic>> transactions = [];
-  List<Map<String, String>> cashiers = [cashierAna, cashierBen];
-  String pin = '1234';
-
-  /// Flags the server adds to the next saved transactions.
-  List<String> saveFlags = [];
 
   /// `createdAt` of the next saved transactions.
   String saveTime = '2026-12-22T04:00:00.000Z';
@@ -67,33 +63,16 @@ class FakeBackend {
       return answer is ResponseBody ? answer : jsonBody(200, answer);
     }
     final path = o.path;
-    final body = bodyOf(o);
     switch (o.method) {
       case 'POST' when path == '/auth/login':
         return jsonBody(200, loginJson());
-      case 'GET' when path == '/establishments/$estId/cashiers':
-        return jsonBody(200, {'cashiers': cashiers});
-      case 'POST' when path == '/establishments/$estId/verify-pin':
-        if (body['pin'] == pin) {
-          return jsonBody(200, {
-            'valid': true,
-            'pinToken': 'pin-token',
-            'expiresAt': '2099-01-01T00:00:00.000Z',
-          });
-        }
-        return jsonBody(
-          401,
-          errorJson('PIN_INVALID', {'attemptsRemaining': 4}),
-        );
       case 'GET' when path.startsWith('/cards/verify/'):
         final id = Uri.decodeComponent(path.substring('/cards/verify/'.length));
         return jsonBody(200, verifyJson(id));
       case 'GET' when path == '/transactions':
         return jsonBody(200, pageJson(transactions));
       case 'POST' when path == '/transactions':
-        return saveTransaction(body);
-      case 'PUT' when path.endsWith('/receipt-image'):
-        return jsonBody(200, {'receiptImageUrl': '/v1$path'});
+        return saveTransaction(o);
       case 'GET' when path.startsWith('/transactions/'):
         final reference = Uri.decodeComponent(
           path.substring('/transactions/'.length),
@@ -108,15 +87,28 @@ class FakeBackend {
     return jsonBody(404, errorJson('NOT_FOUND'));
   }
 
-  /// The JSON body of a request.
-  static Map<String, dynamic> bodyOf(RequestOptions o) => o.data is Map
-      ? Map<String, dynamic>.from(o.data as Map)
-      : <String, dynamic>{};
+  /// The JSON of a request: its body, or the `data` field next to a file.
+  static Map<String, dynamic> bodyOf(RequestOptions o) => switch (o.data) {
+    final FormData form =>
+      jsonDecode(form.fields.singleWhere((f) => f.key == 'data').value)
+          as Map<String, dynamic>,
+    final Map<dynamic, dynamic> json => Map<String, dynamic>.from(json),
+    _ => <String, dynamic>{},
+  };
+
+  /// The receipt photos in a request.
+  static List<MultipartFile> photosOf(RequestOptions o) => [
+    if (o.data case final FormData form)
+      for (final file in form.files)
+        if (file.key == 'image') file.value,
+  ];
 
   /// `POST /transactions` as the server does it: a repeated
-  /// `clientRequestId` returns the record saved the first time; mixed
-  /// receipts are always saved for review.
-  ResponseBody saveTransaction(Map<String, dynamic> body) {
+  /// `clientRequestId` returns the record saved the first time, a new record
+  /// needs its photo, and the server sets the receipt status from the
+  /// reasons. Values nobody confirmed are not sent back.
+  ResponseBody saveTransaction(RequestOptions o) {
+    final body = bodyOf(o);
     const week = {
       'usedCentavos': 0,
       'capCentavos': 12500,
@@ -133,24 +125,39 @@ class FakeBackend {
         },
       );
     }
+    if (photosOf(o).isEmpty) return jsonBody(400, errorJson('IMAGE_REQUIRED'));
+
     final idNumber = body['idNumber'] as String;
-    final status = body['discountType'] == 'mixed'
-        ? 'needsReview'
-        : (body['receiptStatus'] as String? ?? 'ok');
+    final total = body['totalCentavos'] as int?;
+    final discount = body['discountCentavos'] as int?;
+    final type = body['discountType'] as String?;
+    final reasons = {
+      ...List<String>.from(body['reviewReasons'] as List),
+      if (type == 'mixed') 'mixed',
+    };
+    final anyEmpty = total == null || discount == null || type == null;
+    if (anyEmpty && reasons.isEmpty) {
+      return jsonBody(400, errorJson('VALIDATION_ERROR'));
+    }
+    final hidden =
+        reasons.contains('unclear') || reasons.contains('wrongValues');
+    final reference =
+        'ALY-26-${(_nextReference++).toString().padLeft(7, '0')}';
     final tx = transactionJson(
-      reference: 'ALY-26-${(_nextReference++).toString().padLeft(7, '0')}',
+      reference: reference,
       masked: IdMasker.mask(idNumber),
       cardType: idNumber.startsWith('PWD') ? 'pwd' : 'sc',
       createdAt: saveTime,
-      totalCentavos: body['totalCentavos'] as int,
-      discountCentavos: body['discountCentavos'] as int,
-      discountType: body['discountType'] as String,
-      itemCategories: List<String>.from(body['itemCategories'] as List),
-      receiptStatus: status,
-      cashierCorrected: body['cashierCorrected'] as bool,
-      flags: saveFlags,
+      totalCentavos: hidden ? null : total,
+      discountCentavos: hidden ? null : discount,
+      discountType: hidden ? null : type,
+      itemCategories: hidden
+          ? const []
+          : List<String>.from(body['itemCategories'] as List),
+      receiptStatus: reasons.isEmpty ? 'ok' : 'needsReview',
+      reviewReasons: reasons.toList(),
       receiptNumber: body['receiptNumber'] as String?,
-      receiptImageUrl: null,
+      receiptImageUrl: '/v1/transactions/$reference/receipt-image',
       cashierName: body['cashierName'] as String,
     );
     if (requestId != null) _byRequestId[requestId] = tx;
@@ -166,7 +173,8 @@ class FakeBackend {
 }
 
 /// Hands out receipt photo paths in order. The default paths do not exist
-/// on disk, so no file work runs inside widget tests.
+/// on disk, so no file work runs inside widget tests; [samplePhoto] stands
+/// in for what is in them.
 class FakeCamera implements ReceiptCamera {
   FakeCamera([List<String>? photos]) : photos = photos ?? [];
 
@@ -192,6 +200,9 @@ class FakeCamera implements ReceiptCamera {
   @override
   Future<String?> recoverLostPhoto() async => null;
 }
+
+/// The start and end of a JPEG file.
+final samplePhoto = Uint8List.fromList(const [0xFF, 0xD8, 0xFF, 0xD9]);
 
 /// Returns the queued outcomes in order instead of running ML Kit.
 class FakeOcr extends ReceiptOcrService {
@@ -285,7 +296,8 @@ final sampleNow = DateTime.utc(2026, 12, 22, 4);
 
 /// Starts the real app (router, theme, languages) on a phone-sized screen.
 /// Signed in with [cashier] on duty unless told otherwise. [reopened] starts
-/// it again with what the app before it left on the phone.
+/// it again with what the app before it left on the phone. [photoGone]: the
+/// receipt photos are no longer on the phone.
 Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
   FakeBackend? backend,
@@ -296,10 +308,11 @@ Future<ProviderContainer> pumpApp(
   double textScale = 1.0,
   Size size = const Size(360, 780),
   bool signedIn = true,
-  Map<String, String>? cashier = cashierAna,
+  String? cashier = cashierAna,
   DateTime? now,
   bool appFonts = true,
   bool reopened = false,
+  bool photoGone = false,
 }) async {
   if (reopened) {
     // Closes the first app: what it held in memory is gone.
@@ -307,8 +320,7 @@ Future<ProviderContainer> pumpApp(
     await tester.pump();
   } else {
     SharedPreferences.setMockInitialValues({
-      if (signedIn && cashier != null)
-        'cashier.current.$estId': jsonEncode(cashier),
+      if (signedIn) 'cashier.name.$estId': ?cashier,
     });
     FlutterSecureStorage.setMockInitialValues({
       if (signedIn) 'auth.token': 'test-token',
@@ -339,6 +351,9 @@ Future<ProviderContainer> pumpApp(
       initialSettingsProvider.overrideWithValue(settings),
       receiptCameraProvider.overrideWithValue(camera ?? FakeCamera()),
       receiptOcrServiceProvider.overrideWithValue(ocr ?? FakeOcr()),
+      photoReaderProvider.overrideWithValue(
+        (_) async => photoGone ? null : samplePhoto,
+      ),
       qrScannerFactoryProvider.overrideWithValue(
         () => scanner ?? FakeScanner(),
       ),

@@ -22,9 +22,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancel => 'Cancel';
 
   @override
-  String get confirm => 'Confirm';
-
-  @override
   String get tryAgain => 'Try again';
 
   @override
@@ -58,9 +55,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorInvalid =>
       'Some details were not accepted. Check them and try again.';
-
-  @override
-  String get errorLocked => 'Too many tries. Wait a while and try again.';
 
   @override
   String get errorRateLimited =>
@@ -161,66 +155,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categoryGeneral => 'General goods';
 
   @override
-  String get flagOverBnpcCap => 'Over the weekly BNPC limit';
-
-  @override
-  String get flagOverBnpcCapBody =>
-      'This 5% discount went past the cardholder\'s weekly BNPC limit. It was saved and marked for the review team.';
-
-  @override
-  String get flagUnusualFrequency => 'Card used more often than usual';
-
-  @override
-  String get flagUnusualFrequencyBody =>
-      'This card was used many times in a short time. It was saved and marked for the review team.';
-
-  @override
-  String get flagOther => 'Marked for review';
-
-  @override
-  String get flagOtherBody => 'The review team will look at this record.';
-
-  @override
-  String get pinTitle => 'Enter the store PIN';
-
-  @override
-  String get pinBody => 'The store PIN protects the cashier list.';
-
-  @override
-  String get pinLabel => 'PIN';
-
-  @override
-  String pinLengthError(int min, int max) {
-    return 'Enter $min to $max digits.';
-  }
-
-  @override
-  String get pinWrong => 'Wrong PIN.';
-
-  @override
-  String pinWrongTriesLeft(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Wrong PIN. $count tries left.',
-      one: 'Wrong PIN. $count try left.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pinLocked(int seconds) {
-    return 'Too many wrong tries. Try again in $seconds s.';
-  }
-
-  @override
-  String get pinChecking => 'Checking the PIN';
-
-  @override
   String get ok => 'OK';
-
-  @override
-  String get save => 'Save';
 
   @override
   String signInStep(int step, int total) {
@@ -286,105 +221,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dutyIntro =>
-      'Choose your name from the list. It is saved with every discount you record.';
+      'Type your full name. It is saved with every discount you record.';
+
+  @override
+  String dutyNow(String name) {
+    return 'On duty now: $name';
+  }
 
   @override
   String get dutyProceed => 'Proceed';
 
   @override
-  String get dutyChooseFirst => 'Choose your name first.';
-
-  @override
-  String get dutyEmptyTitle => 'No cashiers yet';
-
-  @override
-  String get dutyEmptyBody =>
-      'Add the cashiers of this store. You need the store PIN.';
-
-  @override
-  String get dutyAddCashier => 'Add cashier';
-
-  @override
-  String get dutyEditList => 'Edit cashier list';
-
-  @override
   String get dutySignOut => 'Use another store account';
 
   @override
-  String get dutyLoadError => 'Could not load the cashier list.';
+  String get cashierNameLabel => 'Enter your full name';
 
   @override
-  String get cashierListTitle => 'Cashier list';
-
-  @override
-  String get cashierListIntro =>
-      'The names cashiers choose from when they start their shift.';
-
-  @override
-  String get cashierListEmpty => 'The list is empty. Add at least one cashier.';
-
-  @override
-  String get cashierRenameTitle => 'Rename cashier';
-
-  @override
-  String cashierRenameTooltip(String name) {
-    return 'Rename $name';
-  }
-
-  @override
-  String cashierRemoveTooltip(String name) {
-    return 'Remove $name';
-  }
-
-  @override
-  String get cashierRemoveTitle => 'Remove cashier?';
-
-  @override
-  String cashierRemoveBody(String name) {
-    return '$name will be removed from the list.';
-  }
-
-  @override
-  String get cashierRemove => 'Remove';
-
-  @override
-  String get cashierNameLabel => 'Cashier name';
-
-  @override
-  String get cashierNameRequired => 'Enter a name.';
+  String get cashierNameRequired => 'Enter your full name.';
 
   @override
   String cashierNameTooLong(int max) {
     return 'Use $max characters or fewer.';
   }
-
-  @override
-  String get cashierNameDuplicate => 'This name is already on the list.';
-
-  @override
-  String get saveChanges => 'Save changes';
-
-  @override
-  String get discardTitle => 'Discard changes?';
-
-  @override
-  String get discardBody => 'Your edits to the cashier list are not saved.';
-
-  @override
-  String get keepEditing => 'Keep editing';
-
-  @override
-  String get discard => 'Discard';
-
-  @override
-  String get cashierListNotSaved => 'Not saved';
-
-  @override
-  String get cashierListNeedsConnection =>
-      'Changing the cashier list needs a connection.';
-
-  @override
-  String get pinRequired => 'Enter the store PIN again.';
 
   @override
   String get verifyTitle => 'Verify card';
@@ -406,8 +265,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanTorch => 'Flashlight';
 
   @override
-  String get scanStep1 =>
-      'Ask for the Senior Citizen or PWD ID, or the QR code in the cardholder\'s ALALAY app.';
+  String get scanStep1 => 'Ask for the Senior Citizen or PWD card.';
 
   @override
   String get scanStep2 => 'Point the camera at the QR code.';
@@ -461,25 +319,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resultValidBody => 'You can continue to the transaction.';
 
   @override
-  String get resultExpiredTitle => 'Expired card';
+  String get resultNotValidTitle => 'Not valid';
 
   @override
-  String get resultExpiredBody =>
-      'This card can no longer be used for a discount. The cardholder can renew it at OSCA (senior citizens) or PDAO (PWD).';
+  String get reasonNotRegistered =>
+      'This ID number is not registered in ALALAY.';
 
   @override
-  String get resultNotFoundTitle => 'Card not found';
+  String get reasonInactive => 'This card is inactive.';
 
   @override
-  String get resultNotFoundBody =>
-      'This ID number is not in the ALALAY registry. Check the number and try again.';
+  String get reasonRevoked => 'This card was revoked.';
 
   @override
-  String get resultInactiveTitle => 'Inactive card';
+  String get reasonExpired => 'This card has expired.';
 
   @override
-  String get resultInactiveBody =>
-      'This card is not active in ALALAY and cannot be used for a discount.';
+  String reasonExpiredOn(String date) {
+    return 'This card expired on $date.';
+  }
 
   @override
   String get resultUnreadableTitle => 'QR code not readable';
@@ -510,20 +368,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resultNoExpiry => 'No expiry date';
-
-  @override
-  String get resultExpiredOn => 'Expired on';
-
-  @override
-  String get resultBarangay => 'Barangay';
-
-  @override
-  String get resultBnpcUsed => 'BNPC discount used this week';
-
-  @override
-  String resultBnpcUsedValue(String used, String cap) {
-    return '$used of $cap';
-  }
 
   @override
   String get resultNumberChecked => 'Number checked';
@@ -571,13 +415,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get labelOrNumber => 'OR number';
 
   @override
-  String get labelValues => 'Values';
+  String get valueNotRead => 'Not read';
 
   @override
-  String get valuesCorrected => 'Changed by the cashier';
-
-  @override
-  String get valuesAsRead => 'As read from the receipt';
+  String get valueForReview => 'For review';
 
   @override
   String get captureTitle => 'Receipt photo';
@@ -630,8 +471,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unclearRetakeBody => 'Take one more photo.';
 
   @override
-  String get unclearTypeBody =>
-      'Type the values from the paper receipt. The record will be saved for review with this photo.';
+  String get rescanReceipt => 'Rescan receipt';
+
+  @override
+  String get unclearAgainBody =>
+      'Rescan the receipt, or continue with this photo and save it for review.';
+
+  @override
+  String get unclearContinue => 'Continue with this photo';
 
   @override
   String get unclearTooDark => 'It is too dark. Move to better light.';
@@ -653,60 +500,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unclearValuesMissing =>
-      'The total or the discount could not be found. Make sure both lines are in the photo.';
+      'The total, the discount or its rate (5% or 20%) could not be found. Make sure these lines are in the photo.';
 
   @override
   String get unclearDiscountAboveTotal =>
       'The values read do not add up. Take the photo again.';
 
   @override
-  String get typeValues => 'Type the values';
-
-  @override
-  String get retakePhoto => 'Retake photo';
-
-  @override
   String get checkTitle => 'Check before saving';
 
   @override
   String get checkBody =>
-      'The cardholder will see this record in their ALALAY history.';
-
-  @override
-  String get checkTypedTitle => 'Values typed by the cashier';
-
-  @override
-  String get checkTypedBody =>
-      'The photo was not clear. Type the values from the paper receipt. This record will be saved for review.';
+      'Compare these values with the paper receipt. If one is wrong, rescan the receipt.';
 
   @override
   String get checkPurchaseHelper =>
-      'Total of the items covered by the discount, before the discount.';
-
-  @override
-  String get checkPurchaseEstimated =>
-      'No subtotal was printed, so this is the amount due plus the discount. Check it against the receipt.';
-
-  @override
-  String get checkDiscountHelper => 'As printed on the receipt.';
+      'The purchase amount is the total before the discount.';
 
   @override
   String get checkCategoriesSuggested =>
-      'Suggested from the store type. Change it if needed.';
-
-  @override
-  String get checkCategoriesFromReceipt =>
-      'Read from the item names on the receipt. Change it if needed.';
-
-  @override
-  String get checkCorrected => 'Changed by cashier';
+      'No item name was recognized, so the category is based on the store type.';
 
   @override
   String get checkPhotoAttached => 'The photo is saved with this record.';
-
-  @override
-  String get checkPhotoValuesOnly =>
-      'Only the values are saved; the photo is deleted from this phone.';
 
   @override
   String get checkViewPhoto => 'View photo';
@@ -721,50 +537,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkNeedsReviewTitle => 'Will be saved for review';
 
   @override
-  String get checkNeedsReviewMixed =>
-      'This receipt has both 5% and 20% discounts.';
+  String get checkUnclearBody =>
+      'The photo is still not clear. The review team will read the values from the photo. Until then they are not shown or counted.';
 
   @override
-  String get checkNeedsReviewTyped =>
-      'The values were typed because the photo was not clear.';
+  String get checkSaveForReview => 'Save for review';
 
   @override
-  String get checkNeedsReviewMultiple =>
-      'The receipt shows more than one 20% discount line.';
+  String get checkStillWrong => 'Still wrong? Save for review';
 
   @override
-  String checkBnpcBody(String cap, String used) {
-    return 'This 5% discount goes past the weekly BNPC limit of $cap (already used this week: $used). You can still save; the record will be marked.';
-  }
+  String get checkWrongTitle => 'Save for review?';
 
   @override
-  String get checkErrorTitle => 'Check the values';
+  String get checkWrongBody =>
+      'Do this only if the values are still wrong after rescanning. The review team will read the amounts from the photo. Until then they are not shown or counted.';
 
   @override
-  String get ruleTotalMissing => 'Enter the purchase amount.';
+  String get reviewMixed => 'This receipt has both 5% and 20% discounts.';
 
   @override
-  String get ruleDiscountMissing => 'Enter the discount.';
+  String get reviewUnclear => 'The photo is not clear.';
 
   @override
-  String get ruleDiscountAboveTotal =>
-      'The discount cannot be more than the purchase amount.';
+  String get reviewWrongValues =>
+      'The cashier reported that the values were read wrong.';
 
   @override
-  String get ruleDiscountTypeMissing => 'Choose the discount type.';
-
-  @override
-  String get ruleSingleCard => 'One transaction can use only one card.';
-
-  @override
-  String get amountInvalid => 'Enter an amount, for example 1250.00.';
+  String get reviewNext =>
+      'The review team will check this record against the photo.';
 
   @override
   String get saveFailedTitle => 'Not saved';
 
   @override
   String get saveOfflineBody =>
-      'The connection was lost. Tap Save Transaction again when it is back. The receipt will not be saved twice.';
+      'The connection was lost. Save again when it is back. The receipt will not be saved twice.';
 
   @override
   String get saveCardExpired =>
@@ -775,12 +583,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'The card is no longer valid in ALALAY. Nothing was saved.';
 
   @override
-  String get saveUnknownCashier =>
-      'The cashier on duty is no longer on the store list. Choose the cashier again, then save.';
-
-  @override
   String get saveDuplicateReceipt =>
       'This receipt number was already recorded at this store.';
+
+  @override
+  String get savePhotoProblem =>
+      'The receipt photo could not be sent. Rescan the receipt, then save again.';
 
   @override
   String get changeCashier => 'Change cashier';
@@ -794,14 +602,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get savedNeedsReviewBody =>
-      'The review team will check this record. The discount is recorded.';
-
-  @override
-  String get savedPhotoPending =>
-      'The receipt photo will be uploaded when the connection is back.';
-
-  @override
   String get savedSummary => 'Summary';
 
   @override
@@ -813,9 +613,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get captureLostPhotoBody =>
       'ALALAY closed while the camera was open. That photo was not kept, because it cannot be matched to this card check.';
-
-  @override
-  String get savedPhotoPendingTitle => 'Photo waiting to upload';
 
   @override
   String get checkPhotoTitle => 'Receipt photo';
@@ -879,7 +676,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get historyTitle => 'Transactions';
+  String totalLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count receipts for review are not in this total.',
+      one: '$count receipt for review is not in this total.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get historyTabReceipts => 'Receipts';
@@ -892,9 +697,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historySearchDiscounts => 'Name, ID or reference';
-
-  @override
-  String get historySearchLabel => 'Search';
 
   @override
   String get clearSearch => 'Clear search';
@@ -1019,11 +821,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLanguageNote => 'Saved on this phone.';
 
   @override
-  String get settingsChangeCashierBody => 'Choose who is on duty now.';
-
-  @override
-  String get settingsCashierListBody =>
-      'Add, rename or remove cashiers. Needs the store PIN.';
+  String get settingsChangeCashierBody =>
+      'Type the name of the cashier now on duty.';
 
   @override
   String get settingsPrivacy => 'Privacy';
@@ -1035,10 +834,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsPrivacyPhotoKept =>
       'Receipt photos are saved with the record so the review team can check it.';
-
-  @override
-  String get settingsPrivacyPhotoDeleted =>
-      'Receipt photos are deleted after the values are read. Only the values are saved.';
 
   @override
   String get settingsPrivacyOnDevice =>
@@ -1081,6 +876,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The connection was lost again. Tap Finish saving when it is back. The receipt will not be saved twice.';
 
   @override
-  String get unconfirmedUnknownCashier =>
-      'The cashier of this save is no longer on the store list. Nothing was saved. Continue to transaction to record the receipt again.';
+  String get unconfirmedPhotoGone =>
+      'That save did not reach ALALAY, and its photo is no longer on this phone. Continue to transaction to record the receipt again.';
 }

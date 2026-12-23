@@ -9,6 +9,7 @@ import { after, before, describe, it } from 'node:test';
 
 import { Cardholder, Transaction } from '../../src/models/index.js';
 import { isCardExpired } from '../../src/services/cardValidity.js';
+import { openReceiptImage } from '../../src/services/receiptImages.js';
 
 const run = promisify(execFile);
 const backendRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -32,12 +33,13 @@ function seed() {
 }
 
 describe('seed script (sample cards with and without expiry)', () => {
-  it('creates active, expired and no-expiry cards, and a second run adds nothing', async () => {
+  it('creates active, expired, revoked and no-expiry cards, and a second run adds nothing', async () => {
     const first = await seed();
     assert.match(first.stdout, /Seed done: \d+ created, 0 already present/);
 
     const cards = await Cardholder.find().lean();
-    assert.equal(cards.length, 12);
+    assert.equal(cards.length, 13);
+    assert.equal(cards.filter((c) => c.status === 'revoked').length, 1);
     const now = new Date();
     const active = cards.filter((c) => c.status === 'active');
     const expired = active.filter((c) => isCardExpired(c.expiryDate, now)).map((c) => c.idNumber);
@@ -48,11 +50,27 @@ describe('seed script (sample cards with and without expiry)', () => {
     assert.equal(withFutureExpiry.length, 5);
     assert.equal(withoutExpiry.length, 3);
     assert.ok(withoutExpiry.some((c) => c.cardType === 'pwd'), 'a PWD card without expiry');
-    assert.equal(await Transaction.countDocuments(), 13);
+    assert.equal(await Transaction.countDocuments(), 15);
 
     const second = await seed();
     assert.match(second.stdout, /Seed done: 0 created/);
-    assert.equal(await Cardholder.countDocuments(), 12);
+    assert.equal(await Cardholder.countDocuments(), 13);
+  });
+
+  it('every sample transaction has a photo; one of each review reason; amounts empty when unread', async () => {
+    const all = await Transaction.find().lean();
+    for (const tx of all) {
+      assert.equal(tx.receiptImageUrl, `/v1/transactions/${tx.reference}/receipt-image`);
+      const image = await openReceiptImage(tx.reference);
+      assert.equal(image.contentType, 'image/png');
+      image.stream.destroy();
+    }
+    const review = all.filter((tx) => tx.receiptStatus === 'needsReview');
+    assert.deepEqual(review.flatMap((tx) => tx.reviewReasons).sort(), ['mixed', 'unclear', 'wrongValues']);
+    const unclear = review.find((tx) => tx.reviewReasons.includes('unclear'));
+    assert.equal(unclear.totalCentavos, null);
+    assert.equal(unclear.discountCentavos, null);
+    assert.equal(unclear.discountType, null);
   });
 
   it('the card check agrees: expired, valid with an expiry date, valid without one', async () => {

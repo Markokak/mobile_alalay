@@ -122,12 +122,6 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get cancel;
 
-  /// No description provided for @confirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm'**
-  String get confirm;
-
   /// No description provided for @tryAgain.
   ///
   /// In en, this message translates to:
@@ -193,12 +187,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Some details were not accepted. Check them and try again.'**
   String get errorInvalid;
-
-  /// No description provided for @errorLocked.
-  ///
-  /// In en, this message translates to:
-  /// **'Too many tries. Wait a while and try again.'**
-  String get errorLocked;
 
   /// No description provided for @errorRateLimited.
   ///
@@ -386,101 +374,11 @@ abstract class AppLocalizations {
   /// **'General goods'**
   String get categoryGeneral;
 
-  /// No description provided for @flagOverBnpcCap.
-  ///
-  /// In en, this message translates to:
-  /// **'Over the weekly BNPC limit'**
-  String get flagOverBnpcCap;
-
-  /// No description provided for @flagOverBnpcCapBody.
-  ///
-  /// In en, this message translates to:
-  /// **'This 5% discount went past the cardholder\'s weekly BNPC limit. It was saved and marked for the review team.'**
-  String get flagOverBnpcCapBody;
-
-  /// No description provided for @flagUnusualFrequency.
-  ///
-  /// In en, this message translates to:
-  /// **'Card used more often than usual'**
-  String get flagUnusualFrequency;
-
-  /// No description provided for @flagUnusualFrequencyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'This card was used many times in a short time. It was saved and marked for the review team.'**
-  String get flagUnusualFrequencyBody;
-
-  /// No description provided for @flagOther.
-  ///
-  /// In en, this message translates to:
-  /// **'Marked for review'**
-  String get flagOther;
-
-  /// No description provided for @flagOtherBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The review team will look at this record.'**
-  String get flagOtherBody;
-
-  /// No description provided for @pinTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the store PIN'**
-  String get pinTitle;
-
-  /// No description provided for @pinBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The store PIN protects the cashier list.'**
-  String get pinBody;
-
-  /// No description provided for @pinLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'PIN'**
-  String get pinLabel;
-
-  /// No description provided for @pinLengthError.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter {min} to {max} digits.'**
-  String pinLengthError(int min, int max);
-
-  /// No description provided for @pinWrong.
-  ///
-  /// In en, this message translates to:
-  /// **'Wrong PIN.'**
-  String get pinWrong;
-
-  /// No description provided for @pinWrongTriesLeft.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Wrong PIN. {count} try left.} other{Wrong PIN. {count} tries left.}}'**
-  String pinWrongTriesLeft(int count);
-
-  /// No description provided for @pinLocked.
-  ///
-  /// In en, this message translates to:
-  /// **'Too many wrong tries. Try again in {seconds} s.'**
-  String pinLocked(int seconds);
-
-  /// No description provided for @pinChecking.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking the PIN'**
-  String get pinChecking;
-
   /// No description provided for @ok.
   ///
   /// In en, this message translates to:
   /// **'OK'**
   String get ok;
-
-  /// No description provided for @save.
-  ///
-  /// In en, this message translates to:
-  /// **'Save'**
-  String get save;
 
   /// No description provided for @signInStep.
   ///
@@ -599,8 +497,14 @@ abstract class AppLocalizations {
   /// No description provided for @dutyIntro.
   ///
   /// In en, this message translates to:
-  /// **'Choose your name from the list. It is saved with every discount you record.'**
+  /// **'Type your full name. It is saved with every discount you record.'**
   String get dutyIntro;
+
+  /// No description provided for @dutyNow.
+  ///
+  /// In en, this message translates to:
+  /// **'On duty now: {name}'**
+  String dutyNow(String name);
 
   /// No description provided for @dutyProceed.
   ///
@@ -608,112 +512,22 @@ abstract class AppLocalizations {
   /// **'Proceed'**
   String get dutyProceed;
 
-  /// No description provided for @dutyChooseFirst.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose your name first.'**
-  String get dutyChooseFirst;
-
-  /// No description provided for @dutyEmptyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No cashiers yet'**
-  String get dutyEmptyTitle;
-
-  /// No description provided for @dutyEmptyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Add the cashiers of this store. You need the store PIN.'**
-  String get dutyEmptyBody;
-
-  /// No description provided for @dutyAddCashier.
-  ///
-  /// In en, this message translates to:
-  /// **'Add cashier'**
-  String get dutyAddCashier;
-
-  /// No description provided for @dutyEditList.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit cashier list'**
-  String get dutyEditList;
-
   /// No description provided for @dutySignOut.
   ///
   /// In en, this message translates to:
   /// **'Use another store account'**
   String get dutySignOut;
 
-  /// No description provided for @dutyLoadError.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not load the cashier list.'**
-  String get dutyLoadError;
-
-  /// No description provided for @cashierListTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Cashier list'**
-  String get cashierListTitle;
-
-  /// No description provided for @cashierListIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'The names cashiers choose from when they start their shift.'**
-  String get cashierListIntro;
-
-  /// No description provided for @cashierListEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'The list is empty. Add at least one cashier.'**
-  String get cashierListEmpty;
-
-  /// No description provided for @cashierRenameTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Rename cashier'**
-  String get cashierRenameTitle;
-
-  /// No description provided for @cashierRenameTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Rename {name}'**
-  String cashierRenameTooltip(String name);
-
-  /// No description provided for @cashierRemoveTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove {name}'**
-  String cashierRemoveTooltip(String name);
-
-  /// No description provided for @cashierRemoveTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove cashier?'**
-  String get cashierRemoveTitle;
-
-  /// No description provided for @cashierRemoveBody.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} will be removed from the list.'**
-  String cashierRemoveBody(String name);
-
-  /// No description provided for @cashierRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove'**
-  String get cashierRemove;
-
   /// No description provided for @cashierNameLabel.
   ///
   /// In en, this message translates to:
-  /// **'Cashier name'**
+  /// **'Enter your full name'**
   String get cashierNameLabel;
 
   /// No description provided for @cashierNameRequired.
   ///
   /// In en, this message translates to:
-  /// **'Enter a name.'**
+  /// **'Enter your full name.'**
   String get cashierNameRequired;
 
   /// No description provided for @cashierNameTooLong.
@@ -721,60 +535,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use {max} characters or fewer.'**
   String cashierNameTooLong(int max);
-
-  /// No description provided for @cashierNameDuplicate.
-  ///
-  /// In en, this message translates to:
-  /// **'This name is already on the list.'**
-  String get cashierNameDuplicate;
-
-  /// No description provided for @saveChanges.
-  ///
-  /// In en, this message translates to:
-  /// **'Save changes'**
-  String get saveChanges;
-
-  /// No description provided for @discardTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Discard changes?'**
-  String get discardTitle;
-
-  /// No description provided for @discardBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Your edits to the cashier list are not saved.'**
-  String get discardBody;
-
-  /// No description provided for @keepEditing.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep editing'**
-  String get keepEditing;
-
-  /// No description provided for @discard.
-  ///
-  /// In en, this message translates to:
-  /// **'Discard'**
-  String get discard;
-
-  /// No description provided for @cashierListNotSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Not saved'**
-  String get cashierListNotSaved;
-
-  /// No description provided for @cashierListNeedsConnection.
-  ///
-  /// In en, this message translates to:
-  /// **'Changing the cashier list needs a connection.'**
-  String get cashierListNeedsConnection;
-
-  /// No description provided for @pinRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the store PIN again.'**
-  String get pinRequired;
 
   /// No description provided for @verifyTitle.
   ///
@@ -815,7 +575,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanStep1.
   ///
   /// In en, this message translates to:
-  /// **'Ask for the Senior Citizen or PWD ID, or the QR code in the cardholder\'s ALALAY app.'**
+  /// **'Ask for the Senior Citizen or PWD card.'**
   String get scanStep1;
 
   /// No description provided for @scanStep2.
@@ -908,41 +668,41 @@ abstract class AppLocalizations {
   /// **'You can continue to the transaction.'**
   String get resultValidBody;
 
-  /// No description provided for @resultExpiredTitle.
+  /// Title of the one screen for cards that are not registered, inactive, revoked or expired.
   ///
   /// In en, this message translates to:
-  /// **'Expired card'**
-  String get resultExpiredTitle;
+  /// **'Not valid'**
+  String get resultNotValidTitle;
 
-  /// No description provided for @resultExpiredBody.
+  /// No description provided for @reasonNotRegistered.
   ///
   /// In en, this message translates to:
-  /// **'This card can no longer be used for a discount. The cardholder can renew it at OSCA (senior citizens) or PDAO (PWD).'**
-  String get resultExpiredBody;
+  /// **'This ID number is not registered in ALALAY.'**
+  String get reasonNotRegistered;
 
-  /// No description provided for @resultNotFoundTitle.
+  /// No description provided for @reasonInactive.
   ///
   /// In en, this message translates to:
-  /// **'Card not found'**
-  String get resultNotFoundTitle;
+  /// **'This card is inactive.'**
+  String get reasonInactive;
 
-  /// No description provided for @resultNotFoundBody.
+  /// No description provided for @reasonRevoked.
   ///
   /// In en, this message translates to:
-  /// **'This ID number is not in the ALALAY registry. Check the number and try again.'**
-  String get resultNotFoundBody;
+  /// **'This card was revoked.'**
+  String get reasonRevoked;
 
-  /// No description provided for @resultInactiveTitle.
+  /// No description provided for @reasonExpired.
   ///
   /// In en, this message translates to:
-  /// **'Inactive card'**
-  String get resultInactiveTitle;
+  /// **'This card has expired.'**
+  String get reasonExpired;
 
-  /// No description provided for @resultInactiveBody.
+  /// No description provided for @reasonExpiredOn.
   ///
   /// In en, this message translates to:
-  /// **'This card is not active in ALALAY and cannot be used for a discount.'**
-  String get resultInactiveBody;
+  /// **'This card expired on {date}.'**
+  String reasonExpiredOn(String date);
 
   /// No description provided for @resultUnreadableTitle.
   ///
@@ -997,30 +757,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No expiry date'**
   String get resultNoExpiry;
-
-  /// No description provided for @resultExpiredOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Expired on'**
-  String get resultExpiredOn;
-
-  /// No description provided for @resultBarangay.
-  ///
-  /// In en, this message translates to:
-  /// **'Barangay'**
-  String get resultBarangay;
-
-  /// No description provided for @resultBnpcUsed.
-  ///
-  /// In en, this message translates to:
-  /// **'BNPC discount used this week'**
-  String get resultBnpcUsed;
-
-  /// No description provided for @resultBnpcUsedValue.
-  ///
-  /// In en, this message translates to:
-  /// **'{used} of {cap}'**
-  String resultBnpcUsedValue(String used, String cap);
 
   /// No description provided for @resultNumberChecked.
   ///
@@ -1112,23 +848,17 @@ abstract class AppLocalizations {
   /// **'OR number'**
   String get labelOrNumber;
 
-  /// No description provided for @labelValues.
+  /// In place of a value that the app could not read from the receipt.
   ///
   /// In en, this message translates to:
-  /// **'Values'**
-  String get labelValues;
+  /// **'Not read'**
+  String get valueNotRead;
 
-  /// No description provided for @valuesCorrected.
+  /// In place of an amount that staff still have to read from the photo.
   ///
   /// In en, this message translates to:
-  /// **'Changed by the cashier'**
-  String get valuesCorrected;
-
-  /// No description provided for @valuesAsRead.
-  ///
-  /// In en, this message translates to:
-  /// **'As read from the receipt'**
-  String get valuesAsRead;
+  /// **'For review'**
+  String get valueForReview;
 
   /// No description provided for @captureTitle.
   ///
@@ -1226,11 +956,23 @@ abstract class AppLocalizations {
   /// **'Take one more photo.'**
   String get unclearRetakeBody;
 
-  /// No description provided for @unclearTypeBody.
+  /// No description provided for @rescanReceipt.
   ///
   /// In en, this message translates to:
-  /// **'Type the values from the paper receipt. The record will be saved for review with this photo.'**
-  String get unclearTypeBody;
+  /// **'Rescan receipt'**
+  String get rescanReceipt;
+
+  /// No description provided for @unclearAgainBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan the receipt, or continue with this photo and save it for review.'**
+  String get unclearAgainBody;
+
+  /// No description provided for @unclearContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with this photo'**
+  String get unclearContinue;
 
   /// No description provided for @unclearTooDark.
   ///
@@ -1265,7 +1007,7 @@ abstract class AppLocalizations {
   /// No description provided for @unclearValuesMissing.
   ///
   /// In en, this message translates to:
-  /// **'The total or the discount could not be found. Make sure both lines are in the photo.'**
+  /// **'The total, the discount or its rate (5% or 20%) could not be found. Make sure these lines are in the photo.'**
   String get unclearValuesMissing;
 
   /// No description provided for @unclearDiscountAboveTotal.
@@ -1273,18 +1015,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The values read do not add up. Take the photo again.'**
   String get unclearDiscountAboveTotal;
-
-  /// No description provided for @typeValues.
-  ///
-  /// In en, this message translates to:
-  /// **'Type the values'**
-  String get typeValues;
-
-  /// No description provided for @retakePhoto.
-  ///
-  /// In en, this message translates to:
-  /// **'Retake photo'**
-  String get retakePhoto;
 
   /// No description provided for @checkTitle.
   ///
@@ -1295,68 +1025,26 @@ abstract class AppLocalizations {
   /// No description provided for @checkBody.
   ///
   /// In en, this message translates to:
-  /// **'The cardholder will see this record in their ALALAY history.'**
+  /// **'Compare these values with the paper receipt. If one is wrong, rescan the receipt.'**
   String get checkBody;
-
-  /// No description provided for @checkTypedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Values typed by the cashier'**
-  String get checkTypedTitle;
-
-  /// No description provided for @checkTypedBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The photo was not clear. Type the values from the paper receipt. This record will be saved for review.'**
-  String get checkTypedBody;
 
   /// No description provided for @checkPurchaseHelper.
   ///
   /// In en, this message translates to:
-  /// **'Total of the items covered by the discount, before the discount.'**
+  /// **'The purchase amount is the total before the discount.'**
   String get checkPurchaseHelper;
-
-  /// No description provided for @checkPurchaseEstimated.
-  ///
-  /// In en, this message translates to:
-  /// **'No subtotal was printed, so this is the amount due plus the discount. Check it against the receipt.'**
-  String get checkPurchaseEstimated;
-
-  /// No description provided for @checkDiscountHelper.
-  ///
-  /// In en, this message translates to:
-  /// **'As printed on the receipt.'**
-  String get checkDiscountHelper;
 
   /// No description provided for @checkCategoriesSuggested.
   ///
   /// In en, this message translates to:
-  /// **'Suggested from the store type. Change it if needed.'**
+  /// **'No item name was recognized, so the category is based on the store type.'**
   String get checkCategoriesSuggested;
-
-  /// No description provided for @checkCategoriesFromReceipt.
-  ///
-  /// In en, this message translates to:
-  /// **'Read from the item names on the receipt. Change it if needed.'**
-  String get checkCategoriesFromReceipt;
-
-  /// No description provided for @checkCorrected.
-  ///
-  /// In en, this message translates to:
-  /// **'Changed by cashier'**
-  String get checkCorrected;
 
   /// No description provided for @checkPhotoAttached.
   ///
   /// In en, this message translates to:
   /// **'The photo is saved with this record.'**
   String get checkPhotoAttached;
-
-  /// No description provided for @checkPhotoValuesOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Only the values are saved; the photo is deleted from this phone.'**
-  String get checkPhotoValuesOnly;
 
   /// No description provided for @checkViewPhoto.
   ///
@@ -1382,71 +1070,59 @@ abstract class AppLocalizations {
   /// **'Will be saved for review'**
   String get checkNeedsReviewTitle;
 
-  /// No description provided for @checkNeedsReviewMixed.
+  /// No description provided for @checkUnclearBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo is still not clear. The review team will read the values from the photo. Until then they are not shown or counted.'**
+  String get checkUnclearBody;
+
+  /// No description provided for @checkSaveForReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Save for review'**
+  String get checkSaveForReview;
+
+  /// No description provided for @checkStillWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Still wrong? Save for review'**
+  String get checkStillWrong;
+
+  /// No description provided for @checkWrongTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save for review?'**
+  String get checkWrongTitle;
+
+  /// No description provided for @checkWrongBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Do this only if the values are still wrong after rescanning. The review team will read the amounts from the photo. Until then they are not shown or counted.'**
+  String get checkWrongBody;
+
+  /// No description provided for @reviewMixed.
   ///
   /// In en, this message translates to:
   /// **'This receipt has both 5% and 20% discounts.'**
-  String get checkNeedsReviewMixed;
+  String get reviewMixed;
 
-  /// No description provided for @checkNeedsReviewTyped.
+  /// No description provided for @reviewUnclear.
   ///
   /// In en, this message translates to:
-  /// **'The values were typed because the photo was not clear.'**
-  String get checkNeedsReviewTyped;
+  /// **'The photo is not clear.'**
+  String get reviewUnclear;
 
-  /// No description provided for @checkNeedsReviewMultiple.
+  /// No description provided for @reviewWrongValues.
   ///
   /// In en, this message translates to:
-  /// **'The receipt shows more than one 20% discount line.'**
-  String get checkNeedsReviewMultiple;
+  /// **'The cashier reported that the values were read wrong.'**
+  String get reviewWrongValues;
 
-  /// No description provided for @checkBnpcBody.
+  /// No description provided for @reviewNext.
   ///
   /// In en, this message translates to:
-  /// **'This 5% discount goes past the weekly BNPC limit of {cap} (already used this week: {used}). You can still save; the record will be marked.'**
-  String checkBnpcBody(String cap, String used);
-
-  /// No description provided for @checkErrorTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Check the values'**
-  String get checkErrorTitle;
-
-  /// No description provided for @ruleTotalMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the purchase amount.'**
-  String get ruleTotalMissing;
-
-  /// No description provided for @ruleDiscountMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the discount.'**
-  String get ruleDiscountMissing;
-
-  /// No description provided for @ruleDiscountAboveTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'The discount cannot be more than the purchase amount.'**
-  String get ruleDiscountAboveTotal;
-
-  /// No description provided for @ruleDiscountTypeMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose the discount type.'**
-  String get ruleDiscountTypeMissing;
-
-  /// No description provided for @ruleSingleCard.
-  ///
-  /// In en, this message translates to:
-  /// **'One transaction can use only one card.'**
-  String get ruleSingleCard;
-
-  /// No description provided for @amountInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter an amount, for example 1250.00.'**
-  String get amountInvalid;
+  /// **'The review team will check this record against the photo.'**
+  String get reviewNext;
 
   /// No description provided for @saveFailedTitle.
   ///
@@ -1457,7 +1133,7 @@ abstract class AppLocalizations {
   /// No description provided for @saveOfflineBody.
   ///
   /// In en, this message translates to:
-  /// **'The connection was lost. Tap Save Transaction again when it is back. The receipt will not be saved twice.'**
+  /// **'The connection was lost. Save again when it is back. The receipt will not be saved twice.'**
   String get saveOfflineBody;
 
   /// No description provided for @saveCardExpired.
@@ -1472,17 +1148,17 @@ abstract class AppLocalizations {
   /// **'The card is no longer valid in ALALAY. Nothing was saved.'**
   String get saveCardNotValid;
 
-  /// No description provided for @saveUnknownCashier.
-  ///
-  /// In en, this message translates to:
-  /// **'The cashier on duty is no longer on the store list. Choose the cashier again, then save.'**
-  String get saveUnknownCashier;
-
   /// No description provided for @saveDuplicateReceipt.
   ///
   /// In en, this message translates to:
   /// **'This receipt number was already recorded at this store.'**
   String get saveDuplicateReceipt;
+
+  /// No description provided for @savePhotoProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'The receipt photo could not be sent. Rescan the receipt, then save again.'**
+  String get savePhotoProblem;
 
   /// No description provided for @changeCashier.
   ///
@@ -1501,18 +1177,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reference {reference}'**
   String savedReference(String reference);
-
-  /// No description provided for @savedNeedsReviewBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The review team will check this record. The discount is recorded.'**
-  String get savedNeedsReviewBody;
-
-  /// No description provided for @savedPhotoPending.
-  ///
-  /// In en, this message translates to:
-  /// **'The receipt photo will be uploaded when the connection is back.'**
-  String get savedPhotoPending;
 
   /// No description provided for @savedSummary.
   ///
@@ -1537,12 +1201,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'ALALAY closed while the camera was open. That photo was not kept, because it cannot be matched to this card check.'**
   String get captureLostPhotoBody;
-
-  /// No description provided for @savedPhotoPendingTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Photo waiting to upload'**
-  String get savedPhotoPendingTitle;
 
   /// No description provided for @checkPhotoTitle.
   ///
@@ -1622,11 +1280,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{{count} receipt} other{{count} receipts}}'**
   String receiptCount(int count);
 
-  /// No description provided for @historyTitle.
+  /// No description provided for @totalLeftOut.
   ///
   /// In en, this message translates to:
-  /// **'Transactions'**
-  String get historyTitle;
+  /// **'{count, plural, =1{{count} receipt for review is not in this total.} other{{count} receipts for review are not in this total.}}'**
+  String totalLeftOut(int count);
 
   /// No description provided for @historyTabReceipts.
   ///
@@ -1651,12 +1309,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Name, ID or reference'**
   String get historySearchDiscounts;
-
-  /// No description provided for @historySearchLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Search'**
-  String get historySearchLabel;
 
   /// No description provided for @clearSearch.
   ///
@@ -1889,14 +1541,8 @@ abstract class AppLocalizations {
   /// No description provided for @settingsChangeCashierBody.
   ///
   /// In en, this message translates to:
-  /// **'Choose who is on duty now.'**
+  /// **'Type the name of the cashier now on duty.'**
   String get settingsChangeCashierBody;
-
-  /// No description provided for @settingsCashierListBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Add, rename or remove cashiers. Needs the store PIN.'**
-  String get settingsCashierListBody;
 
   /// No description provided for @settingsPrivacy.
   ///
@@ -1915,12 +1561,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Receipt photos are saved with the record so the review team can check it.'**
   String get settingsPrivacyPhotoKept;
-
-  /// No description provided for @settingsPrivacyPhotoDeleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Receipt photos are deleted after the values are read. Only the values are saved.'**
-  String get settingsPrivacyPhotoDeleted;
 
   /// No description provided for @settingsPrivacyOnDevice.
   ///
@@ -1994,11 +1634,11 @@ abstract class AppLocalizations {
   /// **'The connection was lost again. Tap Finish saving when it is back. The receipt will not be saved twice.'**
   String get unconfirmedOffline;
 
-  /// No description provided for @unconfirmedUnknownCashier.
+  /// No description provided for @unconfirmedPhotoGone.
   ///
   /// In en, this message translates to:
-  /// **'The cashier of this save is no longer on the store list. Nothing was saved. Continue to transaction to record the receipt again.'**
-  String get unconfirmedUnknownCashier;
+  /// **'That save did not reach ALALAY, and its photo is no longer on this phone. Continue to transaction to record the receipt again.'**
+  String get unconfirmedPhotoGone;
 }
 
 class _AppLocalizationsDelegate

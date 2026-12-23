@@ -38,47 +38,13 @@ class ApiClient {
 
   final Dio _dio;
 
-  Future<T> get<T>(
-    String path, {
-    Map<String, dynamic>? query,
-    Map<String, String>? headers,
-  }) => _send(
-    () => _dio.get<T>(
-      path,
-      queryParameters: query,
-      options: Options(headers: headers),
-    ),
-  );
+  Future<T> get<T>(String path, {Map<String, dynamic>? query}) =>
+      _send(() => _dio.get<T>(path, queryParameters: query));
 
-  Future<T> post<T>(
-    String path, {
-    Object? body,
-    Map<String, String>? headers,
-  }) => _send(
-    () => _dio.post<T>(
-      path,
-      data: body,
-      options: Options(headers: headers),
-    ),
-  );
-
-  Future<T> patch<T>(
-    String path, {
-    Object? body,
-    Map<String, String>? headers,
-  }) => _send(
-    () => _dio.patch<T>(
-      path,
-      data: body,
-      options: Options(headers: headers),
-    ),
-  );
-
-  Future<T> delete<T>(String path, {Map<String, String>? headers}) =>
-      _send(() => _dio.delete<T>(path, options: Options(headers: headers)));
-
-  Future<T> putMultipart<T>(String path, FormData form) =>
-      _send(() => _dio.put<T>(path, data: form));
+  /// [body] is sent as JSON, or as `multipart/form-data` when it is a
+  /// [FormData].
+  Future<T> post<T>(String path, {Object? body}) =>
+      _send(() => _dio.post<T>(path, data: body));
 
   /// Absolute URL for a server path, used for authenticated image loads.
   /// A path starting with `/` is taken from the server root (the server

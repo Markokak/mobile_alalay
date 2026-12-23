@@ -1,7 +1,17 @@
 import 'cardholder.dart';
 
 /// Why a card cannot be used. Words for each live in the language files.
-enum InvalidReason { notFound, inactive, expired, unreadable, networkError }
+enum InvalidReason {
+  // The "Not valid" screen.
+  notFound,
+  inactive,
+  revoked,
+  expired,
+
+  // The card was not checked.
+  unreadable,
+  networkError,
+}
 
 /// Outcome of a card check. Invalid results are only shown on screen; they
 /// are never saved or sent anywhere.
@@ -18,7 +28,6 @@ final class Invalid extends VerificationResult {
   const Invalid(
     this.reason,
     this.maskedId, {
-    this.cardType,
     this.expiryDate,
     this.retryIdNumber,
   });
@@ -28,9 +37,6 @@ final class Invalid extends VerificationResult {
   /// Masked form of the number that was checked; null when no number could
   /// be read from the QR code.
   final String? maskedId;
-
-  /// From the number's `SC-` or `PWD-` prefix.
-  final CardType? cardType;
 
   /// The day the card expired (`reason == expired`).
   final DateTime? expiryDate;

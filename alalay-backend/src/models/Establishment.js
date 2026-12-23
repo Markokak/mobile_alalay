@@ -12,12 +12,13 @@ const establishmentSchema = new Schema(
     businessType: { type: String, enum: BUSINESS_TYPES, required: true },
     username: { type: String, required: true, trim: true, lowercase: true, maxlength: 100 },
     passwordHash: { type: String, required: true, select: false },
-    // bcrypt of the 4-6 digit PIN that guards cashier-list edits.
-    pinHash: { type: String, required: true, select: false },
     status: { type: String, enum: ['active', 'suspended'], default: 'active' },
-    failedPinAttempts: { type: Number, default: 0, min: 0 },
-    pinLockedUntil: { type: Date },
     lastLoginAt: { type: Date },
+    // No longer used: the store PIN guarded the cashier list, which the app
+    // does not have anymore. Kept because existing accounts have them.
+    pinHash: { type: String, select: false },
+    failedPinAttempts: { type: Number, min: 0, select: false },
+    pinLockedUntil: { type: Date, select: false },
   },
   { timestamps: true, collection: 'establishments' },
 );

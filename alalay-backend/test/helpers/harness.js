@@ -7,16 +7,22 @@ import mongoose from 'mongoose';
 
 import { createApp } from '../../src/app.js';
 import { connectDb, disconnectDb } from '../../src/db/connect.js';
-import { Cardholder, Cashier, Establishment, Transaction, User } from '../../src/models/index.js';
+import { Cardholder, Establishment, Transaction, User } from '../../src/models/index.js';
 import { hashSecret } from '../../src/services/passwords.js';
 import { signSessionToken } from '../../src/services/tokens.js';
 import { toBusinessDateOnly } from '../../src/utils/week.js';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** The first bytes of a JPEG: enough for the server to accept it as a photo. */
+export const PHOTO = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
+
 /**
  * Starts an in-memory MongoDB (never Atlas) and the API on a free local port.
- * `call(method, path, { token, body, headers })` returns `{ status, headers, body }`.
+ * - `call(method, path, { token, body, headers })` sends JSON (or a FormData body).
+ * - `save(token, sale, { photo })` sends `POST /transactions` like the cashier
+ *   app: the values and the receipt photo in one request.
+ * Both return `{ status, headers, body }`.
  */
 export async function startApi() {
   const mongod = await MongoMemoryServer.create();
@@ -35,14 +41,15 @@ export async function startApi() {
   const base = `http://127.0.0.1:${server.address().port}/v1`;
 
   async function call(method, path, { token, body, headers = {} } = {}) {
+    const json = body !== undefined && !(body instanceof FormData);
     const res = await fetch(base + path, {
       method,
       headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(json ? { 'content-type': 'application/json' } : {}),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
         ...headers,
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: json ? JSON.stringify(body) : body,
     });
     const text = await res.text();
     let parsed = null;
@@ -56,6 +63,13 @@ export async function startApi() {
     return { status: res.status, headers: res.headers, body: parsed };
   }
 
+  function save(token, sale, { photo = PHOTO } = {}) {
+    const form = new FormData();
+    form.append('data', JSON.stringify(sale));
+    if (photo) form.append('image', new Blob([photo], { type: 'image/jpeg' }), 'receipt.jpg');
+    return call('POST', '/transactions', { token, body: form });
+  }
+
   async function stop() {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
@@ -63,7 +77,7 @@ export async function startApi() {
     await mongod.stop();
   }
 
-  return { uri, call, stop };
+  return { uri, base, call, save, stop };
 }
 
 // ---------------------------------------------------------------------------
@@ -76,21 +90,17 @@ const next = () => {
   return counter;
 };
 
-/** Store with one active cashier, "Test Cashier". */
 export async function createStore(overrides = {}) {
   const n = next();
-  const store = await Establishment.create({
+  return Establishment.create({
     name: `Test Store ${n}`,
     branch: 'Main',
     branchCode: `TEST-${n}`,
     businessType: 'pharmacy',
     username: `store${n}`,
     passwordHash: 'not-a-real-hash',
-    pinHash: 'not-a-real-hash',
     ...overrides,
   });
-  await Cashier.create({ establishmentId: store._id, name: 'Test Cashier' });
-  return store;
 }
 
 /** Card with a new test ID number. Birthdate 1950-01-01. */
@@ -133,15 +143,11 @@ export const tokenWith = (payload) => signSessionToken(payload).token;
 
 let referenceSeq = 0;
 
-/** Transaction written straight to the database at a chosen time (`ALY-99-…`). */
-export async function insertTransaction({
-  cardholder,
-  store,
-  createdAt = new Date(),
-  discountType = 'twenty',
-  totalCentavos = 10_000,
-  discountCentavos = 1_786,
-}) {
+/**
+ * Transaction written straight to the database at a chosen time (`ALY-99-…`).
+ * Mixed receipts and receipts with `reviewReasons` need review.
+ */
+export async function insertTransaction({ cardholder, store, createdAt = new Date(), ...values }) {
   referenceSeq += 1;
   const tx = new Transaction({
     reference: `ALY-99-${String(referenceSeq).padStart(7, '0')}`,
@@ -149,10 +155,10 @@ export async function insertTransaction({
     establishmentId: store._id,
     cashierName: 'Test Cashier',
     cardType: cardholder.cardType,
-    totalCentavos,
-    discountCentavos,
-    discountType,
-    receiptStatus: discountType === 'mixed' ? 'needsReview' : 'ok',
+    discountType: 'twenty',
+    totalCentavos: 10_000,
+    discountCentavos: 1_786,
+    ...values,
     createdAt,
     updatedAt: createdAt,
   });
@@ -160,7 +166,7 @@ export async function insertTransaction({
   return tx;
 }
 
-/** Body for `POST /transactions` (a 20% sale by "Test Cashier"). */
+/** Values for `save` (a 20% sale by "Test Cashier"). */
 export const saleBody = (cardholder, overrides = {}) => ({
   idNumber: cardholder.idNumber,
   cashierName: 'Test Cashier',

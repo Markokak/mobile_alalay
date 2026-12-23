@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,15 +9,13 @@ import '../../../../core/widgets/key_value_row.dart';
 import '../../../../core/widgets/outlined_app_button.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../../l10n/l10n.dart';
-import '../../domain/discount_transaction.dart';
 
-/// The receipt photo of a record: the copy kept on this phone when there
-/// is one, otherwise the photo from the API (`receiptImageUrl`), loaded
-/// with the session token.
+/// The receipt photo of a record from the API (`receiptImageUrl`), loaded
+/// with the session token. No copy is kept on this phone.
 class ReceiptPhoto extends ConsumerStatefulWidget {
   const ReceiptPhoto({super.key, required this.path, this.loadedBuilder});
 
-  /// A file path on this phone or the API path of the photo.
+  /// API path of the photo.
   final String path;
 
   /// Wraps the photo once it is on screen (to open it zoomed). The loading
@@ -27,24 +23,18 @@ class ReceiptPhoto extends ConsumerStatefulWidget {
   /// button of its own.
   final Widget Function(Widget photo)? loadedBuilder;
 
-  /// True for a photo the API serves; false for a file kept on this phone.
-  static bool isRemote(String path) =>
-      DiscountTransaction.isServerImagePath(path);
-
   @override
   ConsumerState<ReceiptPhoto> createState() => _ReceiptPhotoState();
 }
 
 class _ReceiptPhotoState extends ConsumerState<ReceiptPhoto> {
-  Future<String?>? _token;
+  late Future<String?> _token;
   int _attempt = 0;
-
-  bool get _remote => ReceiptPhoto.isRemote(widget.path);
 
   @override
   void initState() {
     super.initState();
-    if (_remote) _token = ref.read(localStorageProvider).readSessionToken();
+    _token = ref.read(localStorageProvider).readSessionToken();
   }
 
   /// Loading until the first frame is decoded, then the photo.
@@ -68,22 +58,7 @@ class _ReceiptPhotoState extends ConsumerState<ReceiptPhoto> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final path = widget.path;
-    if (!_remote) {
-      final file = File(path);
-      if (!file.existsSync()) {
-        return _Notice(text: l10n.receiptPhotoMissing);
-      }
-      return Image.file(
-        file,
-        fit: BoxFit.contain,
-        semanticLabel: l10n.previewPhotoSemantics,
-        frameBuilder: _photoOrLoading,
-        errorBuilder: (_, _, _) => _Notice(text: l10n.receiptPhotoError),
-      );
-    }
-
-    final url = ref.read(apiClientProvider).resolve(path);
+    final url = ref.read(apiClientProvider).resolve(widget.path);
     return FutureBuilder<String?>(
       future: _token,
       builder: (context, snapshot) {
@@ -131,10 +106,10 @@ class _Loading extends StatelessWidget {
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice({required this.text, this.action});
+  const _Notice({required this.text, required this.action});
 
   final String text;
-  final Widget? action;
+  final Widget action;
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +133,8 @@ class _Notice extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTextStyles.body.copyWith(color: palette.text),
           ),
-          if (action != null) ...[const SizedBox(height: 16), action!],
+          const SizedBox(height: 16),
+          action,
         ],
       ),
     );

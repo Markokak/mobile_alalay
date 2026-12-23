@@ -47,6 +47,55 @@ void main() {
       expect(find.textContaining('Contact OSCA'), findsOneWidget);
       expect(find.textContaining('ending'), findsNothing);
     });
+
+    testWidgets('a purchase without amounts is not shown as ₱0.00', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      backend.routes['/beneficiary/transactions'] = (_) =>
+          pageJson([unconfirmedJson(), transactionJson()]);
+      backend.routes['/beneficiary/savings-summary'] = (_) =>
+          savingsSummaryJson(withoutAmountCount: 1);
+      await pumpApp(tester, backend: backend, size: const Size(360, 2400));
+
+      expect(find.text('₱300.10'), findsOneWidget);
+      expect(find.text('from 2 purchases'), findsOneWidget);
+      expect(
+        find.text('1 purchase under review is not in this total.'),
+        findsOneWidget,
+      );
+      expect(find.text('Discount not yet confirmed'), findsOneWidget);
+      expect(find.text('Saved ₱250.10'), findsOneWidget);
+      expect(find.textContaining('₱0.00'), findsNothing);
+    });
+
+    testWidgets('only purchases under review: not "No purchases yet"', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      backend.routes['/beneficiary/transactions'] = (_) =>
+          pageJson([unconfirmedJson()]);
+      backend.routes['/beneficiary/savings-summary'] = (_) =>
+          emptySummaryJson(withoutAmountCount: 1);
+      final c = await pumpApp(
+        tester,
+        backend: backend,
+        size: const Size(360, 2400),
+      );
+      expect(
+        find.text('1 purchase under review is not in this total.'),
+        findsOneWidget,
+      );
+      expect(find.text('No purchases yet'), findsNothing);
+
+      routerOf(c).go('/history');
+      await settle(tester);
+      expect(
+        find.text('1 purchase under review is not in this total.'),
+        findsOneWidget,
+      );
+      expect(find.text('No purchases'), findsNothing);
+    });
   });
 
   group('My Card', () {
@@ -118,9 +167,7 @@ void main() {
       );
       expect(last.queryParameters['businessType'], 'pharmacy');
       expect(
-        find.text(
-          'This total counts all your purchases, not the other filters.',
-        ),
+        find.text('The filters do not change this total.'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -149,6 +196,48 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'nothing like it');
       await settle(tester, frames: 8);
       expect(find.text('No purchases match'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a receipt under review shows no amounts and adds nothing', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      backend.routes['/beneficiary/transactions'] = (_) =>
+          pageJson([unconfirmedJson(), transactionJson()]);
+      backend.routes['/beneficiary/savings-summary'] = (_) =>
+          savingsSummaryJson(withoutAmountCount: 1);
+      final c = await pumpApp(
+        tester,
+        backend: backend,
+        size: const Size(360, 2400),
+      );
+      routerOf(c).go('/history');
+      await settle(tester);
+
+      expect(
+        find.text('Showing 2 transactions · ₱250.10 saved'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('1 purchase under review is not in this total.'),
+        findsOneWidget,
+      );
+      expect(find.text('Not yet confirmed'), findsOneWidget);
+
+      await tapOn(tester, find.textContaining('View Details'));
+      expect(find.text('Under review'), findsWidgets);
+      expect(find.textContaining('will read the amounts'), findsOneWidget);
+      // Purchase amount, discount, discount type and items.
+      expect(find.text('Not yet confirmed'), findsNWidgets(4));
+      expect(find.text('Discount received'), findsOneWidget);
+      expect(find.textContaining('₱'), findsNothing);
+      expect(find.text('No item types recorded'), findsNothing);
+
+      await tapOn(tester, find.text('View Receipt'));
+      expect(find.text('This is not an official receipt.'), findsOneWidget);
+      expect(find.text('Not yet confirmed'), findsNWidgets(3));
+      expect(find.textContaining('₱'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

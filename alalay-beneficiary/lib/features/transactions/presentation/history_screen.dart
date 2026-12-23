@@ -333,11 +333,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     if (!search.isActive || !notAllLoaded || capped) {
       final count = search.isActive ? visible.length : state.total;
       var text = l10n.historyShowing(count);
-      if (!notAllLoaded && visible.isNotEmpty) {
-        final saved = visible.fold<int>(
-          0,
-          (sum, t) => sum + t.discountCentavos,
-        );
+      // Purchases whose discount is not confirmed yet add nothing.
+      final discounts = visible.map((t) => t.discountCentavos).nonNulls;
+      if (!notAllLoaded && discounts.isNotEmpty) {
+        final saved = discounts.reduce((a, b) => a + b);
         text = '$text · ${l10n.historySavedTotal(Money.format(saved))}';
       }
       status = Padding(
@@ -541,13 +540,20 @@ class _TotalCard extends ConsumerWidget {
     } else {
       final total = value.totalFor(filter.discountType);
       final amount = Money.format(total.discountCentavos);
-      final count = l10n.historyTotalCount(total.transactionCount);
       final note = historyTotalNote(l10n, filter, search);
+      // A purchase without a known type is in none of the per-type lists.
+      final leftOut = filter.discountType == null
+          ? value.withoutAmountCount
+          : 0;
+      // Not "No purchases" while the only purchases are under review.
+      final count = total.transactionCount == 0 && leftOut > 0
+          ? null
+          : l10n.historyTotalCount(total.transactionCount);
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Semantics(
-            label: '${l10n.historyTotalTitle}: $amount, $count',
+            label: ['${l10n.historyTotalTitle}: $amount', ?count].join(', '),
             excludeSemantics: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,16 +571,20 @@ class _TotalCard extends ConsumerWidget {
                     color: palette.primary,
                   ),
                 ),
-                Text(
-                  count,
-                  style: AppTextStyles.body.copyWith(
-                    color: palette.textSecondary,
+                if (count != null)
+                  Text(
+                    count,
+                    style: AppTextStyles.body.copyWith(
+                      color: palette.textSecondary,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
-          if (note != null) ...[
+          for (final text in [
+            if (leftOut > 0) l10n.totalLeftOut(leftOut),
+            ?note,
+          ]) ...[
             const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -590,7 +600,7 @@ class _TotalCard extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    note,
+                    text,
                     style: AppTextStyles.body.copyWith(color: palette.text),
                   ),
                 ),

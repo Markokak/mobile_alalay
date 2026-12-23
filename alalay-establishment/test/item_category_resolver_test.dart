@@ -81,11 +81,5 @@ void main() {
       expect(r.categories, [ItemCategory.bnpc]);
       expect(r.suggested, isFalse);
     });
-
-    test('an unreadable photo still gets the store suggestion', () {
-      final r = resolver.resolve(store('grocery'), const []);
-      expect(r.categories, [ItemCategory.bnpc]);
-      expect(r.suggested, isTrue);
-    });
   });
 }

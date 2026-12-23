@@ -6,8 +6,9 @@ import { businessWeekRange } from '../utils/week.js';
 
 /**
  * BNPC (5%) discount used by a cardholder in the current business week.
- * Only `five` transactions count; `mixed` receipts are already needsReview
- * and are checked by a reviewer. No carry-over between weeks.
+ * Only `five` transactions count. A receipt that needs review counts once
+ * staff have confirmed it (`receiptStatus: 'ok'`). `mixed` receipts do not
+ * count: their 5% part is not stored. No carry-over between weeks.
  */
 export async function weeklyBnpcUsage(cardholderId, now = new Date()) {
   const { weekStart, weekEnd } = businessWeekRange(now);
@@ -16,6 +17,7 @@ export async function weeklyBnpcUsage(cardholderId, now = new Date()) {
       $match: {
         cardholderId: new mongoose.Types.ObjectId(String(cardholderId)),
         discountType: 'five',
+        receiptStatus: 'ok',
         createdAt: { $gte: weekStart, $lt: weekEnd },
       },
     },
@@ -38,9 +40,4 @@ export async function weeklyBnpcUsage(cardholderId, now = new Date()) {
     remainingCentavos: Math.max(0, capCentavos - usedCentavos),
     transactionCount: row?.transactionCount ?? 0,
   };
-}
-
-/** True when adding `newCentavos` goes past the weekly cap. */
-export function exceedsWeeklyCap(usedCentavos, newCentavos) {
-  return newCentavos > 0 && usedCentavos + newCentavos > rules.bnpcWeeklyCapDiscountCentavos;
 }

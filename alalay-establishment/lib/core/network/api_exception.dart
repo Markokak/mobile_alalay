@@ -8,7 +8,6 @@ enum ApiErrorType {
   notFound,
   conflict,
   validation,
-  locked,
   rateLimited,
   server,
   cancelled,
@@ -30,14 +29,14 @@ class ApiException implements Exception {
   final String? message;
 
   /// Machine-readable code from the server body
-  /// `{ "error": { "code", "message", "details" } }`, e.g. `PIN_INVALID`.
+  /// `{ "error": { "code", "message", "details" } }`, e.g. `CARD_EXPIRED`.
   final String? code;
   final Map<String, dynamic>? details;
   final int? statusCode;
   final Object? data;
 
   /// 401 codes that mean the session token is missing, expired or invalid.
-  /// Other 401s (wrong PIN, wrong password) must not end the session.
+  /// Other 401s (a wrong password) must not end the session.
   static const sessionEndedCodes = {
     'AUTH_REQUIRED',
     'TOKEN_EXPIRED',
@@ -89,7 +88,6 @@ class ApiException implements Exception {
       403 => ApiErrorType.forbidden,
       404 => ApiErrorType.notFound,
       409 => ApiErrorType.conflict,
-      423 => ApiErrorType.locked,
       429 => ApiErrorType.rateLimited,
       final int s when s >= 500 => ApiErrorType.server,
       _ => ApiErrorType.unknown,

@@ -668,6 +668,12 @@ abstract class AppLocalizations {
   /// **'Saved {amount}'**
   String homeSaved(String amount);
 
+  /// No description provided for @homeDiscountNotConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount not yet confirmed'**
+  String get homeDiscountNotConfirmed;
+
   /// No description provided for @homeViewTransactionSemantics.
   ///
   /// In en, this message translates to:
@@ -1148,6 +1154,18 @@ abstract class AppLocalizations {
   /// **'Under review'**
   String get receiptUnderReview;
 
+  /// In place of an amount, a discount type or items that staff still have to read from the receipt photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet confirmed'**
+  String get notConfirmed;
+
+  /// No description provided for @totalLeftOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} purchase under review is not in this total.} other{{count} purchases under review are not in this total.}}'**
+  String totalLeftOut(int count);
+
   /// No description provided for @sourceLgu.
   ///
   /// In en, this message translates to:
@@ -1211,7 +1229,7 @@ abstract class AppLocalizations {
   /// No description provided for @historyTotalNoteAll.
   ///
   /// In en, this message translates to:
-  /// **'This total counts all your purchases, not the other filters.'**
+  /// **'The filters do not change this total.'**
   String get historyTotalNoteAll;
 
   /// No description provided for @historyTotalNoteType.
@@ -1519,6 +1537,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'OSCA or PDAO staff will check this receipt. Your discount stays recorded.'**
   String get detailsUnderReviewBody;
+
+  /// No description provided for @detailsUnderReviewNoAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'OSCA or PDAO staff will read the amounts from the photo of the receipt. Until then they are not in your totals.'**
+  String get detailsUnderReviewNoAmount;
 
   /// No description provided for @detailsBackToHistory.
   ///

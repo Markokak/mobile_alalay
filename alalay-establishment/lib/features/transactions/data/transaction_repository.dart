@@ -1,9 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
@@ -16,12 +17,21 @@ import '../domain/discount_transaction.dart';
 import '../domain/new_transaction.dart';
 import 'pending_save_store.dart';
 
+/// Reads a receipt photo from this phone. Null when the file is gone.
+typedef PhotoReader = Future<Uint8List?> Function(String path);
+
 class TransactionRepository {
-  TransactionRepository(this._api, this._storage, this._pendingSaves);
+  TransactionRepository(
+    this._api,
+    this._storage,
+    this._pendingSaves,
+    this._readPhoto,
+  );
 
   final ApiClient _api;
   final LocalStorageService _storage;
   final PendingSaveStore _pendingSaves;
+  final PhotoReader _readPhoto;
 
   /// Largest page the server allows for `GET /transactions`.
   static const _pageLimit = 200;
@@ -31,36 +41,42 @@ class TransactionRepository {
 
   String _cacheKey(String estId) => 'transactions.cache.$estId';
   String _cachedAtKey(String estId) => 'transactions.cachedAt.$estId';
-  String _pendingImagesKey(String estId) => 'transactions.pendingImages.$estId';
 
-  /// Records a transaction with `POST /transactions`, then uploads the
-  /// receipt photo with `PUT /transactions/:reference/receipt-image`.
+  /// Records a transaction with `POST /transactions`: the values and the
+  /// receipt photo in one request, so no record is ever without its photo.
   ///
   /// Needs a connection: nothing is sent in the background. The save is
   /// kept on the phone (without the ID number) until the server answers.
   /// When no answer comes, the cashier taps Save again, or checks the card
   /// again and finishes the kept save; the same
   /// [NewTransaction.clientRequestId] keeps the receipt from being recorded
-  /// twice. A failed photo upload does not undo the save; the photo is kept
-  /// on the device and retried on the next refresh.
-  Future<SavedTransaction> create(NewTransaction draft) async {
+  /// twice.
+  Future<DiscountTransaction> create(NewTransaction draft) async {
     // Before sending, so it is kept even when the app is closed meanwhile.
     await _guarded(() => _pendingSaves.keep(draft));
-    DiscountTransaction saved;
-    final BnpcWeek? bnpcWeek;
+    final DiscountTransaction saved;
     try {
+      final path = draft.receiptImagePath;
+      final photo = path == null ? null : await _readPhoto(path);
       final data = await _api.post<Map<String, dynamic>>(
         '/transactions',
-        body: draft.toRequestJson(),
+        body: FormData.fromMap({
+          'data': jsonEncode(draft.toRequestJson()),
+          // Without its photo the server only looks for a record it already
+          // has for this save; it never makes a new one.
+          if (photo != null)
+            'image': MultipartFile.fromBytes(
+              photo,
+              filename: 'receipt.jpg',
+              contentType: DioMediaType('image', 'jpeg'),
+            ),
+        }),
       );
       saved = _sanitize(
         DiscountTransaction.fromJson(
           data['transaction'] as Map<String, dynamic>,
         ),
       );
-      bnpcWeek = data['bnpcWeek'] is Map<String, dynamic>
-          ? BnpcWeek.fromJson(data['bnpcWeek'] as Map<String, dynamic>)
-          : null;
     } on Object catch (e) {
       await _guarded(
         () => e is ApiException && _refusedCodes.contains(e.code)
@@ -69,36 +85,9 @@ class TransactionRepository {
       );
       rethrow;
     }
-
-    // True only when the photo is kept on the phone for a later upload.
-    var photoQueued = false;
-    final imagePath = AppConfig.storeReceiptImage
-        ? draft.receiptImagePath
-        : null;
-    if (imagePath != null && File(imagePath).existsSync()) {
-      final local = await _keepLocalCopy(imagePath, saved.reference);
-      final uploadFrom = local ?? imagePath;
-      try {
-        await _uploadImage(saved.reference, uploadFrom);
-      } on ApiException catch (e) {
-        if (local != null && e.code != 'IMAGES_DISABLED') {
-          await _setPendingImage(draft.establishmentId, saved.reference, local);
-          photoQueued = true;
-        }
-      } on FileSystemException {
-        // The photo could not be read. The record is already saved, so the
-        // save still succeeds; the photo is reported as not uploaded.
-      }
-      if (local != null) saved = saved.copyWith(receiptImagePath: local);
-    }
-
     await _upsertCache(draft.establishmentId, saved);
     await _guarded(() => _forget(draft));
-    return SavedTransaction(
-      saved,
-      bnpcWeek: bnpcWeek,
-      photoPending: photoQueued,
-    );
+    return saved;
   }
 
   Future<void> _forget(NewTransaction draft) =>
@@ -111,8 +100,8 @@ class TransactionRepository {
   static const _refusedCodes = {
     'CARD_EXPIRED',
     'CARD_NOT_VALID',
-    'UNKNOWN_CASHIER',
     'DUPLICATE_RECEIPT',
+    'IMAGE_REQUIRED',
   };
 
   /// Trouble with the kept copy (keystore, storage space) must never stop a
@@ -122,63 +111,6 @@ class TransactionRepository {
       await action();
     } on Exception {
       // Tapping Save again still sends the same clientRequestId.
-    }
-  }
-
-  Future<void> _uploadImage(String reference, String path) async {
-    final isPng = path.toLowerCase().endsWith('.png');
-    final form = FormData.fromMap({
-      'image': await MultipartFile.fromFile(
-        path,
-        filename: '$reference.${isPng ? 'png' : 'jpg'}',
-        contentType: DioMediaType('image', isPng ? 'png' : 'jpeg'),
-      ),
-    });
-    await _api.putMultipart<Map<String, dynamic>>(
-      '/transactions/${Uri.encodeComponent(reference)}/receipt-image',
-      form,
-    );
-  }
-
-  Map<String, String> _pendingImages(String estId) {
-    final json = _storage.getJson(_pendingImagesKey(estId));
-    if (json is! Map) return {};
-    return {
-      for (final e in json.entries)
-        if (e.value is String) e.key.toString(): e.value as String,
-    };
-  }
-
-  Future<void> _setPendingImage(String estId, String reference, String? path) {
-    final pending = _pendingImages(estId);
-    if (path == null) {
-      pending.remove(reference);
-    } else {
-      pending[reference] = path;
-    }
-    return pending.isEmpty
-        ? _storage.remove(_pendingImagesKey(estId))
-        : _storage.setJson(_pendingImagesKey(estId), pending);
-  }
-
-  /// Retries photo uploads that failed at save time. Stops at the first
-  /// connection problem.
-  Future<void> _retryPendingImages(String estId) async {
-    for (final entry in _pendingImages(estId).entries) {
-      if (!File(entry.value).existsSync()) {
-        await _setPendingImage(estId, entry.key, null);
-        continue;
-      }
-      try {
-        await _uploadImage(entry.key, entry.value);
-        await _setPendingImage(estId, entry.key, null);
-      } on ApiException catch (e) {
-        if (e.isConnectivity) return;
-        // Rejected for good (not found, images disabled, bad file).
-        if (e.type != ApiErrorType.server) {
-          await _setPendingImage(estId, entry.key, null);
-        }
-      }
     }
   }
 
@@ -195,7 +127,6 @@ class TransactionRepository {
       today.day - AppConfig.historyWindowDays,
     );
     try {
-      await _retryPendingImages(estId);
       final items = <DiscountTransaction>[];
       for (var page = 1; page <= _maxPages; page++) {
         final data = await _api.get<Map<String, dynamic>>(
@@ -216,14 +147,13 @@ class TransactionRepository {
         final total = (data['total'] as num?)?.toInt() ?? 0;
         if (batch.length < _pageLimit || page * _pageLimit >= total) break;
       }
-      final merged = _mergeLocalImages(estId, items)
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      await _writeCache(estId, merged);
+      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      await _writeCache(estId, items);
       await _storage.setString(
         _cachedAtKey(estId),
         DateTime.now().toUtc().toIso8601String(),
       );
-      return TransactionPage(merged, fromCache: false);
+      return TransactionPage(items, fromCache: false);
     } on ApiException catch (e) {
       return _savedPage(estId, e);
     } on TypeError {
@@ -259,14 +189,8 @@ class TransactionRepository {
         ),
       );
       if (tx.establishmentId != estId) return null;
-      final local = readCache(estId)
-          .where((t) => t.reference == reference)
-          .firstOrNull;
-      final withImage = _isLocalFile(local?.receiptImagePath)
-          ? tx.copyWith(receiptImagePath: local!.receiptImagePath)
-          : tx;
-      await _upsertCache(estId, withImage);
-      return withImage;
+      await _upsertCache(estId, tx);
+      return tx;
     } on ApiException catch (e) {
       final saved = readCache(estId)
           .where((t) => t.reference == reference)
@@ -315,85 +239,12 @@ class TransactionRepository {
     return _writeCache(estId, items);
   }
 
-  /// Server records carry no local photo path; keep the one saved here.
-  List<DiscountTransaction> _mergeLocalImages(
-    String estId,
-    List<DiscountTransaction> remote,
-  ) {
-    final local = {
-      for (final t in readCache(estId))
-        if (_isLocalFile(t.receiptImagePath)) t.reference: t.receiptImagePath!,
-    };
-    return [
-      for (final t in remote)
-        local.containsKey(t.reference)
-            ? t.copyWith(receiptImagePath: local[t.reference])
-            : t,
-    ];
-  }
-
   /// Guarantees no unmasked ID reaches the cache or the screen, whatever
   /// the server sends.
   DiscountTransaction _sanitize(DiscountTransaction t) {
     if (t.cardholderId.contains('*')) return t;
-    return t.copyWith(cardholderId: IdMasker.mask(t.cardholderId));
+    return t.withCardholderId(IdMasker.mask(t.cardholderId));
   }
-
-  /// A photo kept on this phone, not one the server serves.
-  static bool _isLocalFile(String? path) =>
-      path != null &&
-      path.isNotEmpty &&
-      !DiscountTransaction.isServerImagePath(path);
-
-  Future<String?> _keepLocalCopy(String sourcePath, String reference) async {
-    try {
-      final dir = await getApplicationDocumentsDirectory();
-      final receipts = Directory('${dir.path}/receipts');
-      if (!receipts.existsSync()) await receipts.create(recursive: true);
-      final safeRef = reference.replaceAll(RegExp(r'[^A-Za-z0-9-]'), '_');
-      final copy = await File(sourcePath).copy('${receipts.path}/$safeRef.jpg');
-      return copy.path;
-    } on Exception {
-      // No storage folder or no space: upload from the camera file instead.
-      return null;
-    }
-  }
-}
-
-/// Result of a save: the stored record plus the cardholder's BNPC week as
-/// computed by the server after this transaction.
-class SavedTransaction {
-  const SavedTransaction(
-    this.transaction, {
-    this.bnpcWeek,
-    this.photoPending = false,
-  });
-
-  final DiscountTransaction transaction;
-  final BnpcWeek? bnpcWeek;
-
-  /// True when the photo could not be uploaded yet; it is kept on the device
-  /// and retried on the next history refresh.
-  final bool photoPending;
-}
-
-/// `bnpcWeek` from the server, in centavos.
-class BnpcWeek {
-  const BnpcWeek({
-    required this.usedCentavos,
-    required this.capCentavos,
-    required this.remainingCentavos,
-  });
-
-  final int usedCentavos;
-  final int capCentavos;
-  final int remainingCentavos;
-
-  factory BnpcWeek.fromJson(Map<String, dynamic> json) => BnpcWeek(
-    usedCentavos: (json['usedCentavos'] as num?)?.toInt() ?? 0,
-    capCentavos: (json['capCentavos'] as num?)?.toInt() ?? 0,
-    remainingCentavos: (json['remainingCentavos'] as num?)?.toInt() ?? 0,
-  );
 }
 
 class TransactionPage {
@@ -413,11 +264,24 @@ class TransactionPage {
   final DateTime? savedAt;
 }
 
+/// Overridable in tests.
+final photoReaderProvider = Provider<PhotoReader>(
+  (ref) => (path) async {
+    final file = File(path);
+    try {
+      return await file.exists() ? await file.readAsBytes() : null;
+    } on FileSystemException {
+      return null;
+    }
+  },
+);
+
 final transactionRepositoryProvider = Provider<TransactionRepository>(
   (ref) => TransactionRepository(
     ref.watch(apiClientProvider),
     ref.watch(localStorageProvider),
     ref.watch(pendingSaveStoreProvider),
+    ref.watch(photoReaderProvider),
   ),
 );
 

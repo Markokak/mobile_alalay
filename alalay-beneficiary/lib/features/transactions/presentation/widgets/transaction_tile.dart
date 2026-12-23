@@ -34,13 +34,14 @@ class TransactionCard extends StatelessWidget {
     final store = tx.establishment;
     final storeName = storeNameOf(context, tx);
     final date = ManilaTime.date(tx.createdAt);
+    final discount = l10n.amount(tx.discountCentavos);
 
     return Semantics(
       button: true,
       label:
           '${l10n.historyViewDetailsSemantics(storeName, date)}. '
-          '${l10n.historyDiscountReceived}: ${Money.format(tx.discountCentavos)}'
-          '${tx.receiptStatus == ReceiptStatus.needsReview ? '. ${l10n.receiptUnderReview}' : ''}',
+          '${l10n.historyDiscountReceived}: $discount'
+          '${tx.underReview ? '. ${l10n.receiptUnderReview}' : ''}',
       excludeSemantics: true,
       child: Material(
         color: palette.card,
@@ -74,7 +75,7 @@ class TransactionCard extends StatelessWidget {
                     color: palette.textSecondary,
                   ),
                 ),
-                if (tx.receiptStatus == ReceiptStatus.needsReview) ...[
+                if (tx.underReview) ...[
                   const SizedBox(height: 8),
                   ReceiptStatusBadge(status: tx.receiptStatus),
                 ],
@@ -92,11 +93,15 @@ class TransactionCard extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     Text(
-                      Money.format(tx.discountCentavos),
-                      style: AppTextStyles.amount.copyWith(
-                        fontSize: 22,
-                        color: palette.success,
-                      ),
+                      discount,
+                      style: tx.discountCentavos == null
+                          ? AppTextStyles.bodyStrong.copyWith(
+                              color: palette.text,
+                            )
+                          : AppTextStyles.amount.copyWith(
+                              fontSize: 22,
+                              color: palette.success,
+                            ),
                     ),
                     _LinkLabel(text: l10n.historyViewDetails),
                   ],
@@ -110,7 +115,8 @@ class TransactionCard extends StatelessWidget {
   }
 }
 
-/// A recent purchase on Home: store, date and the amount saved.
+/// A recent purchase on Home: store, date and the amount saved (or that the
+/// discount is not confirmed yet).
 class RecentTransactionTile extends StatelessWidget {
   const RecentTransactionTile({
     super.key,
@@ -127,7 +133,10 @@ class RecentTransactionTile extends StatelessWidget {
     final palette = context.palette;
     final storeName = storeNameOf(context, tx);
     final date = ManilaTime.date(tx.createdAt);
-    final saved = l10n.homeSaved(Money.format(tx.discountCentavos));
+    final discount = tx.discountCentavos;
+    final saved = discount == null
+        ? l10n.homeDiscountNotConfirmed
+        : l10n.homeSaved(Money.format(discount));
 
     return Semantics(
       button: true,
@@ -165,11 +174,13 @@ class RecentTransactionTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     saved,
-                    style: AppTextStyles.bodyStrong.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: palette.success,
-                    ),
+                    style: discount == null
+                        ? AppTextStyles.bodyStrong.copyWith(color: palette.text)
+                        : AppTextStyles.bodyStrong.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: palette.success,
+                          ),
                   ),
                 ],
               ),

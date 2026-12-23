@@ -1,4 +1,3 @@
-import 'package:capstone_alalay/features/receipt/data/item_category_resolver.dart';
 import 'package:capstone_alalay/features/receipt/data/receipt_ocr_service.dart';
 import 'package:capstone_alalay/features/receipt/domain/ocr_result.dart';
 
@@ -11,11 +10,18 @@ const pharmacyReceipt = OcrSuccess(
   OcrResult(
     purchaseCentavos: 47000,
     discountCentavos: 8393,
-    categories: [ItemCategory.medicine],
-    has5: false,
     has20: true,
-    confidence: 0.9,
-    twentyPercentLineCount: 1,
+    categories: [ItemCategory.medicine],
+  ),
+);
+
+/// The same receipt with the total misread.
+const misreadReceipt = OcrSuccess(
+  OcrResult(
+    purchaseCentavos: 97000,
+    discountCentavos: 8393,
+    has20: true,
+    categories: [ItemCategory.medicine],
   ),
 );
 
@@ -24,21 +30,19 @@ const mixedReceipt = OcrSuccess(
   OcrResult(
     purchaseCentavos: 200000,
     discountCentavos: 30000,
-    categories: [ItemCategory.medicine, ItemCategory.bnpc],
     has5: true,
     has20: true,
-    confidence: 0.9,
-    fivePercentDiscountCentavos: 2500,
-    twentyPercentLineCount: 1,
+    categories: [ItemCategory.medicine, ItemCategory.bnpc],
   ),
 );
 
-/// An unclear photo; the categories are the store type's suggestion.
-OcrUnclear unclear(UnclearReason reason) => OcrUnclear(
-  reason,
-  categories: const CategoryResolution([
-    ItemCategory.medicine,
-  ], suggested: true),
+/// A photo that is too dark: nothing could be read.
+const darkReceipt = OcrUnclear(UnclearReason.tooDark);
+
+/// Only the total could be read.
+const totalOnlyReceipt = OcrUnclear(
+  UnclearReason.valuesMissing,
+  read: OcrResult(purchaseCentavos: 47000),
 );
 
 String photoUrl(String reference) =>
@@ -66,6 +70,7 @@ List<Map<String, dynamic>> sampleHistory() => [
     discountType: 'mixed',
     itemCategories: ['medicine', 'bnpc'],
     receiptStatus: 'needsReview',
+    reviewReasons: ['mixed'],
     receiptImageUrl: photoUrl('ALY-26-0000012'),
   ),
   // 23:30 on 21 Dec in Manila: yesterday.
@@ -74,7 +79,7 @@ List<Map<String, dynamic>> sampleHistory() => [
     createdAt: '2026-12-21T15:30:00.000Z',
     receiptImageUrl: photoUrl('ALY-26-0000013'),
   ),
-  // 18 Dec, saved without a photo.
+  // 18 Dec, saved without a photo (before a photo was required).
   transactionJson(
     reference: 'ALY-26-0000014',
     createdAt: '2026-12-18T03:00:00.000Z',

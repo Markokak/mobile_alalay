@@ -66,50 +66,75 @@ void main() {
       );
     });
 
-    testWidgets('expired: "Expired on", "Verify another card", no continue', (
+    for (final (id, masked, reason) in [
+      (
+        unknownId,
+        'SC-****-****-*013',
+        'This ID number is not registered in ALALAY.',
+      ),
+      (inactiveId, 'SC-****-****-*012', 'This card is inactive.'),
+      (revokedId, 'SC-****-****-*014', 'This card was revoked.'),
+      (expiredId, 'SC-****-****-*011', 'This card expired on 31 Jan 2026.'),
+    ]) {
+      testWidgets('one "Not valid" screen: $reason', (tester) async {
+        final container = await pumpApp(tester);
+        await verifyTyped(tester, container, id);
+
+        expect(locationOf(container), '/verify/result');
+        expect(find.text('Not valid'), findsOneWidget);
+        expect(find.text(reason), findsOneWidget);
+        // Said in words and with an icon, not by color alone.
+        expect(find.byIcon(Icons.close), findsOneWidget);
+        expect(find.text('Number checked'), findsOneWidget);
+        expect(find.text(masked), findsOneWidget);
+        expect(allText(tester), isNot(contains(id)));
+        expect(find.text('Cardholder'), findsNothing);
+        // No way to continue to the receipt.
+        expect(find.textContaining('Continue'), findsNothing);
+        routerOf(container).go('/verify/receipt');
+        await settle(tester);
+        expect(locationOf(container), '/verify');
+
+        // The page is still open on the tab used last.
+        expect(find.byType(TextFormField), findsOneWidget);
+      });
+    }
+
+    testWidgets('"Verify another card" goes back to the tab used last', (
       tester,
     ) async {
-      final container = await pumpApp(tester);
-      await verifyTyped(tester, container, expiredId);
-
-      expect(find.text('Expired card'), findsOneWidget);
-      expect(find.text('Expired on'), findsOneWidget);
-      expect(find.text('31 Jan 2026'), findsOneWidget);
-      expect(find.text('SC-****-****-*011'), findsOneWidget);
-      expect(allText(tester), isNot(contains(expiredId)));
-      expect(find.text('Continue to transaction'), findsNothing);
-      expect(find.textContaining('Failed'), findsNothing);
-      // The API returned no cardholder details, so none are shown.
-      expect(find.text('Cardholder'), findsNothing);
-
+      final scanner = FakeScanner();
+      final container = await pumpApp(tester, scanner: scanner);
+      await openVerify(tester, container);
+      scanner.emit(inactiveId);
+      await settle(tester);
+      expect(find.text('Not valid'), findsOneWidget);
       await tapOn(tester, find.text('Verify another card'));
       expect(locationOf(container), '/verify');
-      expect(find.text('Scan ID'), findsOneWidget);
-    });
+      expect(find.byType(TextFormField), findsNothing);
 
-    testWidgets('inactive and not found look the same and cannot continue', (
-      tester,
-    ) async {
-      final container = await pumpApp(tester);
-
-      await verifyTyped(tester, container, inactiveId);
-      expect(find.text('Inactive card'), findsOneWidget);
-      expect(find.text('SC-****-****-*012'), findsOneWidget);
-      expect(find.text('Continue to transaction'), findsNothing);
-      expect(find.text('Verify another card'), findsOneWidget);
-      // Status is said in words and an icon, not by color alone.
-      expect(find.byIcon(Icons.remove), findsOneWidget);
-
-      await tapOn(tester, find.text('Verify another card'));
       await verifyTyped(tester, container, unknownId);
-      expect(find.text('Card not found'), findsOneWidget);
-      expect(find.text('Continue to transaction'), findsNothing);
-      expect(find.text('Scan again'), findsOneWidget);
-      expect(find.text('Enter ID'), findsOneWidget);
-      expect(allText(tester), isNot(contains(unknownId)));
+      await tapOn(tester, find.text('Verify another card'));
+      expect(locationOf(container), '/verify');
+      expect(find.byType(TextFormField), findsOneWidget);
+      // The number of the last card is not kept.
+      expect(fieldText(tester, 0), isEmpty);
     });
 
-    testWidgets('scanner: an unreadable QR, then the QR from the app', (
+    testWidgets('a valid card shows only what confirms it: no barangay, no '
+        'weekly use', (tester) async {
+      final container = await pumpApp(tester);
+      await verifyTyped(tester, container, validScId);
+      final text = allText(tester);
+      expect(text, contains('SAMPLE Rosa Dela Cruz'));
+      expect(text, contains('Senior Citizen'));
+      expect(text, contains('31 Dec 2030'));
+      expect(text, isNot(contains('Sample Barangay')));
+      expect(text.toLowerCase(), isNot(contains('barangay')));
+      expect(text, isNot(contains('125.00')));
+    });
+
+    testWidgets('scanner: an unreadable QR, then the QR on a printed card', (
       tester,
     ) async {
       final backend = FakeBackend();
@@ -134,7 +159,7 @@ void main() {
       await tapOn(tester, find.text('Scan again'));
       expect(locationOf(container), '/verify');
 
-      // The Beneficiary App's QR holds the ID number as plain text.
+      // The QR code on the card holds the ID number as plain text.
       scanner.emit(validPwdId);
       await settle(tester);
       expect(

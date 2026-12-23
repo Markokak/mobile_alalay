@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../core/network/api_exception.dart';
+import '../core/utils/money.dart';
 import '../features/auth/domain/auth_session.dart';
 import '../features/receipt/domain/ocr_result.dart';
 import '../features/transactions/domain/discount_transaction.dart';
@@ -59,22 +60,29 @@ extension AppLabels on AppLocalizations {
     ItemCategory.general => categoryGeneral,
   };
 
-  /// Item categories joined for a detail row, or "Not set".
+  /// Item categories joined for a detail row.
   String categories(List<ItemCategory> categories) =>
-      categories.isEmpty ? notSet : categories.map(category).join(', ');
+      categories.map(category).join(', ');
 
-  /// Title of a server flag. Flags are information; they never block.
-  String flagTitle(String flag) => switch (flag) {
-    TransactionFlags.overBnpcWeeklyCap => flagOverBnpcCap,
-    TransactionFlags.unusualFrequency => flagUnusualFrequency,
-    _ => flagOther,
+  /// A peso amount, or [missing] when it is not known. Never ₱0.00 for an
+  /// amount that was not read.
+  String amountOr(int? centavos, String missing) =>
+      centavos == null ? missing : Money.format(centavos);
+
+  /// The same for a discount, with a minus sign.
+  String discountOr(int? centavos, String missing) =>
+      centavos == null ? missing : '− ${Money.format(centavos)}';
+
+  /// Why a receipt needs review, one sentence for each reason.
+  String reviewReason(ReviewReason reason) => switch (reason) {
+    ReviewReason.mixed => reviewMixed,
+    ReviewReason.unclear => reviewUnclear,
+    ReviewReason.wrongValues => reviewWrongValues,
   };
 
-  String flagBody(String flag) => switch (flag) {
-    TransactionFlags.overBnpcWeeklyCap => flagOverBnpcCapBody,
-    TransactionFlags.unusualFrequency => flagUnusualFrequencyBody,
-    _ => flagOtherBody,
-  };
+  /// The reasons of a saved record, and what happens next.
+  String reviewMessage(DiscountTransaction tx) =>
+      [...tx.reviewReasons.map(reviewReason), reviewNext].join(' ');
 
   /// Text safe to show for a failed request. Server messages are English and
   /// are not shown; the error type picks the words.
@@ -87,7 +95,6 @@ extension AppLabels on AppLocalizations {
         error.endsSession ? errorSessionEnded : errorInvalid,
       ApiErrorType.forbidden => errorNotAllowed,
       ApiErrorType.notFound => errorNotFound,
-      ApiErrorType.locked => errorLocked,
       ApiErrorType.rateLimited => errorRateLimited,
       ApiErrorType.conflict || ApiErrorType.validation => errorInvalid,
       ApiErrorType.server => errorServer,

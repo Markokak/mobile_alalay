@@ -1,25 +1,29 @@
 import { pipeline } from 'node:stream/promises';
 
 import { Router } from 'express';
-import multer from 'multer';
 import { z } from 'zod';
 
 import { env } from '../config/env.js';
 import { requireAuth } from '../middleware/auth.js';
+import { receiptUpload } from '../middleware/receiptUpload.js';
 import { validate } from '../middleware/validate.js';
 import {
   Cardholder,
-  Cashier,
   DISCOUNT_TYPES,
   REFERENCE_PATTERN,
+  REVIEW_REASONS,
   Transaction,
-  cashierNameKey,
 } from '../models/index.js';
-import { exceedsWeeklyCap, weeklyBnpcUsage } from '../services/bnpcUsage.js';
+import { weeklyBnpcUsage } from '../services/bnpcUsage.js';
 import { cardState } from '../services/cardValidity.js';
-import { detectImageType, openReceiptImage, saveReceiptImage } from '../services/receiptImages.js';
+import {
+  deleteReceiptImage,
+  detectImageType,
+  openReceiptImage,
+  receiptImagePath,
+  saveReceiptImage,
+} from '../services/receiptImages.js';
 import { nextReference } from '../services/reference.js';
-import { isUnusualFrequency } from '../services/unusualFrequency.js';
 import { establishmentTransactionView } from '../services/views.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { HttpError, badRequest, conflict, notFound, unprocessable } from '../utils/httpError.js';
@@ -29,26 +33,52 @@ import { createdAtRange, dateBound, pagination } from './query.js';
 const router = Router();
 
 const CARDHOLDER_FIELDS = 'idNumber displayName';
-const centavos = z.number().int('Use whole centavos.').nonnegative();
+// null = the app could not read it from the photo. Never sent as 0 or a guess.
+const centavos = z
+  .number()
+  .int('Use whole centavos.')
+  .positive('Must be more than 0. Send null for an amount that could not be read.')
+  .nullable()
+  .default(null);
 
 const createBody = z
   .object({
     idNumber: z.string().trim().min(1).max(40),
+    // Typed by the cashier on duty.
     cashierName: z.string().trim().min(1).max(60),
     totalCentavos: centavos,
     discountCentavos: centavos,
-    discountType: z.enum(DISCOUNT_TYPES),
+    discountType: z.enum(DISCOUNT_TYPES).nullable().default(null),
     itemCategories: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
-    cashierCorrected: z.boolean().default(false),
-    receiptStatus: z.enum(['ok', 'needsReview']).optional(),
+    // Why staff must review the receipt. None = the cashier found it right.
+    reviewReasons: z.array(z.enum(REVIEW_REASONS)).max(REVIEW_REASONS.length).default([]),
     receiptNumber: z.string().trim().min(1).max(64).optional(),
-    // Optional until the cashier app sends it: one new UUID per save,
-    // repeated unchanged on retries of that save.
+    // One new UUID per save, repeated unchanged on retries of that save.
     clientRequestId: z.uuid().optional(),
   })
-  .refine((b) => b.discountCentavos <= b.totalCentavos, {
-    message: 'discountCentavos cannot be more than totalCentavos.',
-    path: ['discountCentavos'],
+  .superRefine((b, ctx) => {
+    if (b.reviewReasons.length === 0 && b.discountType !== 'mixed') {
+      for (const field of ['totalCentavos', 'discountCentavos', 'discountType']) {
+        if (b[field] === null) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `${field} can be empty only when the receipt needs review.`,
+            path: [field],
+          });
+        }
+      }
+    }
+    if (
+      b.totalCentavos !== null &&
+      b.discountCentavos !== null &&
+      b.discountCentavos > b.totalCentavos
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'discountCentavos cannot be more than totalCentavos.',
+        path: ['discountCentavos'],
+      });
+    }
   });
 
 const listQuery = z.object({
@@ -81,93 +111,89 @@ async function sendAlreadySaved(res, tx) {
   res.status(200).json({ transaction: establishmentTransactionView(tx), bnpcWeek });
 }
 
-router.post('/', establishmentOnly, validate({ body: createBody }), async (req, res) => {
-  const body = req.valid.body;
-  const establishmentId = req.auth.establishmentId;
-  const clientRequestId = body.clientRequestId?.toLowerCase();
+router.post(
+  '/',
+  establishmentOnly,
+  receiptUpload,
+  validate({ body: createBody }),
+  async (req, res) => {
+    const body = req.valid.body;
+    const establishmentId = req.auth.establishmentId;
+    const clientRequestId = body.clientRequestId?.toLowerCase();
 
-  // Checked first: if the first try was saved, a retry gets that transaction
-  // back even when the card or the cashier list changed in between.
-  if (clientRequestId) {
-    const saved = await Transaction.findOne({ establishmentId, clientRequestId });
-    if (saved) return sendAlreadySaved(res, saved);
-  }
-
-  // Re-check the card: only valid cards produce transactions.
-  const idNumber = normalizeIdNumber(body.idNumber);
-  const cardholder = isValidIdNumber(idNumber) ? await Cardholder.findOne({ idNumber }) : null;
-  const state = cardState(cardholder);
-  if (state === 'expired') {
-    throw unprocessable('CARD_EXPIRED', 'The card has expired. Nothing was saved.');
-  }
-  if (state !== 'valid') {
-    throw unprocessable('CARD_NOT_VALID', 'The card is not valid. Nothing was saved.');
-  }
-
-  const cashier = await Cashier.findOne({
-    establishmentId,
-    nameKey: cashierNameKey(body.cashierName),
-    active: true,
-  });
-  if (!cashier) {
-    throw unprocessable('UNKNOWN_CASHIER', 'This cashier is not on the store cashier list.');
-  }
-
-  // The client can raise needsReview but never lower it.
-  const receiptStatus =
-    body.discountType === 'mixed' || body.receiptStatus === 'needsReview' ? 'needsReview' : 'ok';
-
-  let receiptNumber;
-  if (env.enableDuplicateReceiptCheck && body.receiptNumber) {
-    receiptNumber = body.receiptNumber.toUpperCase();
-    if (await Transaction.exists({ establishmentId, receiptNumber })) {
-      throw conflict('DUPLICATE_RECEIPT', 'This receipt number was already recorded at this store.');
-    }
-  }
-
-  // Flags are for the Web Portal reviewers. They never block saving.
-  const flags = [];
-  if (body.discountType === 'five') {
-    const before = await weeklyBnpcUsage(cardholder._id);
-    if (exceedsWeeklyCap(before.usedCentavos, body.discountCentavos)) {
-      flags.push('overBnpcWeeklyCap');
-    }
-  }
-  if (await isUnusualFrequency(cardholder._id)) flags.push('unusualFrequency');
-
-  let tx;
-  try {
-    tx = await Transaction.create({
-      reference: await nextReference(),
-      cardholderId: cardholder._id,
-      establishmentId,
-      cashierName: cashier.name,
-      cardType: cardholder.cardType,
-      totalCentavos: body.totalCentavos,
-      discountCentavos: body.discountCentavos,
-      discountType: body.discountType,
-      itemCategories: body.itemCategories,
-      receiptStatus,
-      cashierCorrected: body.cashierCorrected,
-      flags,
-      ...(receiptNumber ? { receiptNumber } : {}),
-      ...(clientRequestId ? { clientRequestId } : {}),
-    });
-  } catch (err) {
-    // Two copies of the same save arrived together: the unique index let one in.
-    if (clientRequestId && isClientRequestClash(err)) {
+    // Checked first: if the first try was saved, a retry gets that transaction
+    // back even when the card changed in between or the photo is gone.
+    if (clientRequestId) {
       const saved = await Transaction.findOne({ establishmentId, clientRequestId });
       if (saved) return sendAlreadySaved(res, saved);
     }
-    throw err;
-  }
 
-  tx.cardholderId = cardholder; // for the view
-  res.status(201).json({
-    transaction: establishmentTransactionView(tx),
-    bnpcWeek: await weeklyBnpcUsage(cardholder._id),
-  });
-});
+    // FR-24: no transaction without its receipt photo.
+    if (!req.file) {
+      throw badRequest('IMAGE_REQUIRED', 'The receipt photo is missing. Nothing was saved.');
+    }
+    const contentType = detectImageType(req.file.buffer);
+    if (!contentType) {
+      throw new HttpError(415, 'UNSUPPORTED_IMAGE', 'The photo must be a JPEG or PNG image.');
+    }
+
+    // Re-check the card: only valid cards produce transactions.
+    const idNumber = normalizeIdNumber(body.idNumber);
+    const cardholder = isValidIdNumber(idNumber) ? await Cardholder.findOne({ idNumber }) : null;
+    const state = cardState(cardholder);
+    if (state === 'expired') {
+      throw unprocessable('CARD_EXPIRED', 'The card has expired. Nothing was saved.');
+    }
+    if (state !== 'valid') {
+      throw unprocessable('CARD_NOT_VALID', 'The card is not valid. Nothing was saved.');
+    }
+
+    let receiptNumber;
+    if (env.enableDuplicateReceiptCheck && body.receiptNumber) {
+      receiptNumber = body.receiptNumber.toUpperCase();
+      if (await Transaction.exists({ establishmentId, receiptNumber })) {
+        throw conflict('DUPLICATE_RECEIPT', 'This receipt number was already recorded at this store.');
+      }
+    }
+
+    // The photo goes in first, so a saved transaction always has one.
+    const reference = await nextReference();
+    const imageId = await saveReceiptImage(reference, req.file.buffer, contentType);
+    let tx;
+    try {
+      // The model sets receiptStatus from the discount type and the reasons.
+      tx = await Transaction.create({
+        reference,
+        cardholderId: cardholder._id,
+        establishmentId,
+        cashierName: body.cashierName,
+        cardType: cardholder.cardType,
+        totalCentavos: body.totalCentavos,
+        discountCentavos: body.discountCentavos,
+        discountType: body.discountType,
+        itemCategories: body.itemCategories,
+        reviewReasons: [...new Set(body.reviewReasons)],
+        receiptImageUrl: receiptImagePath(reference),
+        ...(receiptNumber ? { receiptNumber } : {}),
+        ...(clientRequestId ? { clientRequestId } : {}),
+      });
+    } catch (err) {
+      await deleteReceiptImage(imageId).catch(() => {});
+      // Two copies of the same save arrived together: the unique index let one in.
+      if (clientRequestId && isClientRequestClash(err)) {
+        const saved = await Transaction.findOne({ establishmentId, clientRequestId });
+        if (saved) return sendAlreadySaved(res, saved);
+      }
+      throw err;
+    }
+
+    tx.cardholderId = cardholder; // for the view
+    res.status(201).json({
+      transaction: establishmentTransactionView(tx),
+      bnpcWeek: await weeklyBnpcUsage(cardholder._id),
+    });
+  },
+);
 
 // ---------------------------------------------------------------------------
 // History
@@ -216,44 +242,6 @@ router.get(
 // ---------------------------------------------------------------------------
 // Receipt image (GridFS)
 // ---------------------------------------------------------------------------
-
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: env.receiptImageMaxBytes, files: 1, fields: 0 },
-  fileFilter: (_req, file, cb) => {
-    if (['image/jpeg', 'image/png'].includes(file.mimetype)) cb(null, true);
-    else cb(new HttpError(415, 'UNSUPPORTED_IMAGE', 'Upload a JPEG or PNG image.'));
-  },
-});
-
-function imagesEnabled(_req, _res, next) {
-  if (!env.storeReceiptImages) {
-    throw conflict('IMAGES_DISABLED', 'Receipt images are not stored on this server.');
-  }
-  next();
-}
-
-router.put(
-  '/:reference/receipt-image',
-  establishmentOnly,
-  imagesEnabled,
-  validate({ params: referenceParams }),
-  upload.single('image'),
-  async (req, res) => {
-    if (!req.file) throw badRequest('IMAGE_REQUIRED', 'Attach the photo in the "image" field.');
-    const contentType = detectImageType(req.file.buffer);
-    if (!contentType) throw new HttpError(415, 'UNSUPPORTED_IMAGE', 'Upload a JPEG or PNG image.');
-
-    const { reference } = req.valid.params;
-    const tx = await Transaction.findOne({ reference, establishmentId: req.auth.establishmentId });
-    if (!tx) throw notFound('TRANSACTION_NOT_FOUND', 'Transaction not found.');
-
-    await saveReceiptImage(reference, req.file.buffer, contentType);
-    const receiptImageUrl = `${env.apiBasePath}/transactions/${reference}/receipt-image`;
-    await Transaction.updateOne({ _id: tx._id }, { $set: { receiptImageUrl } });
-    res.json({ receiptImageUrl });
-  },
-);
 
 router.get(
   '/:reference/receipt-image',

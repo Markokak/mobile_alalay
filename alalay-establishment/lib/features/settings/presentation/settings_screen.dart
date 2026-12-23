@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/config/app_config.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_scaffold.dart';
@@ -14,20 +14,18 @@ import '../../../core/widgets/initials_avatar.dart';
 import '../../../core/widgets/key_value_row.dart';
 import '../../../core/widgets/menu_row.dart';
 import '../../../core/widgets/outlined_app_button.dart';
-import '../../../core/widgets/pin_dialog.dart';
 import '../../../l10n/l10n.dart';
 import '../../auth/data/auth_repository.dart';
-import '../../cashier/data/cashier_list_repository.dart';
+import '../../cashier/data/current_cashier.dart';
 import '../../verify/presentation/verification_flow.dart';
 import '../data/settings_repository.dart';
 import '../domain/app_settings.dart';
 import 'logout_dialog.dart';
 
 /// Settings (designs 18 and 19): the cashier account (cashier on duty and
-/// the store username), Change cashier, the cashier list (store PIN first),
-/// establishment details, display language and Log out. The design's
-/// cashier ID, lane, shift, "Cashier since", address and TIN are left out:
-/// the API has none of them.
+/// the store username), Change cashier, establishment details, display
+/// language and Log out. The design's cashier ID, lane, shift, "Cashier
+/// since", address and TIN are left out: the API has none of them.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -36,12 +34,6 @@ class SettingsScreen extends ConsumerWidget {
     ref.read(verificationFlowProvider.notifier).reset(mode: VerifyMode.scan);
     await ref.read(authSessionProvider.notifier).logout();
     // The router opens sign-in once the session is cleared.
-  }
-
-  Future<void> _openCashierList(BuildContext context) async {
-    if (await showPinDialog(context) && context.mounted) {
-      await context.push('/settings/cashiers');
-    }
   }
 
   @override
@@ -53,7 +45,7 @@ class SettingsScreen extends ConsumerWidget {
     final language = ref.watch(settingsProvider.select((s) => s.language));
     final est = session?.establishment;
     String orNotSet(String? v) => (v == null || v.isEmpty) ? l10n.notSet : v;
-    final cashierName = cashier?.name ?? l10n.notSet;
+    final cashierName = cashier ?? l10n.notSet;
 
     return AppScaffold(
       body: Column(
@@ -106,13 +98,7 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Icons.swap_horiz,
                 title: l10n.changeCashier,
                 subtitle: l10n.settingsChangeCashierBody,
-                onTap: () => unawaited(context.push('/select-cashier')),
-              ),
-              MenuRow(
-                icon: Icons.groups_outlined,
-                title: l10n.cashierListTitle,
-                subtitle: l10n.settingsCashierListBody,
-                onTap: () => unawaited(_openCashierList(context)),
+                onTap: () => unawaited(context.push(cashierRoute)),
               ),
             ],
           ),
@@ -169,9 +155,7 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 for (final text in [
                   l10n.settingsPrivacyMasked,
-                  AppConfig.storeReceiptImage
-                      ? l10n.settingsPrivacyPhotoKept
-                      : l10n.settingsPrivacyPhotoDeleted,
+                  l10n.settingsPrivacyPhotoKept,
                   l10n.settingsPrivacyOnDevice,
                 ]) ...[
                   Text(

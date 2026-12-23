@@ -4,17 +4,13 @@
  *
  *   npm run seed
  */
+import { readFile } from 'node:fs/promises';
+
 import { env } from '../src/config/env.js';
 import { connectDb, disconnectDb } from '../src/db/connect.js';
-import {
-  Announcement,
-  Cardholder,
-  Cashier,
-  Establishment,
-  Transaction,
-  cashierNameKey,
-} from '../src/models/index.js';
+import { Announcement, Cardholder, Establishment, Transaction } from '../src/models/index.js';
 import { hashSecret } from '../src/services/passwords.js';
+import { receiptImagePath, saveReceiptImage } from '../src/services/receiptImages.js';
 import { nextReference } from '../src/services/reference.js';
 import { parseDateOnly, toBusinessDateOnly } from '../src/utils/week.js';
 
@@ -33,6 +29,7 @@ const CARDHOLDERS = [
   ['SC-DEMO-6630-4417', 'SAMPLE Teresita Garcia', 'Tandang Sora', '1947-05-18', 'active', null],
   ['SC-DEMO-7740-2268', 'SAMPLE Felipe Santiago', 'Novaliches Proper', '1956-04-04', 'active', YEAR],
   ['SC-DEMO-8850-1029', 'SAMPLE Corazon Lim', 'Holy Spirit', '1949-10-21', 'active', -30],
+  ['SC-DEMO-9960-5512', 'SAMPLE Amelia Flores', 'Commonwealth', '1952-08-15', 'revoked', YEAR],
   ['PWD-DEMO-1201-3344', 'SAMPLE Miguel Torres', 'Batasan Hills', '1990-09-09', 'active', 3 * YEAR],
   ['PWD-DEMO-2210-5566', 'SAMPLE Angela Mendoza', 'Bagong Silangan', '1985-02-14', 'active', null],
   ['PWD-DEMO-3320-7788', 'SAMPLE Ramon Aquino', 'Commonwealth', '1978-12-01', 'inactive', null],
@@ -55,9 +52,7 @@ const ESTABLISHMENT = {
   username: 'botika.demo',
 };
 
-const CASHIERS = ['Marisol Santos', 'Juan Reyes', 'Ana Cruz'];
-
-// [daysAgo, cardholder idNumber, cashier, total, discount, discountType, categories]
+// [daysAgo, cardholder idNumber, cashier, total, discount, discountType, categories, reviewReasons]
 const TRANSACTIONS = [
   [0, 'SC-DEMO-0187-2041', 'Marisol Santos', 47000, 8393, 'twenty', ['medicine']],
   [0, 'PWD-DEMO-1201-3344', 'Juan Reyes', 128000, 22857, 'twenty', ['medicine']],
@@ -65,6 +60,10 @@ const TRANSACTIONS = [
   [1, 'SC-DEMO-5521-0093', 'Marisol Santos', 35000, 6250, 'twenty', ['medicine']],
   [2, 'PWD-DEMO-2210-5566', 'Juan Reyes', 89000, 15893, 'twenty', ['medicine']],
   [2, 'SC-DEMO-0187-2041', 'Ana Cruz', 100000, 5000, 'five', ['bnpc']],
+  // Needs review: nothing could be read from the photo.
+  [2, 'SC-DEMO-7740-2268', 'Juan Reyes', null, null, null, [], ['unclear']],
+  // Needs review: the cashier reported that a value was read wrong.
+  [3, 'PWD-DEMO-1201-3344', 'Ana Cruz', 96000, 1714, 'twenty', ['medicine'], ['wrongValues']],
   [3, 'SC-DEMO-6630-4417', 'Marisol Santos', 200000, 22500, 'mixed', ['medicine', 'bnpc']],
   [3, 'PWD-DEMO-4430-9900', 'Juan Reyes', 56000, 10000, 'twenty', ['medicine']],
   [4, 'SC-DEMO-7740-2268', 'Ana Cruz', 72000, 12857, 'twenty', ['medicine']],
@@ -132,27 +131,12 @@ async function seedEstablishment() {
   if (env.seedEstablishmentPassword.length < 8) {
     throw new Error('Set SEED_ESTABLISHMENT_PASSWORD (at least 8 characters) in .env first.');
   }
-  if (!/^\d{4,6}$/.test(env.seedEstablishmentPin)) {
-    throw new Error('SEED_ESTABLISHMENT_PIN must be 4 to 6 digits.');
-  }
   const est = await Establishment.create({
     ...ESTABLISHMENT,
     passwordHash: await hashSecret(env.seedEstablishmentPassword),
-    pinHash: await hashSecret(env.seedEstablishmentPin),
   });
   count.created += 1;
   return est;
-}
-
-async function seedCashiers(est) {
-  for (const name of CASHIERS) {
-    if (await Cashier.exists({ establishmentId: est._id, nameKey: cashierNameKey(name), active: true })) {
-      count.skipped += 1;
-      continue;
-    }
-    await Cashier.create({ establishmentId: est._id, name });
-    count.created += 1;
-  }
 }
 
 async function seedTransactions(est) {
@@ -161,13 +145,17 @@ async function seedTransactions(est) {
     return;
   }
   const now = Date.now();
-  const DAY = 24 * 60 * 60 * 1000;
-  for (const [i, [daysAgo, idNumber, cashierName, total, discount, type, categories]] of TRANSACTIONS.entries()) {
+  // Every transaction has a receipt photo: here one picture marked SAMPLE.
+  const photo = await readFile(new URL('./sample-receipt.png', import.meta.url));
+  for (const [i, row] of TRANSACTIONS.entries()) {
+    const [daysAgo, idNumber, cashierName, total, discount, type, categories, reviewReasons] = row;
     const cardholder = await Cardholder.findOne({ idNumber });
     // Spread through the day, always in the past.
-    const createdAt = new Date(now - daysAgo * DAY - (i % 4) * 47 * 60 * 1000 - 5 * 60 * 1000);
+    const createdAt = new Date(now - daysAgo * DAY_MS - (i % 4) * 47 * 60 * 1000 - 5 * 60 * 1000);
+    const reference = await nextReference(createdAt);
+    await saveReceiptImage(reference, photo, 'image/png');
     const tx = new Transaction({
-      reference: await nextReference(createdAt),
+      reference,
       cardholderId: cardholder._id,
       establishmentId: est._id,
       cashierName,
@@ -176,7 +164,8 @@ async function seedTransactions(est) {
       discountCentavos: discount,
       discountType: type,
       itemCategories: categories,
-      receiptStatus: type === 'mixed' ? 'needsReview' : 'ok',
+      reviewReasons: reviewReasons ?? [], // the model sets receiptStatus
+      receiptImageUrl: receiptImagePath(reference),
       createdAt,
       updatedAt: createdAt,
     });
@@ -201,7 +190,6 @@ async function main() {
   await connectDb();
   await seedCardholders();
   const est = await seedEstablishment();
-  await seedCashiers(est);
   await seedTransactions(est);
   await seedAnnouncements();
   console.log(`Seed done: ${count.created} created, ${count.skipped} already present.`);

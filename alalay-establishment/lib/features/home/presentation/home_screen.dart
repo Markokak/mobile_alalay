@@ -20,7 +20,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../../l10n/l10n.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_session.dart';
-import '../../cashier/data/cashier_list_repository.dart';
+import '../../cashier/data/current_cashier.dart';
 import '../../transactions/data/transaction_repository.dart';
 import '../../transactions/domain/discount_transaction.dart';
 import '../../transactions/presentation/widgets/transaction_tiles.dart';
@@ -29,7 +29,8 @@ import 'widgets/discount_trend_chart.dart';
 /// Home (design 02): the cashier on duty and the store, today's count and
 /// today's total discount, a large Verify card button, today's transactions
 /// and the 7-day chart. "Today" is the Manila day, whatever the phone's time
-/// zone. The total has no "20%" beside it: it can include 5% discounts.
+/// zone. The total has no "20%" beside it: it can include 5% discounts. It
+/// leaves out receipts whose discount is not known yet, and says how many.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -48,10 +49,7 @@ class HomeScreen extends ConsumerWidget {
       for (final t in page?.items ?? const <DiscountTransaction>[])
         if (ManilaTime.isSameDay(t.createdAt, now)) t,
     ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    final todayDiscount = today.fold<int>(
-      0,
-      (sum, t) => sum + t.discountCentavos,
-    );
+    final todayTotal = DiscountTotal(today);
 
     Future<void> refresh() => ref.read(transactionsProvider.notifier).refresh();
 
@@ -95,7 +93,7 @@ class HomeScreen extends ConsumerWidget {
           ),
           children: [
             _DutyCard(
-              cashierName: cashier?.name,
+              cashierName: cashier,
               establishment: session?.establishment,
             ),
             const SizedBox(height: 20),
@@ -111,8 +109,13 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: 16),
             _StatCard(
               label: l10n.homeTodayDiscount,
-              value: loading || failed ? '—' : Money.format(todayDiscount),
+              value: loading || failed
+                  ? '—'
+                  : Money.format(todayTotal.centavos),
               caption: l10n.homeToday,
+              note: todayTotal.withoutAmount == 0
+                  ? null
+                  : l10n.totalLeftOut(todayTotal.withoutAmount),
               emphasize: true,
             ),
             const SizedBox(height: 20),
@@ -231,12 +234,16 @@ class _StatCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.caption,
+    this.note,
     this.emphasize = false,
   });
 
   final String label;
   final String value;
   final String caption;
+
+  /// Small line under the value (receipts left out of the total).
+  final String? note;
 
   /// The value in the primary color (the discount total).
   final bool emphasize;
@@ -246,7 +253,7 @@ class _StatCard extends StatelessWidget {
     final palette = context.palette;
     return Semantics(
       container: true,
-      label: '$label: $value. $caption',
+      label: ['$label: $value. $caption', ?note].join('. '),
       excludeSemantics: true,
       child: Container(
         width: double.infinity,
@@ -288,6 +295,15 @@ class _StatCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (note != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                note!,
+                style: AppTextStyles.body.copyWith(
+                  color: palette.textSecondary,
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -22,9 +22,9 @@ import '../data/receipt_ocr_service.dart';
 import 'widgets/receipt_widgets.dart';
 
 /// Step 2 (design 13): the photo just taken, with Retake, and "Read
-/// receipt", which reads the values on this phone. An unclear photo gets
-/// one retake; when the retake is also unclear, the cashier types the values
-/// instead and the record is saved for review with the photo attached.
+/// receipt", which reads the values on this phone. When the photo is not
+/// clear, the receipt is rescanned; when it is still not clear after that,
+/// the cashier can continue with the photo and save it for review.
 class ReceiptPreviewScreen extends ConsumerStatefulWidget {
   const ReceiptPreviewScreen({super.key});
 
@@ -63,8 +63,8 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
         case OcrSuccess(:final result):
           flow.setRead(result);
           unawaited(context.push(VerifyRoutes.check));
-        case OcrUnclear(:final reason, :final categories):
-          flow.markUnclear(reason, categories);
+        case OcrUnclear(:final reason, :final read):
+          flow.markUnclear(reason, read);
           scrollIntoView(_messageKey);
       }
     } finally {
@@ -90,13 +90,6 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
       scrollIntoView(_messageKey);
     } finally {
       if (mounted) setState(() => _retaking = false);
-    }
-  }
-
-  void _typeValues() {
-    ref.read(verificationFlowProvider.notifier).startTyping();
-    if (ref.read(verificationFlowProvider).typingValues) {
-      unawaited(context.push(VerifyRoutes.check));
     }
   }
 
@@ -130,8 +123,8 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
     if (valid == null || path == null) return const SizedBox.shrink();
     _shownPath = path;
 
-    final unclear = flow.lastUnclear;
-    final typeInstead = unclear != null && flow.photoAttemptsUsed;
+    final unclear = flow.unclear;
+    final canContinue = unclear != null && flow.rescanned;
 
     // The main step stays in view above the bottom bar; the other choice
     // sits under the photo.
@@ -150,20 +143,22 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
         icon: Icons.photo_camera_outlined,
         onPressed: _busy ? null : _retake,
       );
-    } else if (typeInstead) {
+    } else if (canContinue) {
       mainButton = PrimaryButton(
-        label: l10n.typeValues,
-        icon: Icons.keyboard_outlined,
-        onPressed: _busy ? null : _typeValues,
+        label: l10n.unclearContinue,
+        icon: Icons.arrow_forward,
+        onPressed: _busy
+            ? null
+            : () => unawaited(context.push(VerifyRoutes.check)),
       );
       otherButton = OutlinedAppButton(
-        label: l10n.retakePhoto,
+        label: l10n.rescanReceipt,
         icon: Icons.photo_camera_outlined,
         onPressed: _busy ? null : _retake,
       );
     } else {
       mainButton = PrimaryButton(
-        label: l10n.retakePhoto,
+        label: l10n.rescanReceipt,
         icon: Icons.photo_camera_outlined,
         loading: _retaking,
         onPressed: _reading ? null : _retake,
@@ -205,12 +200,12 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
                   StatusBanner(
                     tone: BannerTone.warning,
                     icon: Icons.blur_on,
-                    title: typeInstead
+                    title: canContinue
                         ? l10n.unclearAgainTitle
                         : l10n.unclearTitle,
                     message:
                         '${_advice(l10n, unclear)} '
-                        '${typeInstead ? l10n.unclearTypeBody : l10n.unclearRetakeBody}',
+                        '${canContinue ? l10n.unclearAgainBody : l10n.unclearRetakeBody}',
                     liveRegion: true,
                   ),
                   const SizedBox(height: 16),

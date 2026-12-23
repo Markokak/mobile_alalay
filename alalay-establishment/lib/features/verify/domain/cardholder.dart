@@ -39,25 +39,22 @@ enum CardStatus {
   String toJson() => name;
 }
 
-/// Registry record returned by `GET /cards/verify/:idNumber` for a valid
-/// card. Holds the barangay only, never the full address.
+/// What the cashier needs to confirm a valid card, from
+/// `GET /cards/verify/:idNumber`. The rest of the answer (barangay, weekly
+/// BNPC use) is not kept.
 class Cardholder {
   const Cardholder({
     required this.idNumber,
     required this.cardType,
-    required this.barangay,
     required this.status,
     this.displayName,
     this.expiryDate,
-    this.currentWeekBnpcDiscountCentavos = 0,
-    this.bnpcWeeklyCapCentavos,
   });
 
   /// Raw ID number. Kept in memory only for the verification and save
   /// requests; never persisted or shown unmasked.
   final String idNumber;
   final CardType cardType;
-  final String barangay;
   final CardStatus status;
   final String? displayName;
 
@@ -65,21 +62,11 @@ class Cardholder {
   /// card has no expiry.
   final DateTime? expiryDate;
 
-  /// BNPC discount already used by this cardholder in the current week.
-  final int currentWeekBnpcDiscountCentavos;
-
-  /// The weekly BNPC cap the server applies, when it sent one.
-  final int? bnpcWeeklyCapCentavos;
-
   factory Cardholder.fromJson(Map<String, dynamic> json) => Cardholder(
     idNumber: json['idNumber'] as String,
     cardType: CardType.fromJson(json['cardType']),
-    barangay: (json['barangay'] as String?) ?? '',
     status: CardStatus.fromJson(json['status']),
     displayName: json['displayName'] as String?,
     expiryDate: ManilaTime.parseDateOnly(json['expiryDate']),
-    currentWeekBnpcDiscountCentavos:
-        (json['currentWeekBnpcDiscountCentavos'] as num?)?.toInt() ?? 0,
-    bnpcWeeklyCapCentavos: (json['bnpcWeeklyCapCentavos'] as num?)?.toInt(),
   );
 }

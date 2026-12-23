@@ -103,6 +103,7 @@
   "homeLatestDiscounts": "Mga pinakabagong discount",
   "homeNoDiscounts": "Wala pang discount. Lalabas ang mga ito dito kapag ipinakita mo ang iyong card sa isang kalahok na tindahan.",
   "homeSaved": "Natipid: {amount}",
+  "homeDiscountNotConfirmed": "Hindi pa kumpirmado ang discount",
   "homeViewTransactionSemantics": "Tingnan ang pagbili sa {store} noong {date}",
   "homeSeeAllTransactions": "Tingnan lahat ng transaksiyon",
   "homeAnnouncements": "Mga anunsiyo",
@@ -193,6 +194,8 @@
 
   "receiptRecorded": "Naitala",
   "receiptUnderReview": "Sinusuri",
+  "notConfirmed": "Hindi pa kumpirmado",
+  "totalLeftOut": "{count, plural, =1{Hindi pa kasama sa kabuuang ito ang {count} pagbiling sinusuri.} other{Hindi pa kasama sa kabuuang ito ang {count} pagbiling sinusuri.}}",
 
   "sourceLgu": "Quezon City LGU",
   "sourceOsca": "OSCA",
@@ -206,7 +209,7 @@
   "historyTotalCount": "{count, plural, =0{Walang pagbili} =1{{count} pagbili} other{{count} pagbili}}",
   "historyTotalNoteDates": "Ang kabuuang ito ay para lamang sa mga petsang pinili mo, hindi sa ibang filter.",
   "historyTotalNoteDatesAndType": "Ang kabuuang ito ay para lamang sa mga petsa at uri ng discount na pinili mo, hindi sa ibang filter.",
-  "historyTotalNoteAll": "Ang kabuuang ito ay para sa lahat ng iyong binili, hindi sa ibang filter.",
+  "historyTotalNoteAll": "Hindi nababago ng mga filter ang kabuuang ito.",
   "historyTotalNoteType": "Ang kabuuang ito ay para lamang sa uri ng discount na pinili mo, hindi sa ibang filter.",
   "historyClearDates": "Alisin ang petsa",
   "historyClearStore": "Alisin ang tindahan",
@@ -259,6 +262,7 @@
   "detailsHelp": "May mali ba? Makipag-ugnayan sa {office} at ibigay ang reference number.",
   "detailsUnderReviewTitle": "Sinusuri",
   "detailsUnderReviewBody": "Susuriin ng kawani ng OSCA o PDAO ang resibong ito. Mananatiling nakatala ang iyong discount.",
+  "detailsUnderReviewNoAmount": "Babasahin ng kawani ng OSCA o PDAO ang mga halaga mula sa larawan ng resibo. Hanggang doon, hindi muna kasama ang mga ito sa iyong kabuuan.",
   "detailsBackToHistory": "Bumalik sa Kasaysayan",
   "detailsBackToHome": "Bumalik sa Home",
   "detailsMissing": "Buksan ang pagbiling ito mula sa iyong kasaysayan.",

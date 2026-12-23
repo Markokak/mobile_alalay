@@ -22,9 +22,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get cancel => 'Kanselahin';
 
   @override
-  String get confirm => 'Kumpirmahin';
-
-  @override
   String get tryAgain => 'Subukang muli';
 
   @override
@@ -60,10 +57,6 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get errorInvalid =>
       'May mga detalyeng hindi tinanggap. Suriin ang mga ito at subukang muli.';
-
-  @override
-  String get errorLocked =>
-      'Masyadong maraming subok. Maghintay muna bago subukang muli.';
 
   @override
   String get errorRateLimited =>
@@ -164,68 +157,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get categoryGeneral => 'Pangkalahatang paninda';
 
   @override
-  String get flagOverBnpcCap => 'Lampas sa lingguhang limitasyon ng BNPC';
-
-  @override
-  String get flagOverBnpcCapBody =>
-      'Lumampas ang 5% discount na ito sa lingguhang limitasyon ng BNPC ng cardholder. Na-save ito at minarkahan para sa review team.';
-
-  @override
-  String get flagUnusualFrequency =>
-      'Mas madalas nagamit ang card kaysa karaniwan';
-
-  @override
-  String get flagUnusualFrequencyBody =>
-      'Maraming beses nagamit ang card na ito sa maikling panahon. Na-save ito at minarkahan para sa review team.';
-
-  @override
-  String get flagOther => 'Minarkahan para suriin';
-
-  @override
-  String get flagOtherBody => 'Titingnan ng review team ang record na ito.';
-
-  @override
-  String get pinTitle => 'Ilagay ang PIN ng tindahan';
-
-  @override
-  String get pinBody =>
-      'Pinoprotektahan ng PIN ng tindahan ang listahan ng mga cashier.';
-
-  @override
-  String get pinLabel => 'PIN';
-
-  @override
-  String pinLengthError(int min, int max) {
-    return 'Maglagay ng $min hanggang $max na numero.';
-  }
-
-  @override
-  String get pinWrong => 'Mali ang PIN.';
-
-  @override
-  String pinWrongTriesLeft(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Mali ang PIN. $count subok na lang ang natitira.',
-      one: 'Mali ang PIN. $count subok na lang ang natitira.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pinLocked(int seconds) {
-    return 'Masyadong maraming maling subok. Subukang muli pagkalipas ng $seconds segundo.';
-  }
-
-  @override
-  String get pinChecking => 'Sinusuri ang PIN';
-
-  @override
   String get ok => 'OK';
-
-  @override
-  String get save => 'I-save';
 
   @override
   String signInStep(int step, int total) {
@@ -291,107 +223,29 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get dutyIntro =>
-      'Piliin ang iyong pangalan sa listahan. Ise-save ito kasama ng bawat discount na itatala mo.';
+      'I-type ang iyong buong pangalan. Ise-save ito kasama ng bawat discount na itatala mo.';
+
+  @override
+  String dutyNow(String name) {
+    return 'Naka-duty ngayon: $name';
+  }
 
   @override
   String get dutyProceed => 'Magpatuloy';
 
   @override
-  String get dutyChooseFirst => 'Piliin muna ang iyong pangalan.';
-
-  @override
-  String get dutyEmptyTitle => 'Wala pang cashier';
-
-  @override
-  String get dutyEmptyBody =>
-      'Idagdag ang mga cashier ng tindahang ito. Kailangan ang PIN ng tindahan.';
-
-  @override
-  String get dutyAddCashier => 'Magdagdag ng cashier';
-
-  @override
-  String get dutyEditList => 'I-edit ang listahan ng cashier';
-
-  @override
   String get dutySignOut => 'Gumamit ng ibang account ng tindahan';
 
   @override
-  String get dutyLoadError => 'Hindi ma-load ang listahan ng cashier.';
+  String get cashierNameLabel => 'Ilagay ang iyong buong pangalan';
 
   @override
-  String get cashierListTitle => 'Listahan ng cashier';
-
-  @override
-  String get cashierListIntro =>
-      'Ang mga pangalang pinagpipilian ng mga cashier sa simula ng kanilang shift.';
-
-  @override
-  String get cashierListEmpty =>
-      'Walang laman ang listahan. Magdagdag ng kahit isang cashier.';
-
-  @override
-  String get cashierRenameTitle => 'Palitan ang pangalan ng cashier';
-
-  @override
-  String cashierRenameTooltip(String name) {
-    return 'Palitan ang pangalan ni $name';
-  }
-
-  @override
-  String cashierRemoveTooltip(String name) {
-    return 'Alisin si $name';
-  }
-
-  @override
-  String get cashierRemoveTitle => 'Alisin ang cashier?';
-
-  @override
-  String cashierRemoveBody(String name) {
-    return 'Aalisin si $name sa listahan.';
-  }
-
-  @override
-  String get cashierRemove => 'Alisin';
-
-  @override
-  String get cashierNameLabel => 'Pangalan ng cashier';
-
-  @override
-  String get cashierNameRequired => 'Maglagay ng pangalan.';
+  String get cashierNameRequired => 'Ilagay ang iyong buong pangalan.';
 
   @override
   String cashierNameTooLong(int max) {
     return 'Gumamit ng $max na character o mas kaunti.';
   }
-
-  @override
-  String get cashierNameDuplicate => 'Nasa listahan na ang pangalang ito.';
-
-  @override
-  String get saveChanges => 'I-save ang mga pagbabago';
-
-  @override
-  String get discardTitle => 'Itapon ang mga pagbabago?';
-
-  @override
-  String get discardBody =>
-      'Hindi pa naka-save ang mga binago mo sa listahan ng cashier.';
-
-  @override
-  String get keepEditing => 'Ituloy ang pag-edit';
-
-  @override
-  String get discard => 'Itapon';
-
-  @override
-  String get cashierListNotSaved => 'Hindi na-save';
-
-  @override
-  String get cashierListNeedsConnection =>
-      'Kailangan ng koneksyon para mabago ang listahan ng cashier.';
-
-  @override
-  String get pinRequired => 'Ilagay muli ang PIN ng tindahan.';
 
   @override
   String get verifyTitle => 'I-verify ang card';
@@ -412,8 +266,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get scanTorch => 'Flashlight';
 
   @override
-  String get scanStep1 =>
-      'Hingin ang Senior Citizen o PWD ID, o ang QR code sa ALALAY app ng cardholder.';
+  String get scanStep1 => 'Hingin ang Senior Citizen o PWD card.';
 
   @override
   String get scanStep2 => 'Itapat ang camera sa QR code.';
@@ -467,25 +320,25 @@ class AppLocalizationsFil extends AppLocalizations {
   String get resultValidBody => 'Maaari nang ituloy ang transaksyon.';
 
   @override
-  String get resultExpiredTitle => 'Expired na card';
+  String get resultNotValidTitle => 'Walang bisa';
 
   @override
-  String get resultExpiredBody =>
-      'Hindi na magagamit ang card na ito para sa discount. Maaari itong i-renew ng cardholder sa OSCA (senior citizen) o PDAO (PWD).';
+  String get reasonNotRegistered =>
+      'Hindi nakarehistro sa ALALAY ang numerong ito.';
 
   @override
-  String get resultNotFoundTitle => 'Hindi makita ang card';
+  String get reasonInactive => 'Hindi aktibo ang card na ito.';
 
   @override
-  String get resultNotFoundBody =>
-      'Wala ang numerong ito sa registry ng ALALAY. Suriin ang numero at subukang muli.';
+  String get reasonRevoked => 'Binawi na ang card na ito.';
 
   @override
-  String get resultInactiveTitle => 'Hindi aktibong card';
+  String get reasonExpired => 'Expired na ang card na ito.';
 
   @override
-  String get resultInactiveBody =>
-      'Hindi aktibo ang card na ito sa ALALAY at hindi magagamit para sa discount.';
+  String reasonExpiredOn(String date) {
+    return 'Nag-expire ang card na ito noong $date.';
+  }
 
   @override
   String get resultUnreadableTitle => 'Hindi mabasa ang QR code';
@@ -516,20 +369,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get resultNoExpiry => 'Walang petsa ng pag-expire';
-
-  @override
-  String get resultExpiredOn => 'Nag-expire noong';
-
-  @override
-  String get resultBarangay => 'Barangay';
-
-  @override
-  String get resultBnpcUsed => 'Nagamit na BNPC discount ngayong linggo';
-
-  @override
-  String resultBnpcUsedValue(String used, String cap) {
-    return '$used sa $cap';
-  }
 
   @override
   String get resultNumberChecked => 'Numerong sinuri';
@@ -577,13 +416,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get labelOrNumber => 'Numero ng OR';
 
   @override
-  String get labelValues => 'Mga halaga';
+  String get valueNotRead => 'Hindi nabasa';
 
   @override
-  String get valuesCorrected => 'Binago ng cashier';
-
-  @override
-  String get valuesAsRead => 'Gaya ng nabasa sa resibo';
+  String get valueForReview => 'Susuriin pa';
 
   @override
   String get captureTitle => 'Larawan ng resibo';
@@ -637,8 +473,14 @@ class AppLocalizationsFil extends AppLocalizations {
   String get unclearRetakeBody => 'Kumuha ng isa pang larawan.';
 
   @override
-  String get unclearTypeBody =>
-      'I-type ang mga halaga mula sa papel na resibo. Ise-save ang record para suriin, kasama ang larawang ito.';
+  String get rescanReceipt => 'I-scan muli ang resibo';
+
+  @override
+  String get unclearAgainBody =>
+      'I-scan muli ang resibo, o magpatuloy gamit ang larawang ito at i-save para suriin.';
+
+  @override
+  String get unclearContinue => 'Ituloy gamit ang larawang ito';
 
   @override
   String get unclearTooDark =>
@@ -661,61 +503,30 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get unclearValuesMissing =>
-      'Hindi makita ang total o ang discount. Siguraduhing kasama sa larawan ang dalawang linyang ito.';
+      'Hindi makita ang total, ang discount o kung ito ay 5% o 20%. Siguraduhing kasama sa larawan ang mga linyang ito.';
 
   @override
   String get unclearDiscountAboveTotal =>
       'Hindi tugma ang mga nabasang halaga. Kunan muli ng larawan.';
 
   @override
-  String get typeValues => 'I-type ang mga halaga';
-
-  @override
-  String get retakePhoto => 'Kunan muli ng larawan';
-
-  @override
   String get checkTitle => 'Suriin bago i-save';
 
   @override
   String get checkBody =>
-      'Makikita ng cardholder ang record na ito sa kanilang ALALAY history.';
-
-  @override
-  String get checkTypedTitle => 'Mga halagang tinype ng cashier';
-
-  @override
-  String get checkTypedBody =>
-      'Hindi malinaw ang larawan. I-type ang mga halaga mula sa papel na resibo. Ise-save ang record na ito para suriin.';
+      'Ihambing ang mga halagang ito sa papel na resibo. Kung may mali, i-scan muli ang resibo.';
 
   @override
   String get checkPurchaseHelper =>
-      'Kabuuan ng mga item na may discount, bago ibawas ang discount.';
-
-  @override
-  String get checkPurchaseEstimated =>
-      'Walang nakalimbag na subtotal, kaya ito ay ang amount due dagdag ang discount. Itugma ito sa resibo.';
-
-  @override
-  String get checkDiscountHelper => 'Gaya ng nakalimbag sa resibo.';
+      'Ang halaga ng binili ay ang total bago ibawas ang discount.';
 
   @override
   String get checkCategoriesSuggested =>
-      'Mungkahi batay sa uri ng tindahan. Palitan kung kailangan.';
-
-  @override
-  String get checkCategoriesFromReceipt =>
-      'Nabasa mula sa pangalan ng mga item sa resibo. Palitan kung kailangan.';
-
-  @override
-  String get checkCorrected => 'Binago ng cashier';
+      'Walang nakilalang pangalan ng item, kaya batay ang kategorya sa uri ng tindahan.';
 
   @override
   String get checkPhotoAttached =>
       'Ise-save ang larawan kasama ng record na ito.';
-
-  @override
-  String get checkPhotoValuesOnly =>
-      'Ang mga halaga lang ang ise-save; buburahin ang larawan sa teleponong ito.';
 
   @override
   String get checkViewPhoto => 'Tingnan ang larawan';
@@ -730,51 +541,42 @@ class AppLocalizationsFil extends AppLocalizations {
   String get checkNeedsReviewTitle => 'Ise-save para suriin';
 
   @override
-  String get checkNeedsReviewMixed =>
-      'May 5% at 20% discount ang resibong ito.';
+  String get checkUnclearBody =>
+      'Hindi pa rin malinaw ang larawan. Babasahin ng review team ang mga halaga mula sa larawan. Hanggang doon, hindi muna ipapakita o bibilangin ang mga ito.';
 
   @override
-  String get checkNeedsReviewTyped =>
-      'Tinype ang mga halaga dahil hindi malinaw ang larawan.';
+  String get checkSaveForReview => 'I-save para suriin';
 
   @override
-  String get checkNeedsReviewMultiple =>
-      'Higit sa isang 20% discount ang nakalimbag sa resibo.';
+  String get checkStillWrong => 'Mali pa rin? I-save para suriin';
 
   @override
-  String checkBnpcBody(String cap, String used) {
-    return 'Lalampas ang 5% discount na ito sa lingguhang limitasyon ng BNPC na $cap (nagamit na ngayong linggo: $used). Maaari pa ring i-save; mamarkahan ang record.';
-  }
+  String get checkWrongTitle => 'I-save para suriin?';
 
   @override
-  String get checkErrorTitle => 'Suriin ang mga halaga';
+  String get checkWrongBody =>
+      'Gawin lang ito kung mali pa rin ang mga halaga pagkatapos i-scan muli. Babasahin ng review team ang mga halaga mula sa larawan. Hanggang doon, hindi muna ipapakita o bibilangin ang mga ito.';
 
   @override
-  String get ruleTotalMissing => 'Ilagay ang halaga ng binili.';
+  String get reviewMixed => 'May 5% at 20% discount ang resibong ito.';
 
   @override
-  String get ruleDiscountMissing => 'Ilagay ang discount.';
+  String get reviewUnclear => 'Hindi malinaw ang larawan.';
 
   @override
-  String get ruleDiscountAboveTotal =>
-      'Hindi maaaring mas malaki ang discount kaysa sa halaga ng binili.';
+  String get reviewWrongValues =>
+      'Iniulat ng cashier na mali ang nabasang mga halaga.';
 
   @override
-  String get ruleDiscountTypeMissing => 'Piliin ang uri ng discount.';
-
-  @override
-  String get ruleSingleCard =>
-      'Isang card lang ang magagamit sa isang transaksyon.';
-
-  @override
-  String get amountInvalid => 'Maglagay ng halaga, halimbawa 1250.00.';
+  String get reviewNext =>
+      'Susuriin ng review team ang record na ito gamit ang larawan.';
 
   @override
   String get saveFailedTitle => 'Hindi na-save';
 
   @override
   String get saveOfflineBody =>
-      'Naputol ang koneksyon. I-tap muli ang I-save ang Transaksyon kapag may koneksyon na. Hindi mase-save nang dalawang beses ang resibo.';
+      'Naputol ang koneksyon. I-save muli kapag may koneksyon na. Hindi mase-save nang dalawang beses ang resibo.';
 
   @override
   String get saveCardExpired =>
@@ -785,12 +587,12 @@ class AppLocalizationsFil extends AppLocalizations {
       'Wala nang bisa ang card sa ALALAY. Walang na-save.';
 
   @override
-  String get saveUnknownCashier =>
-      'Wala na sa listahan ng tindahan ang naka-duty na cashier. Piliin muli ang cashier, saka i-save.';
-
-  @override
   String get saveDuplicateReceipt =>
       'Naitala na sa tindahang ito ang numero ng resibong ito.';
+
+  @override
+  String get savePhotoProblem =>
+      'Hindi maipadala ang larawan ng resibo. I-scan muli ang resibo, saka i-save.';
 
   @override
   String get changeCashier => 'Palitan ang cashier';
@@ -804,14 +606,6 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get savedNeedsReviewBody =>
-      'Susuriin ng review team ang record na ito. Naitala na ang discount.';
-
-  @override
-  String get savedPhotoPending =>
-      'Ia-upload ang larawan ng resibo kapag may koneksyon na.';
-
-  @override
   String get savedSummary => 'Buod';
 
   @override
@@ -823,9 +617,6 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get captureLostPhotoBody =>
       'Nagsara ang ALALAY habang bukas ang camera. Hindi itinabi ang larawang iyon dahil hindi ito maitutugma sa card check na ito.';
-
-  @override
-  String get savedPhotoPendingTitle => 'Naghihintay ma-upload ang larawan';
 
   @override
   String get checkPhotoTitle => 'Larawan ng resibo';
@@ -890,7 +681,15 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get historyTitle => 'Mga transaksyon';
+  String totalLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Wala pa sa kabuuang ito ang $count resibong susuriin.',
+      one: 'Wala pa sa kabuuang ito ang $count resibong susuriin.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get historyTabReceipts => 'Mga resibo';
@@ -903,9 +702,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get historySearchDiscounts => 'Pangalan, ID o reference';
-
-  @override
-  String get historySearchLabel => 'Maghanap';
 
   @override
   String get clearSearch => 'Burahin ang hinahanap';
@@ -1034,11 +830,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get settingsChangeCashierBody =>
-      'Piliin kung sino ang naka-duty ngayon.';
-
-  @override
-  String get settingsCashierListBody =>
-      'Magdagdag, magpalit ng pangalan o mag-alis ng cashier. Kailangan ang PIN ng tindahan.';
+      'I-type ang pangalan ng cashier na naka-duty ngayon.';
 
   @override
   String get settingsPrivacy => 'Privacy';
@@ -1050,10 +842,6 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get settingsPrivacyPhotoKept =>
       'Sine-save ang larawan ng resibo kasama ng record para ma-check ito ng review team.';
-
-  @override
-  String get settingsPrivacyPhotoDeleted =>
-      'Binubura ang larawan ng resibo pagkatapos mabasa ang mga halaga. Ang mga halaga lang ang sine-save.';
 
   @override
   String get settingsPrivacyOnDevice =>
@@ -1097,6 +885,6 @@ class AppLocalizationsFil extends AppLocalizations {
       'Naputol muli ang koneksyon. I-tap ang Tapusin ang pag-save kapag may koneksyon na. Hindi mase-save nang dalawang beses ang resibo.';
 
   @override
-  String get unconfirmedUnknownCashier =>
-      'Wala na sa listahan ng tindahan ang cashier ng save na ito. Walang na-save. Ituloy ang transaksyon para itala muli ang resibo.';
+  String get unconfirmedPhotoGone =>
+      'Hindi nakarating sa ALALAY ang save na iyon, at wala na sa teleponong ito ang larawan nito. Ituloy ang transaksyon para itala muli ang resibo.';
 }

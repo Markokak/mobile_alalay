@@ -95,7 +95,9 @@ class ReceiptStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) => AppBadge(
     label: context.l10n.receiptStatus(status),
     tone: status == ReceiptStatus.ok ? BannerTone.success : BannerTone.warning,
-    icon: status == ReceiptStatus.needsReview ? Icons.flag_outlined : null,
+    icon: status == ReceiptStatus.needsReview
+        ? Icons.fact_check_outlined
+        : null,
   );
 }
 

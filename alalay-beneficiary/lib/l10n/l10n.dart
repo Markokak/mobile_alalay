@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../core/network/api_exception.dart';
+import '../core/utils/money.dart';
 import '../features/establishments/domain/business_type.dart';
 import '../features/profile/domain/card_type.dart';
 import '../features/profile/domain/cardholder_profile.dart';
@@ -74,6 +75,19 @@ extension AppLabels on AppLocalizations {
     'general' => categoryGeneral,
     _ => value,
   };
+
+  /// A peso amount, or "Not yet confirmed" when it is not known. Never
+  /// ₱0.00 for an amount that staff still have to read.
+  String amount(int? centavos) =>
+      centavos == null ? notConfirmed : Money.format(centavos);
+
+  /// What was bought, for the details and the digital receipt.
+  String itemsOf(BeneficiaryTransaction tx) {
+    if (tx.itemCategories.isNotEmpty) {
+      return tx.itemCategories.map(category).join(', ');
+    }
+    return tx.underReview ? notConfirmed : receiptNoItems;
+  }
 
   String receiptStatus(ReceiptStatus status) => switch (status) {
     ReceiptStatus.ok => receiptRecorded,

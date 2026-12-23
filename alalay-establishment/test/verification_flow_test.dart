@@ -1,5 +1,6 @@
 import 'package:capstone_alalay/core/config/app_config.dart';
 import 'package:capstone_alalay/features/receipt/data/receipt_ocr_service.dart';
+import 'package:capstone_alalay/features/receipt/domain/ocr_result.dart';
 import 'package:capstone_alalay/features/verify/domain/cardholder.dart';
 import 'package:capstone_alalay/features/verify/domain/verification_result.dart';
 import 'package:capstone_alalay/features/verify/presentation/verification_flow.dart';
@@ -32,7 +33,7 @@ void main() {
     expect(state().clientRequestId, isNotNull);
   });
 
-  test('one clientRequestId per receipt, kept across retakes and retries', () {
+  test('one clientRequestId per receipt, kept across rescans', () {
     flow()
       ..setResult(valid)
       ..startReceipt();
@@ -41,16 +42,11 @@ void main() {
     flow()
       ..startReceipt()
       ..setPhoto('/a.jpg')
-      ..markUnclear(
-        UnclearReason.tooDark,
-        unclear(UnclearReason.tooDark).categories,
-      )
+      ..markUnclear(darkReceipt.reason, darkReceipt.read)
       ..setPhoto('/b.jpg')
       ..setRead(pharmacyReceipt.result)
-      ..leaveCheck();
+      ..clearPhoto();
     expect(state().clientRequestId, id);
-    expect(flow().ensureRequestId(), id);
-    expect(flow().ensureRequestId(), id);
   });
 
   test('a new card check starts a new receipt', () {
@@ -64,39 +60,52 @@ void main() {
     expect(state().clientRequestId, isNot(first));
   });
 
-  test('ensureRequestId makes one when the step was entered otherwise', () {
-    flow().setResult(valid);
-    final id = flow().ensureRequestId();
-    expect(id, isNotEmpty);
-    expect(state().clientRequestId, id);
-    expect(state().valid, isNotNull);
-  });
-
-  test('typing the values opens only after the retake was unclear too', () {
+  test('an unclear receipt can be checked and saved only after a rescan was '
+      'unclear too', () {
     expect(AppConfig.receiptPhotoAttempts, 2);
-    final categories = unclear(UnclearReason.tooDark).categories;
     flow()
       ..setResult(valid)
       ..startReceipt()
       ..setPhoto('/a.jpg')
-      ..markUnclear(UnclearReason.tooDark, categories)
-      ..startTyping();
-    expect(state().typingValues, isFalse);
-    expect(state().photoAttemptsUsed, isFalse);
+      ..markUnclear(darkReceipt.reason, darkReceipt.read);
+    expect(state().rescanned, isFalse);
+    expect(state().readyToCheck, isFalse);
 
-    // The retake keeps the count; its own result is cleared.
+    // Reading the same photo again is not a rescan.
+    flow().markUnclear(darkReceipt.reason, darkReceipt.read);
+    expect(state().rescanned, isFalse);
+
+    // The new photo keeps the count; the last result is cleared.
     flow().setPhoto('/b.jpg');
-    expect(state().unclearCount, 1);
-    expect(state().lastUnclear, isNull);
+    expect(state().photosRead, 1);
+    expect(state().unclear, isNull);
+
+    flow().markUnclear(totalOnlyReceipt.reason, totalOnlyReceipt.read);
+    expect(state().rescanned, isTrue);
+    expect(state().readyToCheck, isTrue);
+    // The photo and what could be read go with the record.
+    expect(state().photoPath, '/b.jpg');
+    expect(state().ocr!.purchaseCentavos, 47000);
+    expect(state().ocr!.discountCentavos, isNull);
+  });
+
+  test('a clear receipt can be reported as wrong only after a rescan', () {
+    flow()
+      ..setResult(valid)
+      ..startReceipt()
+      ..setPhoto('/a.jpg')
+      ..setRead(misreadReceipt.result);
+    expect(state().readyToCheck, isTrue);
+    expect(state().rescanned, isFalse);
+
+    // Back to the preview, then "Read receipt" again: still the same photo.
+    flow().setRead(misreadReceipt.result);
+    expect(state().rescanned, isFalse);
 
     flow()
-      ..markUnclear(UnclearReason.valuesMissing, categories)
-      ..startTyping();
-    expect(state().photoAttemptsUsed, isTrue);
-    expect(state().typingValues, isTrue);
-    expect(state().readyToCheck, isTrue);
-    // The photo stays attached to the typed record.
-    expect(state().photoPath, '/b.jpg');
+      ..setPhoto('/b.jpg')
+      ..setRead(misreadReceipt.result);
+    expect(state().rescanned, isTrue);
   });
 
   test('values read from a photo do not survive a new photo', () {
@@ -109,6 +118,14 @@ void main() {
     flow().setPhoto('/b.jpg');
     expect(state().ocr, isNull);
     expect(state().readyToCheck, isFalse);
+  });
+
+  test('a value that was not read is empty, not zero', () {
+    const nothing = OcrResult();
+    expect(nothing.purchaseCentavos, isNull);
+    expect(nothing.discountCentavos, isNull);
+    expect(nothing.categories, isEmpty);
+    expect(const OcrUnclear(UnclearReason.tooDark).read.purchaseCentavos, null);
   });
 
   test('reset drops the cardholder and the receipt', () {

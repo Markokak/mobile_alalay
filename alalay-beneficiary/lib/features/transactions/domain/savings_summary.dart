@@ -27,18 +27,23 @@ class DiscountTotal {
 }
 
 /// `GET /beneficiary/savings-summary?from&to`: the signed-in cardholder's
-/// total discount, number of transactions, and both per discount type. The
-/// server counts every saved transaction, including receipts under review.
+/// total discount, number of transactions, and both per discount type.
+/// Receipts whose amounts are not confirmed yet are only in
+/// [withoutAmountCount].
 class SavingsSummary {
   const SavingsSummary({
     required this.totalDiscountCentavos,
     required this.transactionCount,
     required this.byDiscountType,
+    this.withoutAmountCount = 0,
   });
 
   final int totalDiscountCentavos;
   final int transactionCount;
   final Map<DiscountType, DiscountTotal> byDiscountType;
+
+  /// Receipts left out of the totals until staff have checked them.
+  final int withoutAmountCount;
 
   DiscountTotal forType(DiscountType type) =>
       byDiscountType[type] ?? DiscountTotal.zero;
@@ -56,6 +61,7 @@ class SavingsSummary {
     return SavingsSummary(
       totalDiscountCentavos: (json['totalDiscountCentavos'] as num).toInt(),
       transactionCount: (json['transactionCount'] as num).toInt(),
+      withoutAmountCount: (json['withoutAmountCount'] as num?)?.toInt() ?? 0,
       byDiscountType: {
         for (final type in DiscountType.values)
           type: DiscountTotal.fromJson(
@@ -68,6 +74,7 @@ class SavingsSummary {
   Map<String, dynamic> toJson() => {
     'totalDiscountCentavos': totalDiscountCentavos,
     'transactionCount': transactionCount,
+    'withoutAmountCount': withoutAmountCount,
     'byDiscountType': {
       for (final entry in byDiscountType.entries)
         entry.key.name: entry.value.toJson(),

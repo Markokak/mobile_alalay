@@ -11,17 +11,18 @@ import 'package:capstone_alalay/features/transactions/domain/new_transaction.dar
 import 'package:capstone_alalay/features/verify/domain/cardholder.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixtures.dart';
+import 'helpers/samples.dart';
 import 'helpers/test_app.dart';
 
 // Runs outside widget tests, so real files can be written and read.
 
 const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
-const _upload = 'PUT /transactions/ALY-26-0000100/receipt-image';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,10 +34,13 @@ void main() {
   late PendingSaveStore pendingSaves;
   late TransactionRepository repository;
 
+  /// Reads real files, as the app does.
+  final readPhoto = ProviderContainer().read(photoReaderProvider);
+
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('alalay_test_');
     photo = File('${temp.path}/camera.jpg')
-      ..writeAsBytesSync(const [0xFF, 0xD8, 0xFF, 0xD9]);
+      ..writeAsBytesSync(samplePhoto);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_pathProvider, (_) async => temp.path);
     SharedPreferences.setMockInitialValues({});
@@ -47,7 +51,12 @@ void main() {
       const FlutterSecureStorage(),
     );
     pendingSaves = PendingSaveStore(storage);
-    repository = TransactionRepository(backend.client, storage, pendingSaves);
+    repository = TransactionRepository(
+      backend.client,
+      storage,
+      pendingSaves,
+      readPhoto,
+    );
   });
 
   tearDown(() async {
@@ -56,60 +65,79 @@ void main() {
     await temp.delete(recursive: true);
   });
 
-  NewTransaction draft({String? photoPath, String requestId = 'request-1'}) =>
-      NewTransaction(
-        cardholder: Cardholder.fromJson(cardholderJson()),
-        establishmentId: estId,
-        cashierName: cashierAna['name']!,
-        totalCentavos: 47000,
-        discountCentavos: 8393,
-        discountType: DiscountType.twenty,
-        itemCategories: const [ItemCategory.medicine],
-        receiptStatus: ReceiptStatus.needsReview,
-        cashierCorrected: true,
-        clientRequestId: requestId,
-        receiptImagePath: photoPath ?? photo.path,
-      );
+  NewTransaction draft({
+    String? photoPath,
+    String requestId = 'request-1',
+    int? total = 47000,
+    int? discount = 8393,
+    DiscountType? type = DiscountType.twenty,
+    List<ReviewReason> reasons = const [],
+  }) => NewTransaction(
+    cardholder: Cardholder.fromJson(cardholderJson()),
+    establishmentId: estId,
+    cashierName: cashierAna,
+    totalCentavos: total,
+    discountCentavos: discount,
+    discountType: type,
+    itemCategories: const [ItemCategory.medicine],
+    reviewReasons: reasons,
+    clientRequestId: requestId,
+    receiptImagePath: photoPath ?? photo.path,
+  );
 
-  List<RequestOptions> uploads() => [
-    for (final r in backend.requests)
-      if (r.method == 'PUT') r,
-  ];
-
-  test('the photo is uploaded with the record and kept on the phone', () async {
+  test('the values and the photo go in one request; no copy of the photo '
+      'stays on the phone', () async {
     final saved = await repository.create(draft());
 
-    expect(uploads(), hasLength(1));
-    expect(uploads().single.path, '/transactions/ALY-26-0000100/receipt-image');
-    expect(uploads().single.data, isA<FormData>());
-    expect(saved.photoPending, isFalse);
-    final kept = saved.transaction.receiptImagePath!;
-    expect(kept, endsWith('ALY-26-0000100.jpg'));
-    expect(File(kept).existsSync(), isTrue);
+    final request = backend.requests.single;
+    expect((request.method, request.path), ('POST', '/transactions'));
+    expect(FakeBackend.bodyOf(request)['totalCentavos'], 47000);
+    final sent = FakeBackend.photosOf(request).single;
+    expect(sent.length, samplePhoto.length);
+    expect('${sent.contentType}', 'image/jpeg');
+
+    expect(saved.reference, 'ALY-26-0000100');
+    expect(saved.receiptStatus, ReceiptStatus.ok);
+    // The app shows the photo from the server.
+    expect(saved.receiptImageUrl, photoUrl('ALY-26-0000100'));
+    expect(temp.listSync(recursive: true), hasLength(1));
   });
 
-  test('no connection for the upload: saved, photo kept for later', () async {
-    backend.routes[_upload] = offline;
-    final saved = await repository.create(draft());
-
-    expect(saved.transaction.reference, 'ALY-26-0000100');
-    expect(saved.photoPending, isTrue);
-    expect(File(saved.transaction.receiptImagePath!).existsSync(), isTrue);
-  });
-
-  test('photos turned off on the server: saved, nothing waiting', () async {
-    backend.routes[_upload] = (_) =>
-        jsonBody(409, errorJson('IMAGES_DISABLED'));
-    final saved = await repository.create(draft());
-    expect(saved.photoPending, isFalse);
-  });
-
-  test('the photo file is gone: saved, nothing waiting to upload', () async {
+  test('values that could not be read: sent empty, kept empty in the saved '
+      'copy', () async {
     final saved = await repository.create(
-      draft(photoPath: '${temp.path}/missing.jpg'),
+      draft(
+        discount: null,
+        type: null,
+        reasons: const [ReviewReason.unclear],
+      ),
     );
-    expect(uploads(), isEmpty);
-    expect(saved.photoPending, isFalse);
+    final body = FakeBackend.bodyOf(backend.requests.single);
+    expect(body['totalCentavos'], 47000);
+    expect(body['discountCentavos'], isNull);
+    expect(body['discountType'], isNull);
+    expect(body['reviewReasons'], ['unclear']);
+
+    for (final tx in [
+      saved,
+      (await repository.fetchOne(estId, saved.reference))!,
+    ]) {
+      expect(tx.needsReview, isTrue);
+      expect(tx.totalCentavos, isNull);
+      expect(tx.discountCentavos, isNull);
+    }
+  });
+
+  test('no photo, no record: the server refuses it and nothing waits', () async {
+    await expectLater(
+      repository.create(draft(photoPath: '${temp.path}/missing.jpg')),
+      throwsA(
+        isA<ApiException>().having((e) => e.code, 'code', 'IMAGE_REQUIRED'),
+      ),
+    );
+    expect(FakeBackend.photosOf(backend.requests.single), isEmpty);
+    expect(backend.transactions, isEmpty);
+    expect(pendingSaves.readAll(estId), isEmpty);
   });
 
   test('saving again with the same clientRequestId returns the first '
@@ -117,7 +145,7 @@ void main() {
     final first = await repository.create(draft());
     final again = await repository.create(draft());
 
-    expect(again.transaction.reference, first.transaction.reference);
+    expect(again.reference, first.reference);
     expect(backend.transactions, hasLength(1));
     final ids = {
       for (final r in backend.requestsTo('POST', '/transactions'))
@@ -193,7 +221,7 @@ void main() {
 
     /// The server saves the record, but its answer never arrives.
     Object lostAnswer(RequestOptions o) {
-      backend.saveTransaction(FakeBackend.bodyOf(o));
+      backend.saveTransaction(o);
       return offline(o);
     }
 
@@ -210,7 +238,7 @@ void main() {
       expect(save.totalCentavos, 47000);
       expect(save.discountCentavos, 8393);
       expect(save.discountType, DiscountType.twenty);
-      expect(save.cashierName, cashierAna['name']);
+      expect(save.cashierName, cashierAna);
 
       // The camera's file goes when the cashier moves on; the copy stays.
       photo.deleteSync();
@@ -219,6 +247,22 @@ void main() {
       final stored = await storedOnPhone();
       expect(stored, contains('request-1'));
       expect(stored, isNot(contains(validScId)));
+    });
+
+    test('keeps empty values and the reasons for the review', () async {
+      backend.routes[post] = offline;
+      await failToSave(
+        draft(
+          discount: null,
+          type: null,
+          reasons: const [ReviewReason.unclear],
+        ),
+      );
+      final save = pendingSaves.readAll(estId).single;
+      expect(save.totalCentavos, 47000);
+      expect(save.discountCentavos, isNull);
+      expect(save.discountType, isNull);
+      expect(save.reviewReasons, [ReviewReason.unclear]);
     });
 
     test('is found again after a restart and after signing out, only for '
@@ -245,7 +289,7 @@ void main() {
       ('the answer was lost', lostAnswer),
       ('the request never arrived', offline),
     ]) {
-      test('finished later when $name: one record, photo uploaded, nothing '
+      test('finished later when $name: one record with its photo, nothing '
           'left waiting', () async {
         backend.routes[post] = firstTry;
         await failToSave(draft());
@@ -258,25 +302,76 @@ void main() {
         );
 
         expect(backend.transactions, hasLength(1));
-        expect(result.transaction.reference, 'ALY-26-0000100');
-        final bodies = [
-          for (final r in backend.requestsTo('POST', '/transactions'))
-            FakeBackend.bodyOf(r),
-        ];
-        expect(bodies, hasLength(2));
-        expect(bodies.last, bodies.first);
-        expect(uploads(), hasLength(1));
-        expect(File(result.transaction.receiptImagePath!).existsSync(), isTrue);
+        expect(result.reference, 'ALY-26-0000100');
+        final requests = backend.requestsTo('POST', '/transactions');
+        expect(requests, hasLength(2));
+        expect(
+          FakeBackend.bodyOf(requests.last),
+          FakeBackend.bodyOf(requests.first),
+        );
+        expect(
+          FakeBackend.photosOf(requests.last).single.length,
+          samplePhoto.length,
+        );
         expect(pendingSaves.readAll(estId), isEmpty);
         expect(File(save.photoPath!).existsSync(), isFalse);
       });
     }
 
+    test('finished later without its photo: the record is returned when the '
+        'server has it, and refused when it does not', () async {
+      for (final (requestId, firstTry, recorded) in [
+        ('request-1', lostAnswer, true),
+        ('request-2', offline, false),
+      ]) {
+        backend.routes[post] = firstTry;
+        await failToSave(draft(requestId: requestId));
+        backend.routes.clear();
+        final save = (await pendingSaves.findForCard(estId, validScId))!;
+        File(save.photoPath!).deleteSync();
+
+        final finish = repository.create(
+          save.toDraft(Cardholder.fromJson(cardholderJson())),
+        );
+        if (recorded) {
+          expect((await finish).reference, 'ALY-26-0000100');
+        } else {
+          await expectLater(finish, throwsA(isA<ApiException>()));
+        }
+        expect(backend.transactions, hasLength(1));
+        expect(pendingSaves.readAll(estId), isEmpty);
+      }
+    });
+
+    test('an entry of an older version of the app is skipped', () async {
+      await storage.setJson('transactions.pendingSaves.$estId', [
+        {
+          'clientRequestId': 'request-old',
+          'establishmentId': estId,
+          'cardKey': 'key',
+          'startedAt': '2026-12-01T04:00:00.000Z',
+          'cashierName': cashierAna,
+          'totalCentavos': 47000,
+          'discountCentavos': 8393,
+          'discountType': 'twenty',
+          'itemCategories': ['medicine'],
+          'receiptStatus': 'ok',
+          'cashierCorrected': false,
+        },
+      ]);
+      expect(pendingSaves.readAll(estId), isEmpty);
+    });
+
     test('trying again with changed values keeps one entry and the time of '
         'the first try', () async {
       var now = DateTime.utc(2026, 12, 22, 4);
       final store = PendingSaveStore(storage, now: () => now);
-      repository = TransactionRepository(backend.client, storage, store);
+      repository = TransactionRepository(
+        backend.client,
+        storage,
+        store,
+        readPhoto,
+      );
       backend.routes[post] = offline;
       await failToSave(draft());
       final firstCopy = store.readAll(estId).single.photoPath!;
@@ -297,9 +392,12 @@ void main() {
     for (final (status, code, kept) in [
       (422, 'CARD_EXPIRED', false),
       (422, 'CARD_NOT_VALID', false),
-      (422, 'UNKNOWN_CASHIER', false),
       (409, 'DUPLICATE_RECEIPT', false),
-      // Not proof that nothing was saved.
+      (400, 'IMAGE_REQUIRED', false),
+      // Not proof that nothing was saved: the server gives these before it
+      // looks for the clientRequestId, or without an answer about it.
+      (400, 'VALIDATION_ERROR', true),
+      (415, 'UNSUPPORTED_IMAGE', true),
       (500, 'INTERNAL', true),
       (401, 'TOKEN_EXPIRED', true),
       (404, 'NOT_FOUND', true),

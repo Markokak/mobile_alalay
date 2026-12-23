@@ -16,13 +16,14 @@ class CardRegistryRepository {
 
   /// `GET /cards/verify/:idNumber` answers 200 for every check:
   /// `{ result: "valid", cardholder }` or
-  /// `{ result: "invalid", reason: "notFound" | "inactive" | "expired" |
-  /// "unreadable", expiryDate? }`.
+  /// `{ result: "invalid", reason: "notFound" | "inactive" | "revoked" |
+  /// "expired" | "unreadable", expiryDate? }`.
   /// Invalid results are only shown; the server stores nothing about them.
   Future<VerificationResult> verify(String idNumber) async {
     final id = idNumber.trim().toUpperCase();
     final masked = IdMasker.mask(id);
-    final cardType = CardType.fromIdNumber(id);
+    Invalid notChecked() =>
+        Invalid(InvalidReason.networkError, masked, retryIdNumber: id);
     try {
       final data = await _api.get<Map<String, dynamic>>(
         '/cards/verify/${Uri.encodeComponent(id)}',
@@ -32,7 +33,7 @@ class CardRegistryRepository {
           data['cardholder'] as Map<String, dynamic>,
         );
         if (cardholder.status != CardStatus.active) {
-          return Invalid(InvalidReason.inactive, masked, cardType: cardType);
+          return Invalid(InvalidReason.inactive, masked);
         }
         return Valid(cardholder);
       }
@@ -40,39 +41,20 @@ class CardRegistryRepository {
         'expired' => Invalid(
           InvalidReason.expired,
           masked,
-          cardType: cardType,
           expiryDate: ManilaTime.parseDateOnly(data['expiryDate']),
         ),
-        'inactive' => Invalid(
-          InvalidReason.inactive,
-          masked,
-          cardType: cardType,
-        ),
+        'inactive' => Invalid(InvalidReason.inactive, masked),
+        'revoked' => Invalid(InvalidReason.revoked, masked),
         'unreadable' => const Invalid(InvalidReason.unreadable, null),
-        _ => Invalid(InvalidReason.notFound, masked, cardType: cardType),
+        _ => Invalid(InvalidReason.notFound, masked),
       };
     } on ApiException {
-      return Invalid(
-        InvalidReason.networkError,
-        masked,
-        cardType: cardType,
-        retryIdNumber: id,
-      );
+      return notChecked();
     } on FormatException {
-      return Invalid(
-        InvalidReason.networkError,
-        masked,
-        cardType: cardType,
-        retryIdNumber: id,
-      );
+      return notChecked();
     } on TypeError {
       // Unexpected response shape.
-      return Invalid(
-        InvalidReason.networkError,
-        masked,
-        cardType: cardType,
-        retryIdNumber: id,
-      );
+      return notChecked();
     }
   }
 }

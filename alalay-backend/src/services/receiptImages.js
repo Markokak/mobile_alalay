@@ -3,10 +3,17 @@ import { pipeline } from 'node:stream/promises';
 
 import mongoose from 'mongoose';
 
+import { env } from '../config/env.js';
+
 const BUCKET_NAME = 'receiptImages';
 
 function bucket() {
   return new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: BUCKET_NAME });
+}
+
+/** API path of the photo, stored as `receiptImageUrl`. */
+export function receiptImagePath(reference) {
+  return `${env.apiBasePath}/transactions/${reference}/receipt-image`;
 }
 
 /** Checks the file signature, not only the declared type. */
@@ -21,20 +28,16 @@ export function detectImageType(buffer) {
   return null;
 }
 
-/**
- * Stores the photo under the transaction reference, replacing any earlier
- * upload. The new file is written before old ones are removed.
- */
+/** Stores the photo under the transaction reference. Returns the file id. */
 export async function saveReceiptImage(reference, buffer, contentType) {
-  const files = bucket();
-  const upload = files.openUploadStream(reference, { metadata: { contentType } });
+  const upload = bucket().openUploadStream(reference, { metadata: { contentType } });
   await pipeline(Readable.from([buffer]), upload);
-
-  const older = await files.find({ filename: reference, _id: { $ne: upload.id } }).toArray();
-  for (const file of older) {
-    await files.delete(file._id);
-  }
   return upload.id;
+}
+
+/** Removes a photo whose transaction was not saved. */
+export async function deleteReceiptImage(fileId) {
+  await bucket().delete(fileId);
 }
 
 /** Latest photo for a reference, or null. */

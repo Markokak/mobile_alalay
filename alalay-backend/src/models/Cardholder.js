@@ -21,7 +21,7 @@ const cardholderSchema = new Schema(
     barangay: { type: String, required: true, trim: true, maxlength: 80 },
     // Date only (UTC midnight). Used only to verify a claim; never returned.
     birthdate: { type: Date, required: true, select: false },
-    status: { type: String, enum: ['active', 'inactive'], default: 'active' },
+    status: { type: String, enum: ['active', 'inactive', 'revoked'], default: 'active' },
     // Date only. The card is valid through the end of this day in
     // Asia/Manila. Missing or null = no expiry (some PWD IDs are valid for life).
     expiryDate: { type: Date },

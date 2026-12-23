@@ -13,10 +13,11 @@ const validScId = 'SC-TEST-0187-2041';
 /// A valid PWD card.
 const validPwdId = 'PWD-TEST-0001-0042';
 
-/// Cards the sample registry answers as expired, inactive or not found.
+/// Cards the sample registry answers as not valid.
 const expiredId = 'SC-TEST-0000-0011';
 const inactiveId = 'SC-TEST-0000-0012';
 const unknownId = 'SC-TEST-9999-0013';
+const revokedId = 'SC-TEST-0000-0014';
 
 Map<String, dynamic> establishmentJson() => {
   'id': estId,
@@ -34,8 +35,9 @@ Map<String, dynamic> loginJson() => {
   'establishment': establishmentJson(),
 };
 
-const cashierAna = {'id': 'cashier-1', 'name': 'SAMPLE Ana Reyes'};
-const cashierBen = {'id': 'cashier-2', 'name': 'SAMPLE Ben Cruz'};
+/// Names a cashier on duty types.
+const cashierAna = 'SAMPLE Ana Reyes';
+const cashierBen = 'SAMPLE Ben Cruz';
 
 Map<String, dynamic> cardholderJson({
   String idNumber = validScId,
@@ -78,6 +80,11 @@ Map<String, dynamic> verifyJson(String id) => switch (id) {
     'reason': 'inactive',
     'maskedId': 'SC-****-****-*012',
   },
+  revokedId => {
+    'result': 'invalid',
+    'reason': 'revoked',
+    'maskedId': 'SC-****-****-*014',
+  },
   _ => {'result': 'invalid', 'reason': 'notFound', 'maskedId': null},
 };
 
@@ -87,16 +94,15 @@ Map<String, dynamic> transactionJson({
   String? cardholderName = 'SAMPLE Rosa Dela Cruz',
   String cardType = 'sc',
   String createdAt = '2026-12-22T02:30:00.000Z',
-  int totalCentavos = 47000,
-  int discountCentavos = 8393,
-  String discountType = 'twenty',
+  int? totalCentavos = 47000,
+  int? discountCentavos = 8393,
+  String? discountType = 'twenty',
   List<String> itemCategories = const ['medicine'],
   String receiptStatus = 'ok',
-  bool cashierCorrected = false,
-  List<String> flags = const [],
+  List<String> reviewReasons = const [],
   String? receiptNumber,
   String? receiptImageUrl = '/v1/transactions/ALY-26-0000042/receipt-image',
-  String cashierName = 'SAMPLE Ana Reyes',
+  String cashierName = cashierAna,
 }) => {
   'id': 'id-$reference',
   'reference': reference,
@@ -111,11 +117,28 @@ Map<String, dynamic> transactionJson({
   'discountType': discountType,
   'itemCategories': itemCategories,
   'receiptStatus': receiptStatus,
-  'cashierCorrected': cashierCorrected,
-  'flags': flags,
+  'reviewReasons': reviewReasons,
   'receiptNumber': receiptNumber,
   'receiptImageUrl': receiptImageUrl,
 };
+
+/// A receipt saved for review because of [reason] (`unclear` or
+/// `wrongValues`). The API sends no values for it until staff checked it.
+Map<String, dynamic> unconfirmedJson({
+  required String reference,
+  required String createdAt,
+  String reason = 'unclear',
+}) => transactionJson(
+  reference: reference,
+  createdAt: createdAt,
+  totalCentavos: null,
+  discountCentavos: null,
+  discountType: null,
+  itemCategories: const [],
+  receiptStatus: 'needsReview',
+  reviewReasons: [reason],
+  receiptImageUrl: '/v1/transactions/$reference/receipt-image',
+);
 
 Map<String, dynamic> pageJson(List<Map<String, dynamic>> items) => {
   'items': items,

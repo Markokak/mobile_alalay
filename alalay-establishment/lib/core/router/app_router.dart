@@ -4,10 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/login_screen.dart';
-import '../../features/cashier/data/cashier_list_repository.dart';
-import '../../features/cashier/data/establishment_repository.dart';
-import '../../features/cashier/presentation/edit_cashier_list_screen.dart';
-import '../../features/cashier/presentation/select_cashier_screen.dart';
+import '../../features/cashier/data/current_cashier.dart';
+import '../../features/cashier/presentation/cashier_name_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/receipt/presentation/capture_receipt_screen.dart';
 import '../../features/receipt/presentation/check_receipt_screen.dart';
@@ -23,6 +21,9 @@ import '../../features/verify/presentation/verify_screen.dart';
 import '../widgets/alalay_bottom_nav.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+/// Where the cashier on duty types his or her name.
+const cashierRoute = '/cashier';
 
 /// Paths of the verify steps, in order.
 abstract final class VerifyRoutes {
@@ -73,25 +74,21 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // Sign-in is two steps: the store account, then the cashier on duty.
       if (session == null) return loc == '/login' ? null : '/login';
-      if (loc == '/login') return cashier == null ? '/select-cashier' : '/home';
-      if (cashier == null && loc != '/select-cashier') return '/select-cashier';
-
-      // The cashier list opens only after the store PIN.
-      if (loc == '/settings/cashiers') {
-        final unlock = ref.read(pinUnlockProvider);
-        if (unlock == null || !unlock.isActive) return '/settings';
-      }
+      if (loc == '/login') return cashier == null ? cashierRoute : '/home';
+      if (cashier == null && loc != cashierRoute) return cashierRoute;
 
       // Each verify step needs the previous step's data in memory.
       final flow = ref.read(verificationFlowProvider);
       return switch (loc) {
         VerifyRoutes.result when flow.result == null => VerifyRoutes.root,
-        VerifyRoutes.capture when flow.valid == null => VerifyRoutes.root,
-        VerifyRoutes.preview when flow.valid == null => VerifyRoutes.root,
+        // Only a valid card starts a receipt (and gets a clientRequestId).
+        VerifyRoutes.capture ||
+        VerifyRoutes.preview ||
+        VerifyRoutes.check when flow.clientRequestId == null =>
+          VerifyRoutes.root,
         VerifyRoutes.preview when flow.photoPath == null =>
           VerifyRoutes.capture,
-        VerifyRoutes.check when flow.valid == null || !flow.readyToCheck =>
-          VerifyRoutes.root,
+        VerifyRoutes.check when !flow.readyToCheck => VerifyRoutes.root,
         VerifyRoutes.saved when flow.saved == null => VerifyRoutes.root,
         _ => null,
       };
@@ -99,8 +96,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(
-        path: '/select-cashier',
-        builder: (_, _) => const SelectCashierScreen(),
+        path: cashierRoute,
+        builder: (_, _) => const CashierNameScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _AppShell(shell: shell),
@@ -191,13 +188,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/settings',
                 builder: (_, _) => const SettingsScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'cashiers',
-                    parentNavigatorKey: _rootNavigatorKey,
-                    builder: (_, _) => const EditCashierListScreen(),
-                  ),
-                ],
               ),
             ],
           ),

@@ -8,7 +8,6 @@ import '../../../core/config/app_config.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/utils/id_masker.dart';
 import '../../../core/utils/manila_time.dart';
-import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/card_type_badge.dart';
 import '../../../core/widgets/info_card.dart';
@@ -20,6 +19,7 @@ import '../../../l10n/l10n.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/transaction_repository.dart';
 import '../domain/discount_transaction.dart';
+import 'widgets/transaction_values.dart';
 
 /// One record: from the loaded list when it is there, otherwise from the
 /// API (or the copy saved on this phone when offline). Null when the store
@@ -100,17 +100,9 @@ class _Details extends StatelessWidget {
         if (tx.needsReview) ...[
           StatusBanner(
             tone: BannerTone.warning,
-            icon: Icons.flag_outlined,
+            icon: Icons.fact_check_outlined,
             title: l10n.receiptNeedsReview,
-            message: l10n.savedNeedsReviewBody,
-          ),
-          const SizedBox(height: 12),
-        ],
-        for (final flag in tx.flags) ...[
-          StatusBanner(
-            tone: BannerTone.info,
-            title: l10n.flagTitle(flag),
-            message: l10n.flagBody(flag),
+            message: l10n.reviewMessage(tx),
           ),
           const SizedBox(height: 12),
         ],
@@ -132,31 +124,10 @@ class _Details extends StatelessWidget {
                 ),
               ),
               const CardDivider(space: 8),
-              KeyValueRow(
-                label: l10n.labelPurchase,
-                value: Money.format(tx.totalCentavos),
-              ),
-              KeyValueRow(
-                label: l10n.labelDiscount,
-                value: '− ${Money.format(tx.discountCentavos)}',
-              ),
-              KeyValueRow(
-                label: l10n.labelDiscountType,
-                valueWidget: DiscountTypeBadge(type: tx.discountType),
-              ),
-              KeyValueRow(
-                label: l10n.labelCategories,
-                value: l10n.categories(tx.itemCategories),
-              ),
+              TransactionValues.of(tx),
               KeyValueRow(
                 label: l10n.labelStatus,
                 valueWidget: ReceiptStatusBadge(status: tx.receiptStatus),
-              ),
-              KeyValueRow(
-                label: l10n.labelValues,
-                value: tx.cashierCorrected
-                    ? l10n.valuesCorrected
-                    : l10n.valuesAsRead,
               ),
               const CardDivider(space: 8),
               KeyValueRow(

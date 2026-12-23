@@ -48,7 +48,7 @@ void main() {
       for (final n in [1, 2, 3, 5, 11, 21]) {
         expect(l10n.transactionCount(n), contains('$n'), reason: '$locale');
         expect(l10n.receiptCount(n), contains('$n'), reason: '$locale');
-        expect(l10n.pinWrongTriesLeft(n), contains('$n'), reason: '$locale');
+        expect(l10n.totalLeftOut(n), contains('$n'), reason: '$locale');
       }
     }
     final english = lookupAppLocalizations(const Locale('en'));
@@ -56,7 +56,7 @@ void main() {
     expect(english.transactionCount(2), '2 transactions');
   });
 
-  test('no sample, demo or out-of-scope wording in the app words', () {
+  test('no sample, demo, removed or out-of-scope wording in the app words', () {
     final words = [
       for (final arb in [en, fil])
         for (final key in messageKeys(arb)) (arb[key] as String).toLowerCase(),
@@ -71,6 +71,11 @@ void main() {
       'fake',
       'forged',
       'counterfeit',
+      // Gone with paper v7.2: the store PIN, flags and typed values.
+      'pin.',
+      'flag',
+      'weekly bnpc limit',
+      'type the values',
     ]) {
       expect(words, isNot(contains(banned)), reason: banned);
     }

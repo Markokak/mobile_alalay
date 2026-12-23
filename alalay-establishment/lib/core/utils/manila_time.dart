@@ -46,16 +46,6 @@ abstract final class ManilaTime {
     calendarDay.day,
   ).subtract(AppConfig.businessTimeOffset);
 
-  /// The first day (Monday) of the Manila week that holds [instant].
-  static DateTime weekStartDay(
-    DateTime instant, {
-    int weekStartsOn = AppConfig.weekStartsOn,
-  }) {
-    final d = day(instant);
-    final offset = (d.weekday - weekStartsOn + 7) % 7;
-    return DateTime.utc(d.year, d.month, d.day - offset);
-  }
-
   /// A calendar date as the API's `YYYY-MM-DD` (read by the server as a
   /// whole Manila day).
   static String queryDate(DateTime calendarDate) {

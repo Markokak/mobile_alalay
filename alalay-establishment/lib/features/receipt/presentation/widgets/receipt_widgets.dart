@@ -9,7 +9,6 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/id_masker.dart';
 import '../../../../core/widgets/card_type_badge.dart';
 import '../../../../core/widgets/photo_zoom_dialog.dart';
-import '../../../../core/widgets/status_banner.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../verify/domain/cardholder.dart';
 
@@ -81,19 +80,6 @@ class CardholderStrip extends StatelessWidget {
       ),
     );
   }
-}
-
-/// "Changed by cashier" next to a value the cashier corrected. Has an icon
-/// and words, so it never relies on color.
-class ChangedMarker extends StatelessWidget {
-  const ChangedMarker({super.key});
-
-  @override
-  Widget build(BuildContext context) => AppBadge(
-    label: context.l10n.checkCorrected,
-    tone: BannerTone.warning,
-    icon: Icons.edit_outlined,
-  );
 }
 
 /// The receipt photo from a file on this phone. Shows a plain notice when

@@ -7,7 +7,7 @@ import 'receipt_patterns.dart';
 
 /// Item categories for one receipt. [suggested] is true when no item on the
 /// receipt matched and the categories come from the store's business type;
-/// the cashier is asked to check them.
+/// the check screen says so.
 class CategoryResolution {
   const CategoryResolution(this.categories, {required this.suggested});
 
@@ -17,8 +17,8 @@ class CategoryResolution {
   bool get isEmpty => categories.isEmpty;
 }
 
-/// Decides which item categories a receipt covers. The cashier can always
-/// correct the result on the check screen. The source is chosen by
+/// Decides which item categories a receipt covers. The cashier checks the
+/// result before saving. The source is chosen by
 /// [AppConfig.itemCategorySource].
 abstract interface class ItemCategoryResolver {
   CategoryResolution resolve(Establishment establishment, List<String> rows);

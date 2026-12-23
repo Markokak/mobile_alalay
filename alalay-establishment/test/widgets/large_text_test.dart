@@ -100,7 +100,6 @@ class Screen {
     this.signedIn = true,
     this.cashier = cashierAna,
     this.ocr = const [],
-    this.saveFlags = const [],
     this.unreachable = const [],
     this.history,
   });
@@ -108,9 +107,8 @@ class Screen {
   final String name;
   final OpenScreen open;
   final bool signedIn;
-  final Map<String, String>? cashier;
+  final String? cashier;
   final List<ReceiptOcrOutcome> ocr;
-  final List<String> saveFlags;
 
   /// Requests (`METHOD /path`) that never get an answer.
   final List<String> unreachable;
@@ -160,6 +158,38 @@ Future<void> toCheck(
   await tapOn(tester, find.text(l10n.previewRead));
 }
 
+/// Takes a second photo of the receipt and reads it.
+Future<void> rescan(WidgetTester tester, AppLocalizations l10n) async {
+  await tapOn(tester, find.text(l10n.rescanReceipt));
+  await tapOn(tester, find.text(l10n.previewRead));
+}
+
+Future<void> openDiscountHistory(
+  WidgetTester tester,
+  ProviderContainer c,
+  AppLocalizations l10n,
+) async {
+  await go(tester, c, '/transactions');
+  await tapOn(tester, find.text(l10n.historyTabDiscounts));
+}
+
+/// Today: one normal receipt, and two that wait for review without amounts.
+final waitingForReview = [
+  transactionJson(
+    reference: 'ALY-26-0000041',
+    createdAt: '2026-12-22T03:00:00.000Z',
+  ),
+  unconfirmedJson(
+    reference: 'ALY-26-0000042',
+    createdAt: '2026-12-22T02:00:00.000Z',
+  ),
+  unconfirmedJson(
+    reference: 'ALY-26-0000043',
+    createdAt: '2026-12-22T01:00:00.000Z',
+    reason: 'wrongValues',
+  ),
+];
+
 final screens = <Screen>[
   Screen('sign in', signedIn: false, (tester, c, l10n) async {
     await tapOn(tester, find.text(l10n.signInButton));
@@ -167,17 +197,22 @@ final screens = <Screen>[
   }),
   Screen('who is on duty', cashier: null, (tester, c, l10n) async {
     await tapOn(tester, find.text(l10n.dutyProceed));
+    expectInView(tester, find.text(l10n.cashierNameRequired));
   }),
-  Screen(
-    'who is on duty: no connection',
-    cashier: null,
-    unreachable: ['GET /establishments/$estId/cashiers'],
-    (tester, c, l10n) async {
-      expect(find.text(l10n.errorOfflineTitle), findsOneWidget);
-    },
-  ),
+  Screen('change cashier', (tester, c, l10n) async {
+    await go(tester, c, '/settings');
+    await tapOn(tester, find.text(l10n.changeCashier));
+    expect(find.text(l10n.dutyNow(cashierAna)), findsOneWidget);
+  }),
   Screen('home', (tester, c, l10n) async {}),
   Screen('home: nothing yet', history: [], (tester, c, l10n) async {}),
+  Screen('home: receipts for review', history: waitingForReview, (
+    tester,
+    c,
+    l10n,
+  ) async {
+    await scrollTo(tester, find.text(l10n.totalLeftOut(2)));
+  }),
   Screen('home: no connection', unreachable: ['GET /transactions'], (
     tester,
     c,
@@ -215,7 +250,10 @@ final screens = <Screen>[
   Screen('result: inactive', (tester, c, l10n) async {
     await typeAndVerify(tester, c, l10n, inactiveId);
   }),
-  Screen('result: not found', (tester, c, l10n) async {
+  Screen('result: revoked', (tester, c, l10n) async {
+    await typeAndVerify(tester, c, l10n, revokedId);
+  }),
+  Screen('result: not registered', (tester, c, l10n) async {
     await typeAndVerify(tester, c, l10n, unknownId);
   }),
   Screen(
@@ -231,25 +269,52 @@ final screens = <Screen>[
     await tapOn(tester, find.text(l10n.resultContinue));
   }),
   Screen(
-    'preview: still not clear',
-    ocr: [unclear(UnclearReason.tooDark), unclear(UnclearReason.valuesMissing)],
+    'preview: not clear',
+    ocr: [darkReceipt],
     (tester, c, l10n) async {
       await toCheck(tester, c, l10n);
-      await tapOn(tester, find.text(l10n.retakePhoto));
-      await tapOn(tester, find.text(l10n.previewRead));
+      expectInView(tester, find.text(l10n.unclearTitle));
+    },
+  ),
+  Screen(
+    'preview: still not clear',
+    ocr: [darkReceipt, totalOnlyReceipt],
+    (tester, c, l10n) async {
+      await toCheck(tester, c, l10n);
+      await rescan(tester, l10n);
       expectInView(tester, find.text(l10n.unclearAgainTitle));
     },
   ),
   Screen(
-    'check: typed, with errors',
-    ocr: [unclear(UnclearReason.tooDark), unclear(UnclearReason.valuesMissing)],
+    'check: still not clear, values not read',
+    ocr: [darkReceipt, totalOnlyReceipt],
     (tester, c, l10n) async {
       await toCheck(tester, c, l10n);
-      await tapOn(tester, find.text(l10n.retakePhoto));
-      await tapOn(tester, find.text(l10n.previewRead));
-      await tapOn(tester, find.text(l10n.typeValues));
-      await tapOn(tester, find.text(l10n.checkSave));
-      expectInView(tester, find.text(l10n.ruleTotalMissing));
+      await rescan(tester, l10n);
+      await tapOn(tester, find.text(l10n.unclearContinue));
+      expect(
+        find.text(l10n.valueNotRead, skipOffstage: false),
+        findsNWidgets(3),
+      );
+    },
+  ),
+  Screen('check: after a rescan', ocr: [misreadReceipt, misreadReceipt], (
+    tester,
+    c,
+    l10n,
+  ) async {
+    await toCheck(tester, c, l10n);
+    await rescan(tester, l10n);
+    await scrollTo(tester, find.text(l10n.checkStillWrong));
+  }),
+  Screen(
+    'check: still wrong, asks first',
+    ocr: [misreadReceipt, misreadReceipt],
+    (tester, c, l10n) async {
+      await toCheck(tester, c, l10n);
+      await rescan(tester, l10n);
+      await tapOn(tester, find.text(l10n.checkStillWrong));
+      expect(find.text(l10n.checkWrongTitle), findsOneWidget);
     },
   ),
   Screen(
@@ -261,27 +326,34 @@ final screens = <Screen>[
       await tapOn(tester, find.text(l10n.checkSave));
       expectInView(tester, find.text(l10n.saveFailedTitle));
       expectInView(tester, find.text(l10n.saveOfflineBody), long: true);
-      expect(fieldText(tester, 0), '470.00');
-      expect(fieldText(tester, 1), '83.93');
     },
   ),
   Screen('check: mixed receipt', ocr: [mixedReceipt], toCheck),
+  Screen('saved', ocr: [pharmacyReceipt], (tester, c, l10n) async {
+    await toCheck(tester, c, l10n);
+    await tapOn(tester, find.text(l10n.checkSave));
+    expect(find.text(l10n.savedTitle), findsOneWidget);
+  }),
   Screen(
-    'saved: needs review and flags',
-    ocr: [mixedReceipt],
-    saveFlags: ['overBnpcWeeklyCap', 'unusualFrequency'],
+    'saved: needs review',
+    ocr: [darkReceipt, totalOnlyReceipt],
     (tester, c, l10n) async {
       await toCheck(tester, c, l10n);
-      await tapOn(tester, find.text(l10n.checkSave));
+      await rescan(tester, l10n);
+      await tapOn(tester, find.text(l10n.unclearContinue));
+      await tapOn(tester, find.text(l10n.checkSaveForReview));
+      expect(find.text(l10n.savedTitle), findsOneWidget);
     },
   ),
   Screen('transactions: receipts', (tester, c, l10n) async {
     await go(tester, c, '/transactions');
   }),
-  Screen('transactions: discount history', (tester, c, l10n) async {
-    await go(tester, c, '/transactions');
-    await tapOn(tester, find.text(l10n.historyTabDiscounts));
-  }),
+  Screen('transactions: discount history', openDiscountHistory),
+  Screen(
+    'transactions: receipts for review',
+    history: waitingForReview,
+    openDiscountHistory,
+  ),
   Screen('transactions: nothing yet', history: [], (tester, c, l10n) async {
     await go(tester, c, '/transactions');
   }),
@@ -304,6 +376,14 @@ final screens = <Screen>[
       expect(find.text(l10n.errorOfflineTitle), findsOneWidget);
     },
   ),
+  Screen('transaction details: for review', history: waitingForReview, (
+    tester,
+    c,
+    l10n,
+  ) async {
+    await go(tester, c, '/transactions/ALY-26-0000043');
+    expect(find.text(l10n.valueForReview), findsNWidgets(4));
+  }),
   Screen('digital receipt', (tester, c, l10n) async {
     await go(tester, c, '/transactions/ALY-26-0000011/receipt');
   }),
@@ -311,18 +391,6 @@ final screens = <Screen>[
   Screen('log out dialog', (tester, c, l10n) async {
     await go(tester, c, '/settings');
     await tapOn(tester, find.text(l10n.logoutButton).last);
-  }),
-  Screen('store PIN, wrong', (tester, c, l10n) async {
-    await go(tester, c, '/settings');
-    await tapOn(tester, find.text(l10n.cashierListTitle));
-    await tester.enterText(find.byType(TextField).last, '0000');
-    await tapOn(tester, find.text(l10n.confirm));
-  }),
-  Screen('cashier list', (tester, c, l10n) async {
-    await go(tester, c, '/settings');
-    await tapOn(tester, find.text(l10n.cashierListTitle));
-    await tester.enterText(find.byType(TextField).last, '1234');
-    await tapOn(tester, find.text(l10n.confirm));
   }),
 ];
 
@@ -333,8 +401,7 @@ Future<(ProviderContainer, AppLocalizations)> openScreen(
   required double textScale,
 }) async {
   final backend = FakeBackend()
-    ..transactions = screen.history ?? sampleHistory()
-    ..saveFlags = screen.saveFlags;
+    ..transactions = screen.history ?? sampleHistory();
   for (final request in screen.unreachable) {
     backend.routes[request] = offline;
   }

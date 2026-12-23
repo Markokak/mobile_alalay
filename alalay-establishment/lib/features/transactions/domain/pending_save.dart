@@ -20,8 +20,7 @@ class PendingSave {
     required this.discountCentavos,
     required this.discountType,
     required this.itemCategories,
-    required this.receiptStatus,
-    required this.cashierCorrected,
+    required this.reviewReasons,
     this.receiptNumber,
     this.photoPath,
     this.photoCopied = false,
@@ -41,8 +40,7 @@ class PendingSave {
     discountCentavos: draft.discountCentavos,
     discountType: draft.discountType,
     itemCategories: draft.itemCategories,
-    receiptStatus: draft.receiptStatus,
-    cashierCorrected: draft.cashierCorrected,
+    reviewReasons: draft.reviewReasons,
     receiptNumber: draft.receiptNumber,
     photoPath: draft.receiptImagePath,
   );
@@ -56,18 +54,22 @@ class PendingSave {
   /// When the cashier first tapped Save (UTC).
   final DateTime startedAt;
   final String cashierName;
-  final int totalCentavos;
-  final int discountCentavos;
-  final DiscountType discountType;
+
+  /// As they were sent: null for a value that could not be read.
+  final int? totalCentavos;
+  final int? discountCentavos;
+  final DiscountType? discountType;
   final List<ItemCategory> itemCategories;
-  final ReceiptStatus receiptStatus;
-  final bool cashierCorrected;
+  final List<ReviewReason> reviewReasons;
   final String? receiptNumber;
 
   /// The receipt photo: the camera's temporary file, or the copy in app
   /// storage when [photoCopied] is true.
   final String? photoPath;
   final bool photoCopied;
+
+  /// The cashier reported the values as wrong, so they are not shown.
+  bool get valuesWrong => reviewReasons.contains(ReviewReason.wrongValues);
 
   /// The same save again, for the same card: same values, same
   /// [clientRequestId].
@@ -79,8 +81,7 @@ class PendingSave {
     discountCentavos: discountCentavos,
     discountType: discountType,
     itemCategories: itemCategories,
-    receiptStatus: receiptStatus,
-    cashierCorrected: cashierCorrected,
+    reviewReasons: reviewReasons,
     clientRequestId: clientRequestId,
     receiptNumber: receiptNumber,
     receiptImagePath: photoPath,
@@ -100,8 +101,7 @@ class PendingSave {
     discountCentavos: discountCentavos,
     discountType: discountType,
     itemCategories: itemCategories,
-    receiptStatus: receiptStatus,
-    cashierCorrected: cashierCorrected,
+    reviewReasons: reviewReasons,
     receiptNumber: receiptNumber,
     photoPath: photoPath ?? this.photoPath,
     photoCopied: photoCopied ?? this.photoCopied,
@@ -115,15 +115,20 @@ class PendingSave {
     cardKey: json['cardKey'] as String,
     startedAt: DateTime.parse(json['startedAt'] as String).toUtc(),
     cashierName: json['cashierName'] as String,
-    totalCentavos: json['totalCentavos'] as int,
-    discountCentavos: json['discountCentavos'] as int,
-    discountType: DiscountType.values.byName(json['discountType'] as String),
+    totalCentavos: json['totalCentavos'] as int?,
+    discountCentavos: json['discountCentavos'] as int?,
+    discountType: switch (json['discountType']) {
+      null => null,
+      final Object name => DiscountType.values.byName(name as String),
+    },
     itemCategories: [
       for (final c in json['itemCategories'] as List)
         ItemCategory.values.byName(c as String),
     ],
-    receiptStatus: ReceiptStatus.values.byName(json['receiptStatus'] as String),
-    cashierCorrected: json['cashierCorrected'] as bool,
+    reviewReasons: [
+      for (final r in json['reviewReasons'] as List)
+        ReviewReason.values.byName(r as String),
+    ],
     receiptNumber: json['receiptNumber'] as String?,
     photoPath: json['photoPath'] as String?,
     photoCopied: json['photoCopied'] as bool? ?? false,
@@ -137,10 +142,9 @@ class PendingSave {
     'cashierName': cashierName,
     'totalCentavos': totalCentavos,
     'discountCentavos': discountCentavos,
-    'discountType': discountType.toJson(),
+    'discountType': discountType?.toJson(),
     'itemCategories': itemCategories.map((c) => c.toJson()).toList(),
-    'receiptStatus': receiptStatus.toJson(),
-    'cashierCorrected': cashierCorrected,
+    'reviewReasons': reviewReasons.map((r) => r.toJson()).toList(),
     'receiptNumber': ?receiptNumber,
     'photoPath': ?photoPath,
     'photoCopied': photoCopied,

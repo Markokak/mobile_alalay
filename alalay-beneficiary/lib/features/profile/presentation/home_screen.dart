@@ -268,9 +268,14 @@ class _Total extends StatelessWidget {
       );
     }
     final total = Money.format(summary.totalDiscountCentavos);
-    final count = l10n.homeFromPurchases(summary.transactionCount);
+    final leftOut = summary.withoutAmountCount;
+    // Not "No purchases yet" while the only purchases are under review.
+    final count = summary.transactionCount == 0 && leftOut > 0
+        ? null
+        : l10n.homeFromPurchases(summary.transactionCount);
+    final note = leftOut == 0 ? null : l10n.totalLeftOut(leftOut);
     return Semantics(
-      label: '${l10n.homeTotalDiscounts}: $total, $count',
+      label: ['${l10n.homeTotalDiscounts}: $total', ?count, ?note].join('. '),
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,10 +289,15 @@ class _Total extends StatelessWidget {
             total,
             style: AppTextStyles.amountLarge.copyWith(color: palette.primary),
           ),
-          Text(
-            count,
-            style: AppTextStyles.body.copyWith(color: palette.textSecondary),
-          ),
+          if (count != null)
+            Text(
+              count,
+              style: AppTextStyles.body.copyWith(color: palette.textSecondary),
+            ),
+          if (note != null) ...[
+            const SizedBox(height: 6),
+            Text(note, style: AppTextStyles.body.copyWith(color: palette.text)),
+          ],
         ],
       ),
     );

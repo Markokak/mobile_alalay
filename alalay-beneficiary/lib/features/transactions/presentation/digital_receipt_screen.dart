@@ -5,7 +5,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/manila_time.dart';
-import '../../../core/utils/money.dart';
 import '../../../core/widgets/alalay_logo.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/key_value_row.dart';
@@ -15,6 +14,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/whole_word_text.dart';
 import '../../../l10n/l10n.dart';
 import '../domain/beneficiary_transaction.dart';
+import 'widgets/amount_rows.dart';
 import 'widgets/transaction_tile.dart';
 
 /// A digital receipt drawn from the saved transaction. It is not an official
@@ -42,9 +42,6 @@ class DigitalReceiptScreen extends StatelessWidget {
     }
 
     final store = tx.establishment;
-    final items = tx.itemCategories.isEmpty
-        ? l10n.receiptNoItems
-        : tx.itemCategories.map(l10n.category).join(', ');
     final centered = TextAlign.center;
 
     final paper = DecoratedBox(
@@ -93,19 +90,9 @@ class DigitalReceiptScreen extends StatelessWidget {
               label: l10n.receiptDateTime,
               value: ManilaTime.dateTime(tx.createdAt),
             ),
-            KeyValueRow(label: l10n.receiptItems, value: items),
+            KeyValueRow(label: l10n.receiptItems, value: l10n.itemsOf(tx)),
             const _DashedDivider(),
-            KeyValueRow(
-              label: l10n.detailsPurchaseAmount,
-              value: Money.format(tx.totalCentavos),
-            ),
-            KeyValueRow(
-              label: l10n.detailsDiscount(l10n.discountType(tx.discountType)),
-              value: '\u2212${Money.format(tx.discountCentavos)}',
-              valueStyle: AppTextStyles.bodyStrong.copyWith(
-                color: palette.success,
-              ),
-            ),
+            AmountRows(tx),
             const _DashedDivider(),
             KeyValueRow(
               label: l10n.receiptCardType,

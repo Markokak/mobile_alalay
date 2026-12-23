@@ -58,6 +58,40 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a receipt without amounts is counted, left out of the total '
+        'and never shown as ₱0.00', (tester) async {
+      final backend = FakeBackend()
+        ..transactions = [
+          transactionJson(
+            reference: 'ALY-26-0000021',
+            createdAt: '2026-12-22T03:00:00.000Z',
+            discountCentavos: 5000,
+          ),
+          unconfirmedJson(
+            reference: 'ALY-26-0000022',
+            createdAt: '2026-12-22T02:00:00.000Z',
+          ),
+        ];
+      await pumpApp(tester, backend: backend);
+
+      expect(
+        find.bySemanticsLabel(RegExp(r"^Today's transactions: 2\.")),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(r'^Total discounts issued: ₱50\.00\.')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('1 receipt for review is not in this total.'),
+        findsOneWidget,
+      );
+      await scrollToEnd(tester);
+      expect(find.text('For review'), findsOneWidget);
+      expect(find.text('₱0.00'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('Verify card opens the Verify tab', (tester) async {
       final container = await pumpApp(tester);
       await tapOn(tester, find.text('Verify card'));

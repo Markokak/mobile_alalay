@@ -28,7 +28,10 @@ abstract final class AppConfig {
   );
   static const Duration connectTimeout = Duration(seconds: 10);
   static const Duration receiveTimeout = Duration(seconds: 20);
-  static const Duration sendTimeout = Duration(seconds: 30);
+
+  /// Saving a transaction sends its receipt photo (up to 5 MB) in the same
+  /// request.
+  static const Duration sendTimeout = Duration(seconds: 60);
 
   /// Retries for idempotent requests (GET) on timeouts and connection errors.
   /// Saving is never retried on its own: the cashier taps Save again, and the
@@ -41,23 +44,15 @@ abstract final class AppConfig {
   // is on, and refuses to start with it in production.
 
   // ---------------------------------------------------------------------------
-  // Business time and discount rules
+  // Business time
   // ---------------------------------------------------------------------------
 
   /// Asia/Manila is UTC+8 with no daylight saving time. "Today" and every
   /// date on screen follow business time, whatever the phone's time zone.
   static const Duration businessTimeOffset = Duration(hours: 8);
 
-  /// First day of the BNPC week (backend `WEEK_STARTS_ON`).
-  static const int weekStartsOn = DateTime.monday;
-
-  /// JAO 24-02: ₱125.00 of BNPC discount per week. Used only when the card
-  /// check did not send the cap (`bnpcWeeklyCapCentavos`).
-  static const double bnpcWeeklyCapDiscount = 125.00;
-  static const bool bnpcCarryOver = false;
-
-  /// Pesos. Differences at or below this are treated as equal.
-  static const double amountTolerance = 0.01;
+  // The weekly BNPC (5%) total and its limit are worked out by the server for
+  // the staff of the Web Portal. This app does not show them.
 
   // ---------------------------------------------------------------------------
   // Cardholder ID
@@ -84,16 +79,15 @@ abstract final class AppConfig {
   // Receipt OCR
   // ---------------------------------------------------------------------------
 
-  /// When false, values read from the photo cannot be changed and the
-  /// cashier can only retake. [OPEN H6]
-  static const bool allowCashierOcrCorrection = true;
+  // Values read from the photo cannot be typed or changed in the app: the
+  // cashier checks them and rescans the receipt when one is wrong.
 
   /// [OPEN]
   static const ItemCategorySource itemCategorySource =
       ItemCategorySource.receiptKeywords;
 
-  /// Photos of one receipt that may come out unclear. After the last one,
-  /// the cashier types the values and the record is saved for review.
+  /// Photos of one receipt that are read before it may be saved for review:
+  /// the first photo and one rescan.
   static const int receiptPhotoAttempts = 2;
 
   /// Same receipt number at the same establishment. [SUGGESTION]
@@ -101,10 +95,6 @@ abstract final class AppConfig {
   /// the save with 409 `DUPLICATE_RECEIPT`. When on, the app reads the
   /// receipt number and sends it.
   static const bool enableDuplicateReceiptCheck = false;
-
-  /// When false, the receipt photo is deleted right after OCR and only the
-  /// values are kept and sent. [OPEN O9]
-  static const bool storeReceiptImage = true;
 
   /// Image quality gate applied before and after OCR.
   static const int minReceiptImageShortSide = 600;
@@ -126,16 +116,11 @@ abstract final class AppConfig {
   static const int historyWindowDays = 90;
 
   // ---------------------------------------------------------------------------
-  // Establishment PIN
+  // Cashier on duty
   // ---------------------------------------------------------------------------
 
-  static const int pinMinLength = 4;
-  static const int pinMaxLength = 6;
-  static const int pinMaxAttempts = 5;
-  static const Duration pinLockoutDuration = Duration(seconds: 30);
-
-  /// How long a correct PIN keeps the cashier list editor open.
-  static const Duration pinUnlockWindow = Duration(minutes: 5);
+  /// Longest name the server accepts with a transaction (`cashierName`).
+  static const int cashierNameMaxLength = 60;
 
   // ---------------------------------------------------------------------------
   // Home and display

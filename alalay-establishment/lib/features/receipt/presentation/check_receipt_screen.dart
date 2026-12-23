@@ -11,11 +11,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/id_masker.dart';
-import '../../../core/utils/money.dart';
 import '../../../core/utils/scroll_into_view.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/card_type_badge.dart';
-import '../../../core/widgets/form_fields.dart';
 import '../../../core/widgets/info_card.dart';
 import '../../../core/widgets/key_value_row.dart';
 import '../../../core/widgets/outlined_app_button.dart';
@@ -23,11 +21,12 @@ import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../../l10n/l10n.dart';
 import '../../auth/data/auth_repository.dart';
-import '../../cashier/data/cashier_list_repository.dart';
+import '../../cashier/data/current_cashier.dart';
 import '../../transactions/data/pending_save_store.dart';
 import '../../transactions/data/transaction_repository.dart';
 import '../../transactions/domain/discount_transaction.dart';
 import '../../transactions/domain/new_transaction.dart';
+import '../../transactions/presentation/widgets/transaction_values.dart';
 import '../../verify/domain/cardholder.dart';
 import '../../verify/presentation/verification_flow.dart';
 import '../data/receipt_camera.dart';
@@ -40,16 +39,17 @@ enum _SaveFailure {
   offline,
   cardExpired,
   cardNotValid,
-  unknownCashier,
   duplicateReceipt,
+  photo,
   other,
 }
 
-/// Step 3 (design 10): the values read from the receipt, which the cashier
-/// checks and can correct before saving. When the photo stayed unclear, the
-/// cashier types them here (style of design 09) and the record is saved for
-/// review with the photo. Nothing assumes 20%: the discount type comes from
-/// the receipt or the cashier.
+/// Step 3 (design 10): the values read from the receipt. The cashier compares
+/// them with the paper receipt and saves, or rescans when one is wrong;
+/// nothing can be typed. The receipt is saved for review when it has both 5%
+/// and 20%, when it is still unclear after a rescan, or when the cashier says
+/// that the values are still wrong after a rescan. A value that was not read
+/// stays empty.
 class CheckReceiptScreen extends ConsumerStatefulWidget {
   const CheckReceiptScreen({super.key});
 
@@ -58,30 +58,24 @@ class CheckReceiptScreen extends ConsumerStatefulWidget {
 }
 
 class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _purchaseKey = GlobalKey();
-  final _discountKey = GlobalKey();
-  final _typeKey = GlobalKey();
   final _failureKey = GlobalKey();
 
   // Taken when the screen opens; the flow is cleared once the record is
   // saved, while this page is still closing.
   Cardholder? _cardholder;
-  String? _photoPath;
-  OcrResult? _ocr;
-  bool _typed = false;
-  DiscountType? _readType;
-  Set<ItemCategory> _readCategories = const {};
-  bool _categoriesSuggested = false;
+  late final String _photoPath;
+  late final String _clientRequestId;
+  late final OcrResult _read;
+  late final DiscountType? _type;
+  late final bool _unclear;
+  late final bool _rescanned;
 
-  final _purchase = TextEditingController();
-  final _discount = TextEditingController();
-  DiscountType? _type;
-  Set<ItemCategory> _categories = {};
+  /// The cashier reported the values as wrong after a rescan. Stays on, so
+  /// saving again after a lost connection sends the same report.
+  bool _stillWrong = false;
 
-  bool _submitted = false;
   bool _saving = false;
-  bool _retaking = false;
+  bool _rescanning = false;
   _SaveFailure? _failure;
   ApiException? _failureError;
   ReceiptCameraFailure? _cameraFailure;
@@ -90,138 +84,57 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
   void initState() {
     super.initState();
     final flow = ref.read(verificationFlowProvider);
-    final valid = flow.valid;
-    if (valid == null || !flow.readyToCheck) return;
-    _cardholder = valid.cardholder;
-    _photoPath = flow.photoPath;
-    final ocr = flow.ocr;
-    _ocr = ocr;
-    _typed = flow.typingValues;
-    final suggestion = ocr == null
-        ? flow.typedCategories
-        : null; // values typed: categories from the unclear photo or store
-    final categories = ocr?.categories ?? suggestion?.categories ?? const [];
-    _readCategories = categories.toSet();
-    _categories = categories.toSet();
-    _categoriesSuggested =
-        ocr?.categoriesSuggested ?? suggestion?.suggested ?? false;
-    if (ocr != null) {
-      _readType = DiscountRules.classify(has5: ocr.has5, has20: ocr.has20);
-      _type = _readType;
-      _purchase.text = Money.toPlain(ocr.purchaseCentavos);
-      _discount.text = Money.toPlain(ocr.discountCentavos);
-    }
+    final read = flow.ocr;
+    final path = flow.photoPath;
+    final requestId = flow.clientRequestId;
+    if (read == null || path == null || requestId == null) return;
+    _cardholder = flow.valid?.cardholder;
+    _photoPath = path;
+    _clientRequestId = requestId;
+    _read = read;
+    _type = DiscountRules.classify(has5: read.has5, has20: read.has20);
+    _unclear = flow.unclear != null;
+    _rescanned = flow.rescanned;
   }
 
-  @override
-  void dispose() {
-    _purchase.dispose();
-    _discount.dispose();
-    super.dispose();
-  }
+  bool get _mixed => _type == DiscountType.mixed;
 
-  bool get _editable => AppConfig.allowCashierOcrCorrection || _typed;
-
-  int get _purchaseCentavos => Money.parseToCentavos(_purchase.text) ?? 0;
-  int get _discountCentavos => Money.parseToCentavos(_discount.text) ?? 0;
-
-  bool get _purchaseChanged =>
-      _ocr != null && _purchaseCentavos != _ocr!.purchaseCentavos;
-  bool get _discountChanged =>
-      _ocr != null && _discountCentavos != _ocr!.discountCentavos;
-  bool get _typeChanged => _ocr != null && _type != _readType;
-  bool get _categoriesChanged =>
-      _categories.length != _readCategories.length ||
-      !_categories.containsAll(_readCategories);
-
-  /// Sent as `cashierCorrected`: typed values, or any value changed from
-  /// what was read.
-  bool get _corrected =>
-      _typed ||
-      _purchaseChanged ||
-      _discountChanged ||
-      _typeChanged ||
-      _categoriesChanged;
-
-  int get _twentyLines => _ocr?.twentyPercentLineCount ?? 0;
-
-  List<RuleIssue> _issues(Cardholder cardholder) {
-    final type = _type;
-    return DiscountRules.validate(
-      totalCentavos: _purchaseCentavos,
-      discountCentavos: _discountCentavos,
-      discountType: type,
-      twentyPercentLineCount: _twentyLines,
-      usedBnpcThisWeekCentavos: cardholder.currentWeekBnpcDiscountCentavos,
-      bnpcPortionCentavos: type == null
-          ? 0
-          : DiscountRules.bnpcPortion(
-              type: type,
-              discountCentavos: _discountCentavos,
-              ocrFivePercentCentavos: _ocr?.fivePercentDiscountCentavos ?? 0,
-            ),
-      bnpcCapCentavos: cardholder.bnpcWeeklyCapCentavos,
-    );
-  }
-
-  bool _has(List<RuleIssue> issues, RuleCode code) =>
-      issues.any((i) => i.code == code);
-
+  /// Saves the values as read, with the reasons for a review, if any.
   Future<void> _save() async {
     final cardholder = _cardholder;
     final session = ref.read(authSessionProvider);
     final cashier = ref.read(currentCashierProvider);
     if (cardholder == null || session == null || cashier == null) return;
 
-    final issues = _issues(cardholder);
-    setState(() {
-      _submitted = true;
-      _failure = null;
-      _failureError = null;
-    });
-    _formKey.currentState?.validate();
-    final type = _type;
-    final problem = issues.where((i) => i.blocking).firstOrNull;
-    if (problem != null || type == null) {
-      _showProblem(problem?.code);
-      return;
-    }
-
-    final flowNotifier = ref.read(verificationFlowProvider.notifier);
+    final flow = ref.read(verificationFlowProvider.notifier);
     final draft = NewTransaction(
       cardholder: cardholder,
       establishmentId: session.establishment.id,
-      cashierName: cashier.name,
-      totalCentavos: _purchaseCentavos,
-      discountCentavos: _discountCentavos,
-      discountType: type,
-      itemCategories: ItemCategory.values.where(_categories.contains).toList(),
-      receiptStatus: DiscountRules.statusFor(
-        type,
-        typedByCashier: _typed,
-        twentyPercentLineCount: _twentyLines,
-      ),
-      cashierCorrected: _corrected,
+      cashierName: cashier,
+      totalCentavos: _read.purchaseCentavos,
+      discountCentavos: _read.discountCentavos,
+      discountType: _type,
+      itemCategories: _read.categories,
+      reviewReasons: [
+        if (_unclear) ReviewReason.unclear,
+        if (_stillWrong) ReviewReason.wrongValues,
+      ],
       // The same ID for every attempt on this receipt.
-      clientRequestId: flowNotifier.ensureRequestId(),
-      receiptNumber: AppConfig.enableDuplicateReceiptCheck
-          ? _ocr?.receiptNumber
-          : null,
-      receiptImagePath: AppConfig.storeReceiptImage ? _photoPath : null,
+      clientRequestId: _clientRequestId,
+      receiptNumber: _read.receiptNumber,
+      receiptImagePath: _photoPath,
     );
 
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _failure = null;
+      _failureError = null;
+    });
     try {
-      final result = await ref
-          .read(transactionRepositoryProvider)
-          .create(draft);
-      final saved = result.transaction;
-      // The camera's temporary file: a kept photo was copied to app storage.
-      if (_photoPath != saved.receiptImagePath) {
-        await deleteQuietly(_photoPath);
-      }
+      final saved = await ref.read(transactionRepositoryProvider).create(draft);
+      await deleteQuietly(_photoPath);
       ref.read(transactionsProvider.notifier).addLocal(saved);
-      flowNotifier.setSaved(saved, photoPending: result.photoPending);
+      flow.setSaved(saved);
       if (mounted) context.go(VerifyRoutes.saved);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -232,8 +145,11 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
             : switch (e.code) {
                 'CARD_EXPIRED' => _SaveFailure.cardExpired,
                 'CARD_NOT_VALID' => _SaveFailure.cardNotValid,
-                'UNKNOWN_CASHIER' => _SaveFailure.unknownCashier,
                 'DUPLICATE_RECEIPT' => _SaveFailure.duplicateReceipt,
+                'IMAGE_REQUIRED' ||
+                'UNSUPPORTED_IMAGE' ||
+                'FILE_TOO_LARGE' ||
+                'UPLOAD_ERROR' => _SaveFailure.photo,
                 _ => _SaveFailure.other,
               };
       });
@@ -251,39 +167,55 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
     }
   }
 
-  /// Save is at the end of the page, so the value that stops it is brought
-  /// into view.
-  void _showProblem(RuleCode? code) => scrollIntoView(switch (code) {
-    RuleCode.totalMissing => _purchaseKey,
-    RuleCode.discountMissing || RuleCode.discountAboveTotal => _discountKey,
-    _ => _typeKey,
-  });
+  /// Asks first: no amounts are shown or counted for this receipt until
+  /// staff have checked it.
+  Future<void> _saveStillWrong() async {
+    final l10n = context.l10n;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.checkWrongTitle),
+        content: Text(l10n.checkWrongBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.checkSaveForReview),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _stillWrong = true);
+    await _save();
+  }
 
-  /// Opens the camera; a new photo goes back to the preview to be read.
-  Future<void> _retake() async {
+  /// Opens the camera; the new photo goes to the preview to be read.
+  Future<void> _rescan() async {
     setState(() {
-      _retaking = true;
+      _rescanning = true;
       _cameraFailure = null;
     });
     try {
       final path = await ref.read(receiptCameraProvider).takePhoto();
       if (path == null || !mounted) return;
-      final old = ref.read(verificationFlowProvider).photoPath;
       ref.read(verificationFlowProvider.notifier).setPhoto(path);
-      if (old != path) await deleteQuietly(old);
+      if (_photoPath != path) await deleteQuietly(_photoPath);
       if (mounted) context.pop();
     } on ReceiptCameraException catch (e) {
       if (!mounted) return;
       setState(() => _cameraFailure = e.failure);
       scrollIntoView(_failureKey);
     } finally {
-      if (mounted) setState(() => _retaking = false);
+      if (mounted) setState(() => _rescanning = false);
     }
   }
 
   void _back() {
-    if (_saving || _retaking) return;
-    ref.read(verificationFlowProvider.notifier).leaveCheck();
+    if (_saving || _rescanning) return;
     context.pop();
   }
 
@@ -293,34 +225,16 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
     context.go(VerifyRoutes.root);
   }
 
-  void _toggleCategory(ItemCategory c) => setState(
-    () => _categories.contains(c) ? _categories.remove(c) : _categories.add(c),
-  );
-
   @override
   Widget build(BuildContext context) {
     final cardholder = _cardholder;
     if (cardholder == null) return const SizedBox.shrink();
     final l10n = context.l10n;
-    final palette = context.palette;
     final session = ref.watch(authSessionProvider);
     final cashier = ref.watch(currentCashierProvider);
 
-    final issues = _issues(cardholder);
-    final type = _type;
-    final status = type == null
-        ? null
-        : DiscountRules.statusFor(
-            type,
-            typedByCashier: _typed,
-            twentyPercentLineCount: _twentyLines,
-          );
-    final reviewReasons = [
-      if (type == DiscountType.mixed) l10n.checkNeedsReviewMixed,
-      if (_twentyLines > 1) l10n.checkNeedsReviewMultiple,
-    ];
-    final busy = _saving || _retaking;
-    final enabled = _editable && !busy;
+    final forReview = _unclear || _mixed || _stillWrong;
+    final busy = _saving || _rescanning;
     final masked = IdMasker.mask(cardholder.idNumber);
     final name = AppConfig.showCardholderName ? cardholder.displayName : null;
     final establishment = session?.establishment;
@@ -333,297 +247,143 @@ class _CheckReceiptScreenState extends ConsumerState<CheckReceiptScreen> {
       child: AppScaffold(
         title: l10n.checkTitle,
         onBack: _back,
-        body: Form(
-          key: _formKey,
-          autovalidateMode: _submitted
-              ? AutovalidateMode.always
-              : AutovalidateMode.disabled,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // The page title already says "Check before saving".
-              StatusBanner(tone: BannerTone.info, message: l10n.checkBody),
-              if (_typed) ...[
-                const SizedBox(height: 12),
-                StatusBanner(
-                  tone: BannerTone.warning,
-                  icon: Icons.keyboard_outlined,
-                  title: l10n.checkTypedTitle,
-                  message: l10n.checkTypedBody,
-                ),
-              ],
-              if (status == ReceiptStatus.needsReview &&
-                  reviewReasons.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                StatusBanner(
-                  tone: BannerTone.warning,
-                  icon: Icons.flag_outlined,
-                  title: l10n.checkNeedsReviewTitle,
-                  message: reviewReasons.join(' '),
-                ),
-              ],
-              if (_has(issues, RuleCode.bnpcCap)) ...[
-                const SizedBox(height: 12),
-                StatusBanner(
-                  tone: BannerTone.info,
-                  title: l10n.flagOverBnpcCap,
-                  message: l10n.checkBnpcBody(
-                    Money.format(
-                      cardholder.bnpcWeeklyCapCentavos ??
-                          DiscountRules.bnpcWeeklyCapCentavos,
-                    ),
-                    Money.format(cardholder.currentWeekBnpcDiscountCentavos),
-                  ),
-                ),
-              ],
-              if (_submitted && _has(issues, RuleCode.singleCard)) ...[
-                const SizedBox(height: 12),
-                StatusBanner(
-                  tone: BannerTone.error,
-                  title: l10n.checkErrorTitle,
-                  message: l10n.ruleSingleCard,
-                  liveRegion: true,
-                ),
-              ],
-              const SizedBox(height: 16),
-              InfoCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (name != null)
-                      KeyValueRow(label: l10n.resultCardholder, value: name),
-                    KeyValueRow(
-                      label: l10n.resultCardType,
-                      valueWidget: CardTypeBadge(cardType: cardholder.cardType),
-                    ),
-                    KeyValueRow(
-                      label: l10n.resultCardNumber,
-                      value: masked,
-                      semanticValue: l10n.maskedNumberSemantics(
-                        IdMasker.visibleTail(masked),
-                      ),
-                    ),
-                    const CardDivider(),
-                    AmountField(
-                      key: _purchaseKey,
-                      label: l10n.labelPurchase,
-                      controller: _purchase,
-                      enabled: enabled,
-                      helper: _ocr?.purchaseEstimated == true
-                          ? l10n.checkPurchaseEstimated
-                          : l10n.checkPurchaseHelper,
-                      labelTrailing: _purchaseChanged
-                          ? const ChangedMarker()
-                          : null,
-                      validator: (_) => _has(issues, RuleCode.totalMissing)
-                          ? l10n.ruleTotalMissing
-                          : null,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: 16),
-                    AmountField(
-                      key: _discountKey,
-                      label: l10n.labelDiscount,
-                      controller: _discount,
-                      enabled: enabled,
-                      helper: l10n.checkDiscountHelper,
-                      textInputAction: TextInputAction.done,
-                      labelTrailing: _discountChanged
-                          ? const ChangedMarker()
-                          : null,
-                      validator: (_) {
-                        if (_has(issues, RuleCode.discountMissing)) {
-                          return l10n.ruleDiscountMissing;
-                        }
-                        if (_has(issues, RuleCode.discountAboveTotal)) {
-                          return l10n.ruleDiscountAboveTotal;
-                        }
-                        return null;
-                      },
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: 20),
-                    _ChoiceGroup(
-                      key: _typeKey,
-                      label: l10n.labelDiscountType,
-                      changed: _typeChanged,
-                      error: _submitted && type == null
-                          ? l10n.ruleDiscountTypeMissing
-                          : null,
-                      children: [
-                        for (final t in DiscountType.values)
-                          SelectChip(
-                            label: l10n.discountType(t),
-                            selected: type == t,
-                            exclusive: true,
-                            onTap: enabled
-                                ? () => setState(() => _type = t)
-                                : null,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    _ChoiceGroup(
-                      label: l10n.labelCategories,
-                      changed: _categoriesChanged,
-                      helper: _readCategories.isEmpty
-                          ? null
-                          : _categoriesSuggested
-                          ? l10n.checkCategoriesSuggested
-                          : l10n.checkCategoriesFromReceipt,
-                      children: [
-                        for (final c in ItemCategory.values)
-                          SelectChip(
-                            label: l10n.category(c),
-                            selected: _categories.contains(c),
-                            onTap: enabled ? () => _toggleCategory(c) : null,
-                          ),
-                      ],
-                    ),
-                    const CardDivider(),
-                    KeyValueRow(
-                      label: l10n.labelCashier,
-                      value: cashier?.name ?? l10n.notSet,
-                    ),
-                    if (establishment != null)
-                      KeyValueRow(
-                        label: l10n.labelEstablishment,
-                        value: establishment.branch.isEmpty
-                            ? establishment.name
-                            : '${establishment.name} · ${establishment.branch}',
-                      ),
-                  ],
-                ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The page title already says "Check before saving".
+            StatusBanner(tone: BannerTone.info, message: l10n.checkBody),
+            if (forReview) ...[
+              const SizedBox(height: 12),
+              StatusBanner(
+                tone: BannerTone.warning,
+                icon: Icons.fact_check_outlined,
+                title: l10n.checkNeedsReviewTitle,
+                message: [
+                  if (_mixed) l10n.reviewMixed,
+                  if (_unclear) l10n.checkUnclearBody,
+                  if (_stillWrong) l10n.reviewWrongValues,
+                ].join(' '),
               ),
-              if (_photoPath != null) ...[
-                const SizedBox(height: 16),
-                _PhotoCard(path: _photoPath!),
-              ],
-              // Beside the buttons that failed, not at the top of the page.
-              Column(
-                key: _failureKey,
+            ],
+            const SizedBox(height: 16),
+            InfoCard(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (_failure != null) ...[
-                    const SizedBox(height: 16),
-                    _SaveFailureBanner(
-                      failure: _failure!,
-                      error: _failureError,
-                      onChangeCashier: () =>
-                          unawaited(context.push('/select-cashier')),
-                      onVerifyAnother: _verifyAnother,
+                  if (name != null)
+                    KeyValueRow(label: l10n.resultCardholder, value: name),
+                  KeyValueRow(
+                    label: l10n.resultCardType,
+                    valueWidget: CardTypeBadge(cardType: cardholder.cardType),
+                  ),
+                  KeyValueRow(
+                    label: l10n.resultCardNumber,
+                    value: masked,
+                    semanticValue: l10n.maskedNumberSemantics(
+                      IdMasker.visibleTail(masked),
                     ),
+                  ),
+                  const CardDivider(),
+                  TransactionValues(
+                    totalCentavos: _read.purchaseCentavos,
+                    discountCentavos: _read.discountCentavos,
+                    discountType: _type,
+                    categories: _read.categories,
+                    unknown: l10n.valueNotRead,
+                  ),
+                  const SizedBox(height: 6),
+                  _Note(l10n.checkPurchaseHelper),
+                  if (_read.categoriesSuggested) ...[
+                    const SizedBox(height: 6),
+                    _Note(l10n.checkCategoriesSuggested),
                   ],
-                  if (_cameraFailure != null) ...[
-                    const SizedBox(height: 16),
-                    StatusBanner(
-                      tone: BannerTone.error,
-                      icon: Icons.no_photography_outlined,
-                      title: l10n.captureCameraTitle,
-                      message:
-                          _cameraFailure == ReceiptCameraFailure.accessDenied
-                          ? l10n.captureCameraDenied
-                          : l10n.captureCameraFailed,
-                      liveRegion: true,
+                  const CardDivider(),
+                  KeyValueRow(
+                    label: l10n.labelCashier,
+                    value: cashier ?? l10n.notSet,
+                  ),
+                  if (establishment != null)
+                    KeyValueRow(
+                      label: l10n.labelEstablishment,
+                      value: establishment.branch.isEmpty
+                          ? establishment.name
+                          : '${establishment.name} · ${establishment.branch}',
                     ),
-                  ],
                 ],
               ),
-              const SizedBox(height: 20),
-              PrimaryButton(
-                label: l10n.checkSave,
-                icon: Icons.save_outlined,
-                loading: _saving,
-                loadingLabel: l10n.checkSaving,
-                onPressed: _retaking ? null : _save,
-              ),
+            ),
+            const SizedBox(height: 16),
+            _PhotoCard(path: _photoPath),
+            // Beside the buttons that failed, not at the top of the page.
+            Column(
+              key: _failureKey,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_failure != null) ...[
+                  const SizedBox(height: 16),
+                  _SaveFailureBanner(
+                    failure: _failure!,
+                    error: _failureError,
+                    onVerifyAnother: _verifyAnother,
+                  ),
+                ],
+                if (_cameraFailure != null) ...[
+                  const SizedBox(height: 16),
+                  StatusBanner(
+                    tone: BannerTone.error,
+                    icon: Icons.no_photography_outlined,
+                    title: l10n.captureCameraTitle,
+                    message: _cameraFailure == ReceiptCameraFailure.accessDenied
+                        ? l10n.captureCameraDenied
+                        : l10n.captureCameraFailed,
+                    liveRegion: true,
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 20),
+            PrimaryButton(
+              label: forReview ? l10n.checkSaveForReview : l10n.checkSave,
+              icon: Icons.save_outlined,
+              loading: _saving,
+              loadingLabel: l10n.checkSaving,
+              onPressed: _rescanning ? null : _save,
+            ),
+            const SizedBox(height: 12),
+            OutlinedAppButton(
+              label: l10n.rescanReceipt,
+              icon: Icons.photo_camera_outlined,
+              onPressed: busy ? null : _rescan,
+            ),
+            // An unclear receipt is saved for review anyway.
+            if (_rescanned && !_unclear && !_stillWrong) ...[
               const SizedBox(height: 12),
               OutlinedAppButton(
-                label: l10n.retakePhoto,
-                icon: Icons.photo_camera_outlined,
-                onPressed: busy ? null : _retake,
+                label: l10n.checkStillWrong,
+                icon: Icons.fact_check_outlined,
+                onPressed: busy ? null : _saveStillWrong,
               ),
-              if (!_editable) ...[
-                const SizedBox(height: 12),
-                Text(
-                  l10n.valuesAsRead,
-                  style: AppTextStyles.body.copyWith(
-                    color: palette.textSecondary,
-                  ),
-                ),
-              ],
             ],
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// A labelled group of chips, with an optional helper line, a "Changed by
-/// cashier" marker and an error line (icon and words, not color alone).
-class _ChoiceGroup extends StatelessWidget {
-  const _ChoiceGroup({
-    super.key,
-    required this.label,
-    required this.children,
-    this.changed = false,
-    this.helper,
-    this.error,
-  });
+/// A small line under the values.
+class _Note extends StatelessWidget {
+  const _Note(this.text);
 
-  final String label;
-  final List<Widget> children;
-  final bool changed;
-  final String? helper;
-  final String? error;
+  final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Semantics(header: true, child: FieldLabel(label)),
-            if (changed) const ChangedMarker(),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: children),
-        if (helper != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            helper!,
-            style: AppTextStyles.caption.copyWith(color: palette.textSecondary),
-          ),
-        ],
-        if (error != null) ...[
-          const SizedBox(height: 8),
-          Semantics(
-            liveRegion: true,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.error, size: 20, color: palette.error),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    error!,
-                    style: AppTextStyles.body.copyWith(color: palette.error),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Text(
+    text,
+    style: AppTextStyles.caption.copyWith(
+      color: context.palette.textSecondary,
+    ),
+  );
 }
 
 /// The photo that is saved with the record, to compare the values with.
@@ -664,9 +424,7 @@ class _PhotoCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  AppConfig.storeReceiptImage
-                      ? l10n.checkPhotoAttached
-                      : l10n.checkPhotoValuesOnly,
+                  l10n.checkPhotoAttached,
                   style: AppTextStyles.body.copyWith(
                     color: palette.textSecondary,
                   ),
@@ -699,58 +457,47 @@ class _SaveFailureBanner extends StatelessWidget {
   const _SaveFailureBanner({
     required this.failure,
     required this.error,
-    required this.onChangeCashier,
     required this.onVerifyAnother,
   });
 
   final _SaveFailure failure;
   final ApiException? error;
-  final VoidCallback onChangeCashier;
   final VoidCallback onVerifyAnother;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final (IconData icon, String message, Widget? action) = switch (failure) {
-      _SaveFailure.offline => (Icons.wifi_off, l10n.saveOfflineBody, null),
-      _SaveFailure.cardExpired => (
-        Icons.event_busy,
-        l10n.saveCardExpired,
-        _ActionButton(
-          label: l10n.resultVerifyAnother,
-          onPressed: onVerifyAnother,
-        ),
-      ),
-      _SaveFailure.cardNotValid => (
-        Icons.block,
-        l10n.saveCardNotValid,
-        _ActionButton(
-          label: l10n.resultVerifyAnother,
-          onPressed: onVerifyAnother,
-        ),
-      ),
-      _SaveFailure.unknownCashier => (
-        Icons.person_off_outlined,
-        l10n.saveUnknownCashier,
-        _ActionButton(label: l10n.changeCashier, onPressed: onChangeCashier),
-      ),
+    final (IconData icon, String message) = switch (failure) {
+      _SaveFailure.offline => (Icons.wifi_off, l10n.saveOfflineBody),
+      _SaveFailure.cardExpired => (Icons.event_busy, l10n.saveCardExpired),
+      _SaveFailure.cardNotValid => (Icons.block, l10n.saveCardNotValid),
       _SaveFailure.duplicateReceipt => (
         Icons.content_copy,
         l10n.saveDuplicateReceipt,
-        null,
+      ),
+      _SaveFailure.photo => (
+        Icons.no_photography_outlined,
+        l10n.savePhotoProblem,
       ),
       _SaveFailure.other => (
         Icons.error,
         error == null ? l10n.errorGeneric : l10n.apiError(error!),
-        null,
       ),
     };
+    final cardRefused =
+        failure == _SaveFailure.cardExpired ||
+        failure == _SaveFailure.cardNotValid;
     return StatusBanner(
       tone: BannerTone.error,
       icon: icon,
       title: l10n.saveFailedTitle,
       message: message,
-      action: action,
+      action: cardRefused
+          ? _ActionButton(
+              label: l10n.resultVerifyAnother,
+              onPressed: onVerifyAnother,
+            )
+          : null,
       liveRegion: true,
     );
   }

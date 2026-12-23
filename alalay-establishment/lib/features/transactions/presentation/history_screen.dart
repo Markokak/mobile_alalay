@@ -398,20 +398,27 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ),
       ];
     } else {
+      Widget dayCard(DateTime day, List<DiscountTransaction> dayItems) {
+        final total = DiscountTotal(dayItems);
+        final leftOut = total.withoutAmount;
+        // No "₱0.00" for a day whose receipts all wait for review.
+        final hasTotal = leftOut < dayItems.length;
+        return GroupCard(
+          title: dayLabel(day),
+          trailing: hasTotal
+              ? l10n.historyDayTotal(Money.format(total.centavos))
+              : null,
+          note: hasTotal && leftOut > 0 ? l10n.totalLeftOut(leftOut) : null,
+          children: [
+            for (final t in dayItems)
+              TransactionTile(tx: t, onTap: () => openDetails(t)),
+          ],
+        );
+      }
+
       results = [
         for (final (day, dayItems) in groupByManilaDay(items)) ...[
-          GroupCard(
-            title: dayLabel(day),
-            trailing: l10n.historyDayTotal(
-              Money.format(
-                dayItems.fold<int>(0, (s, t) => s + t.discountCentavos),
-              ),
-            ),
-            children: [
-              for (final t in dayItems)
-                TransactionTile(tx: t, onTap: () => openDetails(t)),
-            ],
-          ),
+          dayCard(day, dayItems),
           const SizedBox(height: 16),
         ],
       ];
@@ -470,7 +477,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       label: l10n.historyStatus,
       placeholder: l10n.filterAll,
       value: status == null ? null : l10n.receiptStatus(status),
-      icon: Icons.flag_outlined,
+      icon: Icons.fact_check_outlined,
       onTap: _pickStatus,
     );
   }

@@ -6,7 +6,6 @@ import '../../../core/config/app_config.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/utils/id_masker.dart';
 import '../../../core/utils/manila_time.dart';
-import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/card_type_badge.dart';
 import '../../../core/widgets/info_card.dart';
@@ -16,12 +15,12 @@ import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../../l10n/l10n.dart';
 import '../../transactions/domain/discount_transaction.dart';
+import '../../transactions/presentation/widgets/transaction_values.dart';
 import '../../verify/presentation/verification_flow.dart';
 
-/// Step 4 (design 11): the record is saved. Shows "Needs review" when it
-/// applies and the server's flags as information (they never block). The
-/// design's "Attach receipt" and "Skip for now" are gone: the photo was
-/// saved with the record.
+/// Step 4 (design 11): the record is saved. Shows "Needs review" and the
+/// reason when it applies. The design's "Attach receipt" and "Skip for now"
+/// are gone: the photo was saved with the record.
 class SavedScreen extends ConsumerStatefulWidget {
   const SavedScreen({super.key});
 
@@ -32,14 +31,11 @@ class SavedScreen extends ConsumerStatefulWidget {
 class _SavedScreenState extends ConsumerState<SavedScreen> {
   // Kept while the page closes after the flow was reset.
   DiscountTransaction? _tx;
-  bool _photoPending = false;
 
   @override
   void initState() {
     super.initState();
-    final flow = ref.read(verificationFlowProvider);
-    _tx = flow.saved;
-    _photoPending = flow.photoPending;
+    _tx = ref.read(verificationFlowProvider).saved;
   }
 
   void _verifyAnother() {
@@ -59,29 +55,6 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
     final l10n = context.l10n;
     final name = AppConfig.showCardholderName ? tx.cardholderName : null;
 
-    final notices = <Widget>[
-      if (tx.needsReview)
-        StatusBanner(
-          tone: BannerTone.warning,
-          icon: Icons.flag_outlined,
-          title: l10n.receiptNeedsReview,
-          message: l10n.savedNeedsReviewBody,
-        ),
-      for (final flag in tx.flags)
-        StatusBanner(
-          tone: BannerTone.info,
-          title: l10n.flagTitle(flag),
-          message: l10n.flagBody(flag),
-        ),
-      if (_photoPending)
-        StatusBanner(
-          tone: BannerTone.info,
-          icon: Icons.cloud_upload_outlined,
-          title: l10n.savedPhotoPendingTitle,
-          message: l10n.savedPhotoPending,
-        ),
-    ];
-
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -97,9 +70,14 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
               title: l10n.savedTitle,
               message: l10n.savedReference(tx.reference),
             ),
-            for (final notice in notices) ...[
+            if (tx.needsReview) ...[
               const SizedBox(height: 12),
-              notice,
+              StatusBanner(
+                tone: BannerTone.warning,
+                icon: Icons.fact_check_outlined,
+                title: l10n.receiptNeedsReview,
+                message: l10n.reviewMessage(tx),
+              ),
             ],
             const SizedBox(height: 16),
             InfoCard(
@@ -120,22 +98,7 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
                     ),
                   ),
                   const CardDivider(space: 8),
-                  KeyValueRow(
-                    label: l10n.labelPurchase,
-                    value: Money.format(tx.totalCentavos),
-                  ),
-                  KeyValueRow(
-                    label: l10n.labelDiscount,
-                    value: '− ${Money.format(tx.discountCentavos)}',
-                  ),
-                  KeyValueRow(
-                    label: l10n.labelDiscountType,
-                    valueWidget: DiscountTypeBadge(type: tx.discountType),
-                  ),
-                  KeyValueRow(
-                    label: l10n.labelCategories,
-                    value: l10n.categories(tx.itemCategories),
-                  ),
+                  TransactionValues.of(tx),
                   KeyValueRow(
                     label: l10n.labelStatus,
                     valueWidget: ReceiptStatusBadge(status: tx.receiptStatus),

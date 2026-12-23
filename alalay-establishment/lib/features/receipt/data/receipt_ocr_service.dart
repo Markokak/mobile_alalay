@@ -4,6 +4,7 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 
 import '../../../core/config/app_config.dart';
 import '../../auth/domain/auth_session.dart';
+import '../domain/discount_rules.dart';
 import '../domain/ocr_result.dart';
 import 'image_quality_checker.dart';
 import 'item_category_resolver.dart';
@@ -25,18 +26,18 @@ sealed class ReceiptOcrOutcome {
   const ReceiptOcrOutcome();
 }
 
+/// Both amounts and the discount type were read; the cashier checks them.
 final class OcrSuccess extends ReceiptOcrOutcome {
   const OcrSuccess(this.result);
   final OcrResult result;
 }
 
-/// The photo is not clear or complete enough. Amounts read from it are not
-/// trusted; [categories] (from what could be read, or from the store type)
-/// still helps when the cashier types the values.
+/// The photo is not clear or complete enough. [read] holds only what could
+/// be read; the rest stays empty.
 final class OcrUnclear extends ReceiptOcrOutcome {
-  const OcrUnclear(this.reason, {required this.categories});
+  const OcrUnclear(this.reason, {this.read = const OcrResult()});
   final UnclearReason reason;
-  final CategoryResolution categories;
+  final OcrResult read;
 }
 
 /// Reads a receipt photo on the device with ML Kit (Latin script). No image
@@ -59,12 +60,7 @@ class ReceiptOcrService {
     Establishment establishment,
   ) async {
     final quality = await _quality.checkImage(imagePath);
-    if (!quality.ok) {
-      return OcrUnclear(
-        _reasonFor(quality.issue!),
-        categories: _categoryResolver.resolve(establishment, const []),
-      );
-    }
+    if (!quality.ok) return OcrUnclear(_reasonFor(quality.issue!));
 
     final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     final RecognizedText recognized;
@@ -73,10 +69,7 @@ class ReceiptOcrService {
         InputImage.fromFilePath(imagePath),
       );
     } on PlatformException {
-      return OcrUnclear(
-        UnclearReason.unreadable,
-        categories: _categoryResolver.resolve(establishment, const []),
-      );
+      return const OcrUnclear(UnclearReason.unreadable);
     } finally {
       await recognizer.close();
     }
@@ -107,9 +100,9 @@ class ReceiptOcrService {
     required int lineCount,
     required Establishment establishment,
   }) {
-    final categories = _categoryResolver.resolve(establishment, rows);
+    // Too little text to be a whole receipt: no amount in it is trusted.
     if (!_quality.hasEnoughText(lineCount)) {
-      return OcrUnclear(UnclearReason.notEnoughText, categories: categories);
+      return const OcrUnclear(UnclearReason.notEnoughText);
     }
 
     final parsed = ReceiptTextParser.parse(
@@ -118,31 +111,44 @@ class ReceiptOcrService {
     );
     final purchase = parsed.purchaseCentavos;
     final discount = parsed.discountCentavos;
-    if (purchase == null || discount == null) {
-      return OcrUnclear(UnclearReason.valuesMissing, categories: categories);
-    }
-    if (discount > purchase) {
+    final categories = _categoryResolver.resolve(establishment, rows);
+    final fromReceipt = categories.suggested
+        ? const <ItemCategory>[]
+        : categories.categories;
+
+    if (purchase != null && discount != null && discount > purchase) {
+      // One of the two was misread and nothing tells which, so neither is
+      // kept.
       return OcrUnclear(
         UnclearReason.discountAboveTotal,
-        categories: categories,
+        read: OcrResult(
+          has5: parsed.has5,
+          has20: parsed.has20,
+          categories: fromReceipt,
+          receiptNumber: parsed.receiptNumber,
+        ),
       );
     }
 
-    return OcrSuccess(
-      OcrResult(
-        purchaseCentavos: purchase,
-        discountCentavos: discount,
-        purchaseEstimated: parsed.purchaseEstimated,
-        categories: categories.categories,
-        categoriesSuggested: categories.suggested,
-        has5: parsed.has5,
-        has20: parsed.has20,
-        confidence: parsed.confidence,
-        receiptNumber: parsed.receiptNumber,
-        fivePercentDiscountCentavos: parsed.fivePercentCentavos,
-        twentyPercentLineCount: parsed.twentyPercentLineCount,
-      ),
+    final type = DiscountRules.classify(
+      has5: parsed.has5,
+      has20: parsed.has20,
     );
+    final clear = purchase != null && discount != null && type != null;
+    final result = OcrResult(
+      purchaseCentavos: purchase,
+      discountCentavos: discount,
+      has5: parsed.has5,
+      has20: parsed.has20,
+      // The store type stands in for item names only when the rest of the
+      // receipt is clear and the cashier checks it.
+      categories: clear ? categories.categories : fromReceipt,
+      categoriesSuggested: clear && categories.suggested,
+      receiptNumber: parsed.receiptNumber,
+    );
+    return clear
+        ? OcrSuccess(result)
+        : OcrUnclear(UnclearReason.valuesMissing, read: result);
   }
 }
 
@@ -173,36 +179,29 @@ class OcrLine {
   double get height => (bottom - top).abs();
 }
 
+/// Values found in the text of a receipt. Null means not found.
 class ParsedReceipt {
   const ParsedReceipt({
     this.purchaseCentavos,
     this.amountDueCentavos,
-    this.purchaseEstimated = false,
     this.discountCentavos,
     this.has5 = false,
     this.has20 = false,
-    this.fivePercentCentavos = 0,
-    this.twentyPercentLineCount = 0,
     this.receiptNumber,
-    this.confidence = 0,
   });
 
   /// Purchase amount before discounts: the subtotal (or total sales, or a
-  /// plain TOTAL printed before the discount lines). When the receipt has
-  /// none, the amount due plus the discount, and [purchaseEstimated] is set.
+  /// plain TOTAL printed before the discount lines). Only what is printed:
+  /// it is not worked out from the amount due.
   final int? purchaseCentavos;
 
   /// What the customer pays. Not the purchase amount minus the discount
   /// when the VAT exemption applies, so the app never shows it as such.
   final int? amountDueCentavos;
-  final bool purchaseEstimated;
   final int? discountCentavos;
   final bool has5;
   final bool has20;
-  final int fivePercentCentavos;
-  final int twentyPercentLineCount;
   final String? receiptNumber;
-  final double confidence;
 }
 
 /// Pure text logic, unit tested without ML Kit.
@@ -333,53 +332,35 @@ abstract final class ReceiptTextParser {
       }
     }
 
-    // A plain "DISCOUNT" line counts as the 20% discount only when the
-    // receipt shows no SC / PWD / 5% line at all.
-    if (twentyAmounts.isEmpty && !fiveFound && genericAmounts.isNotEmpty) {
-      twentyAmounts.addAll(genericAmounts);
-    }
-
-    // The same 20% amount printed twice (detail line and summary) is one
+    // The same amount printed twice (detail line and summary) is one
     // discount.
-    final distinctTwenty = twentyAmounts.toSet();
-    final twentySum = distinctTwenty.fold<int>(0, (a, b) => a + b);
-    final has20 = distinctTwenty.isNotEmpty;
-    final discount = has20 || fiveFound ? twentySum + fiveSum : null;
-
-    var gross = grossBeforeDiscount ?? plainTotalBeforeDiscount;
-    // The purchase amount is never less than what is paid.
-    if (gross != null && due != null && due > gross) gross = null;
-
-    int? purchase;
-    var estimated = false;
-    if (gross != null) {
-      purchase = gross;
-    } else if (due != null && discount != null) {
-      purchase = due + discount;
-      estimated = true;
+    int sumOf(List<int> amounts) => amounts.toSet().fold(0, (a, b) => a + b);
+    final has20 = twentyAmounts.isNotEmpty;
+    final int? discount;
+    if (has20 || fiveFound) {
+      discount = sumOf(twentyAmounts) + fiveSum;
+    } else if (genericAmounts.isNotEmpty) {
+      // A plain "DISCOUNT" line: the amount is known, 5% or 20% is not.
+      discount = sumOf(genericAmounts);
     } else {
-      purchase = due;
+      discount = null;
     }
 
-    var confidence = 0.0;
-    if (purchase != null) confidence += 0.45;
-    if (discount != null) confidence += 0.45;
-    if (purchase != null && discount != null && discount < purchase) {
-      confidence += 0.10;
-    }
-    if (estimated) confidence -= 0.10;
+    // A plain TOTAL is the purchase amount only when a discount line comes
+    // after it. Without one it may be what is left to pay.
+    var purchase =
+        grossBeforeDiscount ?? (discountSeen ? plainTotalBeforeDiscount : null);
+    // The purchase amount is never 0, and never less than what is paid.
+    if (purchase == 0) purchase = null;
+    if (purchase != null && due != null && due > purchase) purchase = null;
 
     return ParsedReceipt(
       purchaseCentavos: purchase,
       amountDueCentavos: due,
-      purchaseEstimated: estimated,
       discountCentavos: discount,
       has5: fiveFound,
       has20: has20,
-      fivePercentCentavos: fiveSum,
-      twentyPercentLineCount: distinctTwenty.length,
       receiptNumber: receiptNumber,
-      confidence: double.parse(confidence.toStringAsFixed(2)),
     );
   }
 }

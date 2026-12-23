@@ -8,10 +8,9 @@ enum DiscountType {
   five,
   mixed;
 
-  static DiscountType fromJson(Object? value) => DiscountType.values.firstWhere(
-    (t) => t.name == value,
-    orElse: () => throw FormatException('Unknown discount type: $value'),
-  );
+  /// Null when the type is not known yet.
+  static DiscountType? fromJson(Object? value) =>
+      DiscountType.values.where((t) => t.name == value).firstOrNull;
 
   String toJson() => name;
 }
@@ -56,7 +55,7 @@ class TransactionEstablishment {
 }
 
 /// One item of `GET /beneficiary/transactions`. The API leaves out the
-/// cashier name, the receipt number and review flags for cardholders.
+/// cashier name, the receipt number and the reasons for a review.
 class BeneficiaryTransaction {
   const BeneficiaryTransaction({
     required this.id,
@@ -78,11 +77,16 @@ class BeneficiaryTransaction {
   final DateTime createdAt;
   final CardType cardType;
   final TransactionEstablishment? establishment;
-  final int totalCentavos;
-  final int discountCentavos;
-  final DiscountType discountType;
+
+  /// Null while staff still have to read the amounts from the receipt photo.
+  /// The app then says so; it never shows ₱0.00 for them.
+  final int? totalCentavos;
+  final int? discountCentavos;
+  final DiscountType? discountType;
   final List<String> itemCategories;
   final ReceiptStatus receiptStatus;
+
+  bool get underReview => receiptStatus == ReceiptStatus.needsReview;
 
   factory BeneficiaryTransaction.fromJson(Map<String, dynamic> json) =>
       BeneficiaryTransaction(
@@ -95,8 +99,8 @@ class BeneficiaryTransaction {
                 json['establishment'] as Map<String, dynamic>,
               )
             : null,
-        totalCentavos: (json['totalCentavos'] as num).toInt(),
-        discountCentavos: (json['discountCentavos'] as num).toInt(),
+        totalCentavos: (json['totalCentavos'] as num?)?.toInt(),
+        discountCentavos: (json['discountCentavos'] as num?)?.toInt(),
         discountType: DiscountType.fromJson(json['discountType']),
         itemCategories: (json['itemCategories'] as List? ?? const [])
             .map((e) => e.toString())
@@ -112,7 +116,7 @@ class BeneficiaryTransaction {
     'establishment': establishment?.toJson(),
     'totalCentavos': totalCentavos,
     'discountCentavos': discountCentavos,
-    'discountType': discountType.toJson(),
+    'discountType': discountType?.toJson(),
     'itemCategories': itemCategories,
     'receiptStatus': receiptStatus.toJson(),
   };

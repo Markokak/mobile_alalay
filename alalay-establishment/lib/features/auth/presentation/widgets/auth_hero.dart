@@ -8,11 +8,9 @@ import '../../../../core/widgets/alalay_logo.dart';
 
 /// Blue gradient with a wavy bottom edge and the white logo, as in the
 /// sign-in design (screen 01) and the Beneficiary App. Both sign-in steps
-/// use it; [compact] has a smaller logo, for the cashier list.
+/// use it.
 class AuthHero extends StatelessWidget {
-  const AuthHero({super.key, this.compact = false, this.caption});
-
-  final bool compact;
+  const AuthHero({super.key, this.caption});
 
   /// Small white line under the logo (the step).
   final String? caption;
@@ -23,21 +21,14 @@ class AuthHero extends StatelessWidget {
     final topInset = MediaQuery.paddingOf(context).top;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final logoHeight = compact
-            ? 84.0
-            : math.min(160.0, constraints.maxWidth * 0.38);
+        final logoHeight = math.min(160.0, constraints.maxWidth * 0.38);
         return ClipPath(
           clipper: WaveClipper(),
           child: Container(
             decoration: BoxDecoration(gradient: palette.headerGradient),
             // The wave rises about 75 dp from the bottom edge, so the bottom
-            // padding keeps the caption on the blue in both sizes.
-            padding: EdgeInsets.fromLTRB(
-              24,
-              topInset + (compact ? 16 : 40),
-              24,
-              88,
-            ),
+            // padding keeps the caption on the blue.
+            padding: EdgeInsets.fromLTRB(24, topInset + 40, 24, 88),
             child: Column(
               children: [
                 AlalayLogo(AlalayLogoAsset.fullWhite, height: logoHeight),

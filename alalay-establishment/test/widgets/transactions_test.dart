@@ -8,8 +8,11 @@ import '../fixtures.dart';
 import '../helpers/samples.dart';
 import '../helpers/test_app.dart';
 
-Future<ProviderContainer> openHistory(WidgetTester tester) async {
-  final backend = FakeBackend()..transactions = sampleHistory();
+Future<ProviderContainer> openHistory(
+  WidgetTester tester, {
+  List<Map<String, dynamic>>? history,
+}) async {
+  final backend = FakeBackend()..transactions = history ?? sampleHistory();
   final container = await pumpApp(tester, backend: backend);
   routerOf(container).go('/transactions');
   await settle(tester);
@@ -109,6 +112,11 @@ void main() {
       expect(find.text('20% and 5%'), findsOneWidget);
       expect(find.text('Status'), findsOneWidget);
       expect(find.text('Needs review'), findsWidgets);
+      expect(
+        find.textContaining('This receipt has both 5% and 20% discounts.'),
+        findsOneWidget,
+      );
+      expect(find.text('₱2,000.00'), findsOneWidget);
       expect(find.text('PWD-****-****-*042'), findsOneWidget);
       // No OR number on this record, so no OR row.
       expect(find.text('OR number'), findsNothing);
@@ -124,6 +132,56 @@ void main() {
       await scrollToEnd(tester);
       expect(find.text('Linked transaction'), findsOneWidget);
       expect(find.textContaining('ALY-26-0000012'), findsWidgets);
+    });
+
+    testWidgets('receipts without amounts: "For review", left out of the '
+        'day totals', (tester) async {
+      final container = await openHistory(
+        tester,
+        history: [
+          transactionJson(
+            reference: 'ALY-26-0000031',
+            createdAt: '2026-12-22T03:00:00.000Z',
+            discountCentavos: 5000,
+          ),
+          unconfirmedJson(
+            reference: 'ALY-26-0000032',
+            createdAt: '2026-12-22T02:00:00.000Z',
+          ),
+          unconfirmedJson(
+            reference: 'ALY-26-0000033',
+            createdAt: '2026-12-21T02:00:00.000Z',
+            reason: 'wrongValues',
+          ),
+        ],
+      );
+      await tapOn(tester, find.text('Discount History'));
+
+      expect(find.text('₱50.00 discounts'), findsOneWidget);
+      expect(
+        find.text('1 receipt for review is not in this total.'),
+        findsOneWidget,
+      );
+      await scrollTo(tester, find.textContaining('ALY-26-0000033'));
+      expect(find.text('Yesterday'), findsOneWidget);
+      // No total for a day with nothing to add up, and no zero.
+      expect(find.textContaining('₱0.00'), findsNothing);
+      expect(find.text('For review'), findsWidgets);
+
+      await tapOn(tester, find.textContaining('ALY-26-0000033'));
+      expect(locationOf(container), '/transactions/ALY-26-0000033');
+      expect(
+        find.text(
+          'The cashier reported that the values were read wrong. '
+          'The review team will check this record against the photo.',
+        ),
+        findsOneWidget,
+      );
+      // Purchase amount, discount, discount type and item categories.
+      expect(find.text('For review'), findsNWidgets(4));
+      expect(find.textContaining('₱'), findsNothing);
+      expect(find.text('View receipt photo'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('no connection and nothing saved: says so, not an empty '

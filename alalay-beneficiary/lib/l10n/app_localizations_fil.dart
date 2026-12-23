@@ -344,6 +344,9 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get homeDiscountNotConfirmed => 'Hindi pa kumpirmado ang discount';
+
+  @override
   String homeViewTransactionSemantics(String store, String date) {
     return 'Tingnan ang pagbili sa $store noong $date';
   }
@@ -630,6 +633,20 @@ class AppLocalizationsFil extends AppLocalizations {
   String get receiptUnderReview => 'Sinusuri';
 
   @override
+  String get notConfirmed => 'Hindi pa kumpirmado';
+
+  @override
+  String totalLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hindi pa kasama sa kabuuang ito ang $count pagbiling sinusuri.',
+      one: 'Hindi pa kasama sa kabuuang ito ang $count pagbiling sinusuri.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get sourceLgu => 'Quezon City LGU';
 
   @override
@@ -678,7 +695,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get historyTotalNoteAll =>
-      'Ang kabuuang ito ay para sa lahat ng iyong binili, hindi sa ibang filter.';
+      'Hindi nababago ng mga filter ang kabuuang ito.';
 
   @override
   String get historyTotalNoteType =>
@@ -867,6 +884,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get detailsUnderReviewBody =>
       'Susuriin ng kawani ng OSCA o PDAO ang resibong ito. Mananatiling nakatala ang iyong discount.';
+
+  @override
+  String get detailsUnderReviewNoAmount =>
+      'Babasahin ng kawani ng OSCA o PDAO ang mga halaga mula sa larawan ng resibo. Hanggang doon, hindi muna kasama ang mga ito sa iyong kabuuan.';
 
   @override
   String get detailsBackToHistory => 'Bumalik sa Kasaysayan';

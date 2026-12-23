@@ -6,7 +6,6 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/id_masker.dart';
 import '../../../../core/utils/manila_time.dart';
-import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/card_type_badge.dart';
 import '../../../../core/widgets/info_card.dart';
 import '../../../../core/widgets/key_value_row.dart';
@@ -22,10 +21,14 @@ class GroupCard extends StatelessWidget {
     required this.children,
     this.title,
     this.trailing,
+    this.note,
   });
 
   final String? title;
   final String? trailing;
+
+  /// Small line under the header (receipts left out of the total).
+  final String? note;
   final List<Widget> children;
 
   @override
@@ -46,17 +49,32 @@ class GroupCard extends StatelessWidget {
             Container(
               color: palette.tint,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Semantics(
-                header: true,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: [
-                    Text(title!, style: headerStyle),
-                    if (trailing != null) Text(trailing!, style: headerStyle),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 12,
+                      runSpacing: 4,
+                      children: [
+                        Text(title!, style: headerStyle),
+                        if (trailing != null)
+                          Text(trailing!, style: headerStyle),
+                      ],
+                    ),
+                  ),
+                  if (note != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      note!,
+                      style: AppTextStyles.caption.copyWith(
+                        color: palette.textSecondary,
+                      ),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           for (var i = 0; i < children.length; i++) ...[
@@ -75,7 +93,8 @@ class GroupCard extends StatelessWidget {
 }
 
 /// One discount in a list (design 15): who, when, the reference, the card
-/// type and the amounts. "Needs review" is a badge with an icon and words.
+/// type and the amounts ("For review" for an amount that is not known yet).
+/// "Needs review" is a badge with an icon and words.
 class TransactionTile extends StatelessWidget {
   const TransactionTile({
     super.key,
@@ -134,22 +153,45 @@ class TransactionTile extends StatelessWidget {
         ),
       ],
     );
+    final missing = l10n.valueForReview;
+    final total = tx.totalCentavos;
+    final discount = tx.discountCentavos;
+    final unknown = AppTextStyles.bodyStrong.copyWith(
+      color: palette.textSecondary,
+    );
+    final stacked = useStackedRows(context);
     final amounts = Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: stacked
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
       children: [
-        Text(
-          Money.format(tx.totalCentavos),
-          semanticsLabel:
-              '${l10n.labelPurchase}: ${Money.format(tx.totalCentavos)}',
-          style: AppTextStyles.value.copyWith(color: palette.text),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '− ${Money.format(tx.discountCentavos)}',
-          semanticsLabel:
-              '${l10n.labelDiscount}: ${Money.format(tx.discountCentavos)}',
-          style: AppTextStyles.bodyStrong.copyWith(color: palette.success),
-        ),
+        if (total == null && discount == null)
+          // Once, not one time for each amount.
+          Text(
+            missing,
+            semanticsLabel:
+                '${l10n.labelPurchase}, ${l10n.labelDiscount}: $missing',
+            style: unknown,
+          )
+        else ...[
+          Text(
+            l10n.amountOr(total, missing),
+            semanticsLabel:
+                '${l10n.labelPurchase}: ${l10n.amountOr(total, missing)}',
+            style: total == null
+                ? unknown
+                : AppTextStyles.value.copyWith(color: palette.text),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.discountOr(discount, missing),
+            semanticsLabel:
+                '${l10n.labelDiscount}: ${l10n.amountOr(discount, missing)}',
+            style: discount == null
+                ? unknown
+                : AppTextStyles.bodyStrong.copyWith(color: palette.success),
+          ),
+        ],
       ],
     );
 
@@ -160,14 +202,10 @@ class TransactionTile extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: useStackedRows(context)
+            child: stacked
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      details,
-                      const SizedBox(height: 8),
-                      Align(alignment: Alignment.centerLeft, child: amounts),
-                    ],
+                    children: [details, const SizedBox(height: 8), amounts],
                   )
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

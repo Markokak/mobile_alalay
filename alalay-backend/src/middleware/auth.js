@@ -1,5 +1,5 @@
-import { PIN_SCOPE, verifyPinToken, verifySessionToken } from '../services/tokens.js';
-import { HttpError, forbidden, unauthorized } from '../utils/httpError.js';
+import { verifySessionToken } from '../services/tokens.js';
+import { forbidden, unauthorized } from '../utils/httpError.js';
 
 function bearerToken(req) {
   const header = req.get('authorization') ?? '';
@@ -33,22 +33,6 @@ export function requireAuth(...roles) {
 export function requireOwnEstablishment(req, _res, next) {
   if (!req.auth?.establishmentId || req.params.id !== req.auth.establishmentId) {
     throw forbidden('FORBIDDEN', 'This establishment does not belong to your account.');
-  }
-  next();
-}
-
-/** Cashier-list edits need a fresh PIN token in `X-Pin-Token`. */
-export function requirePinToken(req, _res, next) {
-  const token = req.get('x-pin-token');
-  if (!token) throw new HttpError(403, 'PIN_REQUIRED', 'Enter the establishment PIN first.');
-  let payload;
-  try {
-    payload = verifyPinToken(token);
-  } catch {
-    throw new HttpError(403, 'PIN_TOKEN_INVALID', 'Enter the establishment PIN again.');
-  }
-  if (payload.scope !== PIN_SCOPE || payload.sub !== req.auth?.establishmentId) {
-    throw new HttpError(403, 'PIN_TOKEN_INVALID', 'Enter the establishment PIN again.');
   }
   next();
 }

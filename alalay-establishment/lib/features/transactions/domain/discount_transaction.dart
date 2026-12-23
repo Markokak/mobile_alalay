@@ -8,10 +8,9 @@ enum DiscountType {
   five,
   mixed;
 
-  static DiscountType fromJson(Object? v) => DiscountType.values.firstWhere(
-    (t) => t.name == v,
-    orElse: () => DiscountType.twenty,
-  );
+  /// Null for a type that is not known (or that this app does not know).
+  static DiscountType? fromJson(Object? v) =>
+      DiscountType.values.where((t) => t.name == v).firstOrNull;
 
   String toJson() => name;
 }
@@ -28,14 +27,24 @@ enum ReceiptStatus {
   String toJson() => name;
 }
 
-/// Flags the server sets on a transaction. They are information for the
-/// cashier and the review team; they never block saving.
-abstract final class TransactionFlags {
-  /// The 5% discount went past the cardholder's weekly BNPC cap.
-  static const overBnpcWeeklyCap = 'overBnpcWeeklyCap';
+/// Why staff must check a receipt before its values count.
+enum ReviewReason {
+  /// Both 5% and 20% on one receipt. The server adds this one itself.
+  mixed,
 
-  /// The card was used more often than usual in a short time.
-  static const unusualFrequency = 'unusualFrequency';
+  /// The photo was still unclear after a rescan.
+  unclear,
+
+  /// The values read were still wrong after a rescan.
+  wrongValues;
+
+  static List<ReviewReason> listFromJson(Object? json) => [
+    if (json is List)
+      for (final reason in ReviewReason.values)
+        if (json.contains(reason.name)) reason,
+  ];
+
+  String toJson() => name;
 }
 
 /// A recorded discount transaction as stored and listed.
@@ -52,10 +61,9 @@ class DiscountTransaction {
     required this.discountType,
     required this.itemCategories,
     required this.receiptStatus,
-    required this.cashierCorrected,
-    required this.flags,
+    required this.reviewReasons,
     this.cardholderName,
-    this.receiptImagePath,
+    this.receiptImageUrl,
     this.receiptNumber,
   });
 
@@ -70,39 +78,37 @@ class DiscountTransaction {
   /// When the server recorded it (UTC). Shown in Manila time.
   final DateTime createdAt;
 
-  /// Purchase amount before the discount (`totalCentavos` in the API).
-  final int totalCentavos;
-  final int discountCentavos;
-  final DiscountType discountType;
+  /// Purchase amount before the discount (`totalCentavos` in the API). Null
+  /// while the receipt waits for review and the amount is not known.
+  final int? totalCentavos;
+
+  /// Null while the receipt waits for review and the amount is not known.
+  /// Totals leave such a record out.
+  final int? discountCentavos;
+  final DiscountType? discountType;
   final List<ItemCategory> itemCategories;
   final ReceiptStatus receiptStatus;
-  final bool cashierCorrected;
-  final List<String> flags;
+
+  /// Empty for a record that needs no review.
+  final List<ReviewReason> reviewReasons;
   final String? cardholderName;
 
-  /// Local file path or server URL of the receipt photo, if kept.
-  final String? receiptImagePath;
+  /// API path of the receipt photo. Null only for records from before the
+  /// photo was required.
+  final String? receiptImageUrl;
 
   /// Official receipt (OR) number. The server sends one only when its
   /// duplicate receipt check is on.
   final String? receiptNumber;
 
   bool get hasReceiptImage =>
-      receiptImagePath != null && receiptImagePath!.isNotEmpty;
-
-  /// True for a photo the API serves (`/v1/transactions/:ref/receipt-image`
-  /// or a full URL); false for a file kept on this phone.
-  static bool isServerImagePath(String path) =>
-      path.startsWith('http') || path.contains('/transactions/');
+      receiptImageUrl != null && receiptImageUrl!.isNotEmpty;
 
   bool get needsReview => receiptStatus == ReceiptStatus.needsReview;
 
-  DiscountTransaction copyWith({
-    String? receiptImagePath,
-    String? cardholderId,
-  }) => DiscountTransaction(
+  DiscountTransaction withCardholderId(String masked) => DiscountTransaction(
     reference: reference,
-    cardholderId: cardholderId ?? this.cardholderId,
+    cardholderId: masked,
     cardType: cardType,
     establishmentId: establishmentId,
     cashierName: cashierName,
@@ -112,10 +118,9 @@ class DiscountTransaction {
     discountType: discountType,
     itemCategories: itemCategories,
     receiptStatus: receiptStatus,
-    cashierCorrected: cashierCorrected,
-    flags: flags,
+    reviewReasons: reviewReasons,
     cardholderName: cardholderName,
-    receiptImagePath: receiptImagePath ?? this.receiptImagePath,
+    receiptImageUrl: receiptImageUrl,
     receiptNumber: receiptNumber,
   );
 
@@ -132,21 +137,17 @@ class DiscountTransaction {
       establishmentId: json['establishmentId'].toString(),
       cashierName: (json['cashierName'] as String?) ?? '',
       createdAt: DateTime.parse(json['createdAt'] as String).toUtc(),
-      totalCentavos: (json['totalCentavos'] as num).toInt(),
-      discountCentavos: (json['discountCentavos'] as num).toInt(),
+      totalCentavos: (json['totalCentavos'] as num?)?.toInt(),
+      discountCentavos: (json['discountCentavos'] as num?)?.toInt(),
       discountType: DiscountType.fromJson(json['discountType']),
       itemCategories: (json['itemCategories'] as List? ?? const [])
           .map(ItemCategory.fromJson)
           .toSet()
           .toList(growable: false),
       receiptStatus: ReceiptStatus.fromJson(json['receiptStatus']),
-      cashierCorrected: json['cashierCorrected'] as bool? ?? false,
-      flags: (json['flags'] as List? ?? const [])
-          .map((e) => e.toString())
-          .toList(growable: false),
+      reviewReasons: ReviewReason.listFromJson(json['reviewReasons']),
       cardholderName: json['cardholderName'] as String?,
-      receiptImagePath:
-          (json['receiptImagePath'] ?? json['receiptImageUrl']) as String?,
+      receiptImageUrl: json['receiptImageUrl'] as String?,
       receiptNumber: receiptNumber is String && receiptNumber.trim().isNotEmpty
           ? receiptNumber.trim()
           : null,
@@ -162,13 +163,23 @@ class DiscountTransaction {
     'createdAt': createdAt.toUtc().toIso8601String(),
     'totalCentavos': totalCentavos,
     'discountCentavos': discountCentavos,
-    'discountType': discountType.toJson(),
+    'discountType': discountType?.toJson(),
     'itemCategories': itemCategories.map((c) => c.toJson()).toList(),
     'receiptStatus': receiptStatus.toJson(),
-    'cashierCorrected': cashierCorrected,
-    'flags': flags,
+    'reviewReasons': reviewReasons.map((r) => r.toJson()).toList(),
     'cardholderName': cardholderName,
-    'receiptImagePath': receiptImagePath,
+    'receiptImageUrl': receiptImageUrl,
     'receiptNumber': receiptNumber,
   };
+}
+
+/// The discounts of a list added up. Receipts whose discount is not known
+/// yet are left out and counted in [withoutAmount].
+class DiscountTotal {
+  DiscountTotal(Iterable<DiscountTransaction> items)
+    : centavos = items.fold(0, (sum, t) => sum + (t.discountCentavos ?? 0)),
+      withoutAmount = items.where((t) => t.discountCentavos == null).length;
+
+  final int centavos;
+  final int withoutAmount;
 }
