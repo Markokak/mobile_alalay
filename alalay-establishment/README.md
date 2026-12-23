@@ -3,15 +3,15 @@
 Flutter app for cashiers at participating establishments. The steps:
 
 1. **Sign in** with the store account (username and password).
-2. **Who is on duty?** The cashier chooses their name from the store's list. Names are never typed here.
+2. **Who is on duty?** The cashier types his or her name. It is saved with every discount and stays on the phone until it is changed or the store logs out.
 3. **Home** shows today's count and total discounts (Manila time), a large **Verify card** button, today's transactions and a 7-day chart.
-4. **Verify** a Senior Citizen or PWD card: **Scan ID** (QR code) or **Enter ID number**. The `SC-` or `PWD-` prefix gives the card type.
-5. **Result**: valid, expired, inactive, not found or unreadable. Only a valid card can continue.
+4. **Verify** a Senior Citizen or PWD card: **Scan ID** (QR code on the printed card) or **Enter ID number**. The `SC-` or `PWD-` prefix gives the card type.
+5. **Result**: a valid card, or one **Not valid** screen with a short reason (not registered, inactive, revoked or expired). Only a valid card can continue.
 6. **Receipt photo** (camera only), **preview** with Retake, then **Read receipt** (on-device OCR).
-7. **Check before saving**: the cashier checks and can correct the purchase amount, the discount, the discount type and the item categories.
-8. **Save Transaction**, then **Saved**, with "Verify another card" and "View details".
+7. **Check before saving**: the cashier compares the purchase amount, the discount, the discount type and the item categories with the paper receipt. Nothing can be typed or changed. When something is wrong, the cashier rescans the receipt.
+8. **Save Transaction**, or **Save for review** when the receipt needs staff to check it. Then **Saved**, with "Verify another card" and "View details".
 
-The **Transactions** tab has two parts: **Receipts** (with the real receipt photos) and **Discount History** (with date, card type and status filters). **Settings** shows the account, the cashier on duty and the establishment. From Settings the cashier can also change the language, change the cashier, open the cashier list (store PIN needed) and log out.
+The **Transactions** tab has two parts: **Receipts** (with the real receipt photos) and **Discount History** (with date, card type and status filters). **Settings** shows the account, the cashier on duty and the establishment, and lets the cashier change the language, change the cashier and log out.
 
 The app talks only to the ALALAY API in [`../alalay-backend`](../alalay-backend/).
 
@@ -21,7 +21,7 @@ The app talks only to the ALALAY API in [`../alalay-backend`](../alalay-backend/
 
 - Flutter 3.47 or newer (Dart 3.13)
 - Android: minSdk 24. iOS: 15.0 or newer (needed by ML Kit text recognition). Portrait only.
-- A running ALALAY API (see [`../alalay-backend/README.md`](../alalay-backend/README.md)). It must have the expired-card reason, `clientRequestId` and the `unusualFrequency` flag.
+- A running ALALAY API (see [`../alalay-backend/README.md`](../alalay-backend/README.md)). The app and the API must be the same version: the paper v7.2 changed how a transaction is saved (see [`../WEB_DEV_CHANGES.md`](../WEB_DEV_CHANGES.md)).
 
 ## Run
 
@@ -39,7 +39,9 @@ The API address is set at build time with `--dart-define=API_BASE_URL=...`:
 
 Plain `http://` works only in Android **debug** builds (`android/app/src/debug/AndroidManifest.xml`). On iOS, `NSAllowsLocalNetworking` allows `localhost` and local-network addresses. Release builds need an HTTPS API.
 
-Sample login after `npm run seed` in the backend: username `botika.demo`, password from `SEED_ESTABLISHMENT_PASSWORD`, establishment PIN from `SEED_ESTABLISHMENT_PIN`.
+Sample login after `npm run seed` in the backend: username `botika.demo`, password from `SEED_ESTABLISHMENT_PASSWORD`. Then type any name for the cashier on duty.
+
+To scan a card, make the QR codes of the sample cards with [`../alalay-beneficiary/tool/mock_card_qr`](../alalay-beneficiary/tool/mock_card_qr) and print them or open one on another screen.
 
 ## Build
 
@@ -54,22 +56,23 @@ Before a real release:
 
 ## Recording a discount: rules
 
-- **The values come from the receipt before saving** (FR-23, FR-24). The cashier never types the amount first.
+- **The values come from the receipt before saving** (FR-23, FR-24). The cashier cannot type or change them, only compare them with the paper receipt and rescan.
 - **Camera only.** The cashier takes the photo at the counter, so there is no gallery.
-- **Purchase amount** (`totalCentavos`) is the amount **before** the discount: the subtotal, or "Total Sales". When the receipt prints none, the app uses the amount due plus the discount and asks the cashier to check it. The amount paid is not shown, because with the VAT exemption it is not the purchase amount minus the discount.
+- **A photo is always required.** The photo and the values are sent in one request, so there is no record without its photo.
+- **Purchase amount** (`totalCentavos`) is the amount **before** the discount: the subtotal, "Total Sales", or a plain total printed above the discount. It is only read, never worked out from the amount due. The amount paid is not shown, because with the VAT exemption it is not the purchase amount minus the discount.
 - **The discount type comes from the receipt:** 20%, 5% (BNPC) or both. The app never assumes 20%.
-- **Item categories** come from item keywords on the receipt (medicine, BNPC, food). When no keyword matches, the app suggests a category from the store's business type. The cashier can change it.
-- **Unclear photo:** the cashier is asked for one retake. If the second photo is also unclear, the cashier types the values (purchase amount, discount and discount type are required). The record is then saved with `receiptStatus: "needsReview"`, with the photo attached.
-- **Saved for review:** when the cashier typed the values, when the receipt mixes 5% and 20%, or when it shows more than one 20% line. The server can raise the status, never lower it.
-- **Flags** (`overBnpcWeeklyCap`, `unusualFrequency`) are shown as information and never block saving.
+- **Item categories** come from item keywords on the receipt (medicine, BNPC, food). When a clear receipt has none of these words, the app shows a category based on the store's business type and says so.
+- **Unclear photo:** the app asks for one rescan. If the receipt is still unclear, it can be saved for review.
+- **Still wrong after a rescan:** the cashier taps "Still wrong? Save for review".
+- **Both 5% and 20%:** always saved for review.
+- **Saved for review** (`receiptStatus: "needsReview"`): the record has its photo and the reason. An amount that could not be read is saved as empty, never as 0 or a guess. In the lists it says "For review", and totals leave it out and say how many receipts are left out.
 - **No double saving:** each receipt gets one `clientRequestId` (a UUID). Tapping Save again after a lost connection sends the same id, and the server returns the record it already saved.
-- **Unconfirmed save:** a save that got no answer is kept on the phone with its `clientRequestId`, also after the app is closed or the store signs out. When the same card is checked again, the cashier first finishes that save (same id, so one record) or removes it when the sale was cancelled. Nothing is sent in the background. The server sets the date when it receives the save, so a save finished on a later day gets that day's date.
-- **The photo is saved with the record.** It is uploaded right after the save. If the upload fails, the photo is kept on the phone and uploaded on the next history refresh. Whether photos are kept is `AppConfig.storeReceiptImage`.
+- **Unconfirmed save:** a save that got no answer is kept on the phone with its `clientRequestId` and its photo, also after the app is closed or the store logs out. When the same card is checked again, the cashier first finishes that save (same id, so one record) or removes it when the sale was cancelled. Nothing is sent in the background. The server sets the date when it receives the save, so a save finished on a later day gets that day's date.
 - **Card numbers are masked** on results, history and details. Only while typing an ID can the cashier see the full number.
 
 ## Languages
 
-All screen text is in `lib/l10n/app_en.arb` (English, the template) and `lib/l10n/app_fil.arb` (Filipino). Screens read it with `context.l10n`. Words for API values (card type, discount type, store type, flags, errors) are in `lib/l10n/l10n.dart`. The choice is saved on the phone. A first start uses Filipino when the phone is set to Filipino, otherwise English.
+All screen text is in `lib/l10n/app_en.arb` (English, the template) and `lib/l10n/app_fil.arb` (Filipino). Screens read it with `context.l10n`. Words for API values (card type, discount type, store type, review reasons, errors) are in `lib/l10n/l10n.dart`. The choice is saved on the phone. A first start uses Filipino when the phone is set to Filipino, otherwise English.
 
 After changing an `.arb` file, regenerate the Dart code (the generated files are committed):
 
@@ -112,8 +115,8 @@ flutter test
 
 `flutter test` runs:
 
-- **unit tests:** receipt reading (purchase amount, amount due, discounts, BIR format), discount rules, item categories, history filters (Manila days), Manila time, the `clientRequestId` UUID, the verification flow state, the request body of `POST /transactions`, the photo upload (real files), the unconfirmed save (kept, finished, removed, never with the ID number), ID masking, money, PIN lockout, and the language files (same messages and placeholders, counts that show the number, no demo or out-of-scope wording);
-- **screen tests** that run the whole app against a fake backend (`test/helpers/test_app.dart`): sign in in two steps, Home, Verify (tabs, masked results, expired, inactive, not found, unreadable QR, no connection), recording a discount (the new order, both unclear-photo cases, mixed receipts, flags, saving again after a lost answer, finishing or removing an unconfirmed save, camera turned off), Transactions, details and the digital receipt, and Settings (language, PIN, change cashier, log out);
+- **unit tests:** receipt reading (purchase amount, amount due, discounts, BIR format, values that cannot be read), discount rules, item categories, history filters (Manila days), Manila time, the verification flow state, the request of `POST /transactions` (values and photo together, empty values), the unconfirmed save (kept, finished, removed, never with the ID number), ID masking, money, and the language files (same messages and placeholders, counts that show the number, no demo or out-of-scope wording);
+- **screen tests** that run the whole app against a fake backend (`test/helpers/test_app.dart`): sign in and the typed cashier name, Home, Verify (tabs, masked results, every "Not valid" reason, unreadable QR, no connection), recording a discount (the order of the steps, rescan, still unclear, still wrong, both discounts, saving again after a lost answer, finishing or removing an unconfirmed save, camera turned off), Transactions, details and the digital receipt, and Settings (language, change cashier, log out);
 - **a sweep of every main screen**, in English and Filipino, on a 360 dp wide phone at the largest text the app allows (2.0). It fails when anything overflows, when text is below 14, or when the scrolling area gets too small. At normal size it also checks that every tap target is at least 48 x 48 and has a label.
 
 The tests load the bundled fonts, so text is as wide as on a phone. For a harsher run, keep the test font, which draws every letter 1 em wide:
@@ -122,16 +125,28 @@ The tests load the bundled fonts, so text is as wide as on a phone. For a harshe
 flutter test --dart-define=WIDE_TEST_FONT=true test/widgets/large_text_test.dart
 ```
 
-The QR format the scanner accepts is checked against the Beneficiary App's QR code in `../alalay-beneficiary/tool/qr_interop`:
+### Contract test against a real backend
+
+Start the backend on a **local test database** with `npm run seed` and `npm run dev`, then:
 
 ```bash
-cd ../alalay-beneficiary/tool/qr_interop
+flutter test test/contract --dart-define=CONTRACT_API_BASE_URL=http://127.0.0.1:3000/v1 --dart-define=CONTRACT_STORE_PASSWORD=<your SEED_ESTABLISHMENT_PASSWORD>
+```
+
+It covers sign-in, the card check with every reason, saving (the values and the photo in one request, saving again, needs review, refused cards), the receipt photo, history and details. **It saves transactions**, so never use it with a shared database. Without the two values these tests are skipped.
+
+### Mock cards
+
+The QR codes for the printed mock cards are checked with this app's QR reader in `../alalay-beneficiary/tool/mock_card_qr`:
+
+```bash
+cd ../alalay-beneficiary/tool/mock_card_qr
 flutter test
 ```
 
 ## Configuration
 
-All business rules and open decisions live in [`lib/core/config/app_config.dart`](lib/core/config/app_config.dart): discount rates, the BNPC weekly cap, the week start, the ID number format, masking, OCR thresholds, photo attempts, PIN rules, the largest text size, and whether receipt photos are kept. Change rules there, not in widgets.
+All business rules and open decisions live in [`lib/core/config/app_config.dart`](lib/core/config/app_config.dart): the ID number format, how an ID number is read from a QR code, masking, the receipt photo checks, how many photos are read before a receipt can be saved for review, where item categories come from, the duplicate receipt check (off), how many days of history are loaded, the length of the cashier's name, the Home chart and the largest text size. Change rules there, not in widgets.
 
 The temporary login bypass is controlled on the server (`ALLOW_BYPASS_AUTH` in the backend `.env`). The app always calls `POST /auth/login`.
 
@@ -142,7 +157,7 @@ lib/
   core/        config, network (Dio client, errors), router, storage, theme, utils, shared widgets
   features/
     auth/          sign in and session
-    cashier/       cashier on duty, cashier list editor, establishment PIN
+    cashier/       name of the cashier on duty
     home/          today's count and total, today's transactions, 7-day chart
     verify/        QR scan, typed ID number, verification result, flow state
     receipt/       receipt photo, preview, on-device OCR, check before saving, saved
@@ -161,6 +176,6 @@ The endpoints each repository calls are listed in [`../alalay-backend/README.md`
 - ID numbers are masked everywhere in the UI (last 3 characters visible). The raw number is held in memory only for the check and the save request.
 - An unconfirmed save is stored without the ID number. It has a keyed fingerprint (HMAC-SHA256) that only tells whether a checked card is the same card; the key stays in the platform keystore.
 - Invalid card checks are shown on screen only, never saved or sent anywhere else.
-- Receipts are read on the phone. The API serves receipt photos only to a signed-in store or cardholder, with `Cache-Control: private, no-store`.
+- Receipts are read on the phone. The photo is sent with the record and deleted from the phone after it is saved. The API serves receipt photos only to the signed-in store or cardholder they belong to, with `Cache-Control: private, no-store`.
 - No request logging, no analytics.
-- Only the cardholder's barangay is shown, never an address.
+- The app does not receive or show the cardholder's barangay, address or birthdate.

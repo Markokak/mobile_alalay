@@ -100,7 +100,7 @@
   "privacyWhyTitle": "Why",
   "privacyWhyBody": "To show the status of your card, your weekly BNPC discount balance, your savings and your discount history, and to show announcements from the city, OSCA and PDAO for your card type and barangay.",
   "privacyWhoSeesTitle": "Who can see it",
-  "privacyWhoSeesBody": "You. When a cashier at a participating store checks your card, the store sees your name, card type, card status, expiry date and the last 3 digits of your ID number. A store also sees the discounts that it recorded for you. Authorized OSCA and PDAO staff can review records through the ALALAY web portal.",
+  "privacyWhoSeesBody": "You. When a cashier at a participating store checks your card, the store's app receives your ID number, name, card type, card status and expiry date. It shows only the last 3 digits of the ID number. A store also sees the discounts that it recorded for you. Authorized OSCA and PDAO staff can review records through the ALALAY web portal.",
   "@privacyWhoSeesBody": {"description": "Must match what GET /cards/verify returns to the store."},
   "privacyPhoneTitle": "On this phone",
   "privacyPhoneBody": "This phone stays logged in, and the login is kept in the phone's secure storage. Your PIN is never kept on the phone. A copy of your card details (with the ID number hidden) and your recent history is kept so you can see them offline. Logging out removes all of it except your settings (language, text size and contrast).",

@@ -130,10 +130,7 @@ class ReceiptOcrService {
       );
     }
 
-    final type = DiscountRules.classify(
-      has5: parsed.has5,
-      has20: parsed.has20,
-    );
+    final type = DiscountRules.classify(has5: parsed.has5, has20: parsed.has20);
     final clear = purchase != null && discount != null && type != null;
     final result = OcrResult(
       purchaseCentavos: purchase,

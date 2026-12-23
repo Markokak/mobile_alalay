@@ -329,7 +329,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyWhoSeesBody =>
-      'You. When a cashier at a participating store checks your card, the store sees your name, card type, card status, expiry date and the last 3 digits of your ID number. A store also sees the discounts that it recorded for you. Authorized OSCA and PDAO staff can review records through the ALALAY web portal.';
+      'You. When a cashier at a participating store checks your card, the store\'s app receives your ID number, name, card type, card status and expiry date. It shows only the last 3 digits of the ID number. A store also sees the discounts that it recorded for you. Authorized OSCA and PDAO staff can review records through the ALALAY web portal.';
 
   @override
   String get privacyPhoneTitle => 'On this phone';

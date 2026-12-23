@@ -39,8 +39,7 @@ void main() {
 
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('alalay_test_');
-    photo = File('${temp.path}/camera.jpg')
-      ..writeAsBytesSync(samplePhoto);
+    photo = File('${temp.path}/camera.jpg')..writeAsBytesSync(samplePhoto);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_pathProvider, (_) async => temp.path);
     SharedPreferences.setMockInitialValues({});
@@ -106,11 +105,7 @@ void main() {
   test('values that could not be read: sent empty, kept empty in the saved '
       'copy', () async {
     final saved = await repository.create(
-      draft(
-        discount: null,
-        type: null,
-        reasons: const [ReviewReason.unclear],
-      ),
+      draft(discount: null, type: null, reasons: const [ReviewReason.unclear]),
     );
     final body = FakeBackend.bodyOf(backend.requests.single);
     expect(body['totalCentavos'], 47000);
@@ -128,17 +123,20 @@ void main() {
     }
   });
 
-  test('no photo, no record: the server refuses it and nothing waits', () async {
-    await expectLater(
-      repository.create(draft(photoPath: '${temp.path}/missing.jpg')),
-      throwsA(
-        isA<ApiException>().having((e) => e.code, 'code', 'IMAGE_REQUIRED'),
-      ),
-    );
-    expect(FakeBackend.photosOf(backend.requests.single), isEmpty);
-    expect(backend.transactions, isEmpty);
-    expect(pendingSaves.readAll(estId), isEmpty);
-  });
+  test(
+    'no photo, no record: the server refuses it and nothing waits',
+    () async {
+      await expectLater(
+        repository.create(draft(photoPath: '${temp.path}/missing.jpg')),
+        throwsA(
+          isA<ApiException>().having((e) => e.code, 'code', 'IMAGE_REQUIRED'),
+        ),
+      );
+      expect(FakeBackend.photosOf(backend.requests.single), isEmpty);
+      expect(backend.transactions, isEmpty);
+      expect(pendingSaves.readAll(estId), isEmpty);
+    },
+  );
 
   test('saving again with the same clientRequestId returns the first '
       'record', () async {

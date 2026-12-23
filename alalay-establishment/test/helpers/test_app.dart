@@ -89,9 +89,9 @@ class FakeBackend {
 
   /// The JSON of a request: its body, or the `data` field next to a file.
   static Map<String, dynamic> bodyOf(RequestOptions o) => switch (o.data) {
-    final FormData form =>
-      jsonDecode(form.fields.singleWhere((f) => f.key == 'data').value)
-          as Map<String, dynamic>,
+    final FormData form => jsonDecode(
+      form.fields.singleWhere((f) => f.key == 'data').value,
+    ) as Map<String, dynamic>,
     final Map<dynamic, dynamic> json => Map<String, dynamic>.from(json),
     _ => <String, dynamic>{},
   };
@@ -141,8 +141,7 @@ class FakeBackend {
     }
     final hidden =
         reasons.contains('unclear') || reasons.contains('wrongValues');
-    final reference =
-        'ALY-26-${(_nextReference++).toString().padLeft(7, '0')}';
+    final reference = 'ALY-26-${(_nextReference++).toString().padLeft(7, '0')}';
     final tx = transactionJson(
       reference: reference,
       masked: IdMasker.mask(idNumber),

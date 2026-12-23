@@ -48,8 +48,8 @@ abstract final class AppConfig {
   /// SAMPLE length. Must match `CARDHOLDER_PIN_LENGTH` on the server.
   static const int pinLength = 6;
 
-  /// How often the PIN is asked, for the text on screen. The server decides
-  /// the date (`CARDHOLDER_PIN_VALID_DAYS`).
+  /// How often the PIN is asked. The phone counts with its own clock; the
+  /// server counts too (`CARDHOLDER_PIN_VALID_DAYS`) and can ask earlier.
   static const int pinValidDays = 7;
 
   // ---------------------------------------------------------------------------

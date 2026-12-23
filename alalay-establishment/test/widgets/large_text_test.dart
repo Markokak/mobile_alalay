@@ -268,23 +268,19 @@ final screens = <Screen>[
     await typeAndVerify(tester, c, l10n, validScId);
     await tapOn(tester, find.text(l10n.resultContinue));
   }),
-  Screen(
-    'preview: not clear',
-    ocr: [darkReceipt],
-    (tester, c, l10n) async {
-      await toCheck(tester, c, l10n);
-      expectInView(tester, find.text(l10n.unclearTitle));
-    },
-  ),
-  Screen(
-    'preview: still not clear',
-    ocr: [darkReceipt, totalOnlyReceipt],
-    (tester, c, l10n) async {
-      await toCheck(tester, c, l10n);
-      await rescan(tester, l10n);
-      expectInView(tester, find.text(l10n.unclearAgainTitle));
-    },
-  ),
+  Screen('preview: not clear', ocr: [darkReceipt], (tester, c, l10n) async {
+    await toCheck(tester, c, l10n);
+    expectInView(tester, find.text(l10n.unclearTitle));
+  }),
+  Screen('preview: still not clear', ocr: [darkReceipt, totalOnlyReceipt], (
+    tester,
+    c,
+    l10n,
+  ) async {
+    await toCheck(tester, c, l10n);
+    await rescan(tester, l10n);
+    expectInView(tester, find.text(l10n.unclearAgainTitle));
+  }),
   Screen(
     'check: still not clear, values not read',
     ocr: [darkReceipt, totalOnlyReceipt],
@@ -334,17 +330,17 @@ final screens = <Screen>[
     await tapOn(tester, find.text(l10n.checkSave));
     expect(find.text(l10n.savedTitle), findsOneWidget);
   }),
-  Screen(
-    'saved: needs review',
-    ocr: [darkReceipt, totalOnlyReceipt],
-    (tester, c, l10n) async {
-      await toCheck(tester, c, l10n);
-      await rescan(tester, l10n);
-      await tapOn(tester, find.text(l10n.unclearContinue));
-      await tapOn(tester, find.text(l10n.checkSaveForReview));
-      expect(find.text(l10n.savedTitle), findsOneWidget);
-    },
-  ),
+  Screen('saved: needs review', ocr: [darkReceipt, totalOnlyReceipt], (
+    tester,
+    c,
+    l10n,
+  ) async {
+    await toCheck(tester, c, l10n);
+    await rescan(tester, l10n);
+    await tapOn(tester, find.text(l10n.unclearContinue));
+    await tapOn(tester, find.text(l10n.checkSaveForReview));
+    expect(find.text(l10n.savedTitle), findsOneWidget);
+  }),
   Screen('transactions: receipts', (tester, c, l10n) async {
     await go(tester, c, '/transactions');
   }),

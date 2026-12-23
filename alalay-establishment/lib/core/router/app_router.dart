@@ -82,9 +82,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       return switch (loc) {
         VerifyRoutes.result when flow.result == null => VerifyRoutes.root,
         // Only a valid card starts a receipt (and gets a clientRequestId).
-        VerifyRoutes.capture ||
-        VerifyRoutes.preview ||
-        VerifyRoutes.check when flow.clientRequestId == null =>
+        VerifyRoutes.capture || VerifyRoutes.preview || VerifyRoutes.check
+            when flow.clientRequestId == null =>
           VerifyRoutes.root,
         VerifyRoutes.preview when flow.photoPath == null =>
           VerifyRoutes.capture,
@@ -95,10 +94,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      GoRoute(
-        path: cashierRoute,
-        builder: (_, _) => const CashierNameScreen(),
-      ),
+      GoRoute(path: cashierRoute, builder: (_, _) => const CashierNameScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _AppShell(shell: shell),
         branches: [

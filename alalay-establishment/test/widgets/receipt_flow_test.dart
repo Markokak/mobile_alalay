@@ -46,8 +46,7 @@ String valueOf(WidgetTester tester, String label) {
       .widgetList<KeyValueRow>(find.byType(KeyValueRow))
       .singleWhere((r) => r.label == label);
   final badge = row.valueWidget;
-  return row.value ??
-      (badge is DiscountTypeBadge ? badge.type.name : '$badge');
+  return row.value ?? (badge is DiscountTypeBadge ? badge.type.name : '$badge');
 }
 
 void main() {
@@ -199,8 +198,10 @@ void main() {
       expect(locationOf(container), '/verify/saved');
       expect(find.text('Needs review'), findsWidgets);
       expect(
-        find.textContaining('The cashier reported that the values were read '
-            'wrong.'),
+        find.textContaining(
+          'The cashier reported that the values were read '
+          'wrong.',
+        ),
         findsOneWidget,
       );
       expect(valueOf(tester, 'Purchase amount'), 'For review');

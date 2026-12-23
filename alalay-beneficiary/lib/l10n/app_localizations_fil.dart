@@ -332,7 +332,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get privacyWhoSeesBody =>
-      'Ikaw. Kapag sinuri ng cashier sa isang kalahok na tindahan ang iyong card, makikita ng tindahan ang iyong pangalan, uri ng card, status ng card, petsa ng pag-expire at ang huling 3 digit ng iyong numero ng ID. Nakikita rin ng tindahan ang mga discount na itinala nito para sa iyo. Maaaring suriin ng awtorisadong kawani ng OSCA at PDAO ang mga record sa ALALAY web portal.';
+      'Ikaw. Kapag sinuri ng cashier sa isang kalahok na tindahan ang iyong card, matatanggap ng app ng tindahan ang iyong numero ng ID, pangalan, uri ng card, status ng card at petsa ng pag-expire. Ang huling 3 digit lang ng numero ng ID ang ipinapakita nito. Nakikita rin ng tindahan ang mga discount na itinala nito para sa iyo. Maaaring suriin ng awtorisadong kawani ng OSCA at PDAO ang mga record sa ALALAY web portal.';
 
   @override
   String get privacyPhoneTitle => 'Sa teleponong ito';

@@ -92,7 +92,7 @@
   "privacyWhyTitle": "Bakit",
   "privacyWhyBody": "Para ipakita ang status ng iyong card, ang natitira sa iyong lingguhang BNPC discount, ang iyong natipid at ang kasaysayan ng iyong mga discount, at para ipakita ang mga anunsiyo mula sa lungsod, OSCA at PDAO para sa uri ng iyong card at sa iyong barangay.",
   "privacyWhoSeesTitle": "Sino ang nakakakita nito",
-  "privacyWhoSeesBody": "Ikaw. Kapag sinuri ng cashier sa isang kalahok na tindahan ang iyong card, makikita ng tindahan ang iyong pangalan, uri ng card, status ng card, petsa ng pag-expire at ang huling 3 digit ng iyong numero ng ID. Nakikita rin ng tindahan ang mga discount na itinala nito para sa iyo. Maaaring suriin ng awtorisadong kawani ng OSCA at PDAO ang mga record sa ALALAY web portal.",
+  "privacyWhoSeesBody": "Ikaw. Kapag sinuri ng cashier sa isang kalahok na tindahan ang iyong card, matatanggap ng app ng tindahan ang iyong numero ng ID, pangalan, uri ng card, status ng card at petsa ng pag-expire. Ang huling 3 digit lang ng numero ng ID ang ipinapakita nito. Nakikita rin ng tindahan ang mga discount na itinala nito para sa iyo. Maaaring suriin ng awtorisadong kawani ng OSCA at PDAO ang mga record sa ALALAY web portal.",
   "privacyPhoneTitle": "Sa teleponong ito",
   "privacyPhoneBody": "Mananatiling naka-log in ang teleponong ito, at ang login ay itinatago sa secure storage ng telepono. Hindi kailanman itinatago sa telepono ang iyong PIN. May kopya ng mga detalye ng iyong card (nakatago ang numero ng ID) at ng iyong mga huling transaksiyon para makita mo ang mga ito kahit walang internet. Kapag nag-log out ka, buburahin ang lahat ng ito maliban sa iyong mga setting (wika, laki ng teksto at contrast).",
   "privacyRightsTitle": "Ang iyong mga karapatan",

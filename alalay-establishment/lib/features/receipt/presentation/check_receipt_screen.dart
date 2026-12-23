@@ -380,9 +380,7 @@ class _Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: AppTextStyles.caption.copyWith(
-      color: context.palette.textSecondary,
-    ),
+    style: AppTextStyles.caption.copyWith(color: context.palette.textSecondary),
   );
 }
 

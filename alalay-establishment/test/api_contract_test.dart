@@ -111,8 +111,10 @@ void main() {
     });
 
     test('a total leaves out unknown discounts and counts them', () {
-      DiscountTransaction tx(int? discount) =>
-          DiscountTransaction.fromJson({...server, 'discountCentavos': discount});
+      DiscountTransaction tx(int? discount) => DiscountTransaction.fromJson({
+        ...server,
+        'discountCentavos': discount,
+      });
       final total = DiscountTotal([tx(1000), tx(null), tx(250)]);
       expect(total.centavos, 1250);
       expect(total.withoutAmount, 1);
