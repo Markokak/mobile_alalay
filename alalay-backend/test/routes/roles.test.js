@@ -42,7 +42,6 @@ after(() => api?.stop());
 const beneficiaryRoutes = () => [
   ['GET', '/beneficiary/profile'],
   ['GET', '/beneficiary/bnpc-usage'],
-  ['GET', '/beneficiary/card-qr'],
   ['GET', '/beneficiary/transactions'],
   ['GET', '/beneficiary/savings-summary'],
   ['GET', '/beneficiary/establishments'],
@@ -106,14 +105,15 @@ describe('each app uses only its own routes', () => {
     await expectError(establishmentRoutes(), holderTok, 403, 'FORBIDDEN');
   });
 
-  it('the cashier list and the store PIN are gone: 404', async () => {
-    for (const [method, path] of [
-      ['GET', `/establishments/${store.id}/cashiers`],
-      ['POST', `/establishments/${store.id}/cashiers`],
-      ['POST', `/establishments/${store.id}/verify-pin`],
-      ['PUT', `/transactions/${tx.reference}/receipt-image`],
+  it('the cashier list, the store PIN and the card QR code are gone: 404', async () => {
+    for (const [method, path, token] of [
+      ['GET', `/establishments/${store.id}/cashiers`, storeTok],
+      ['POST', `/establishments/${store.id}/cashiers`, storeTok],
+      ['POST', `/establishments/${store.id}/verify-pin`, storeTok],
+      ['PUT', `/transactions/${tx.reference}/receipt-image`, storeTok],
+      ['GET', '/beneficiary/card-qr', holderTok],
     ]) {
-      const res = await api.call(method, path, { token: storeTok });
+      const res = await api.call(method, path, { token });
       assert.equal(res.status, 404, `${method} ${path}`);
     }
   });

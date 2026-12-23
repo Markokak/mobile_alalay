@@ -31,9 +31,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loading => 'Loading';
 
   @override
-  String get seeAll => 'See all';
-
-  @override
   String get view => 'View';
 
   @override
@@ -265,7 +262,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyWhyBody =>
-      'To show your digital card and its QR code, your weekly BNPC discount balance, your savings and your discount history, and to show announcements from the city, OSCA and PDAO for your card type and barangay.';
+      'To show the status of your card, your weekly BNPC discount balance, your savings and your discount history, and to show announcements from the city, OSCA and PDAO for your card type and barangay.';
 
   @override
   String get privacyWhoSeesTitle => 'Who can see it';
@@ -279,7 +276,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyPhoneBody =>
-      'Your login session and the text of your QR code are kept in the phone\'s secure storage. If you choose \"Remember my ID number\", your ID number is kept there too, never your password. A copy of your card details (with the ID number hidden) and your recent history is kept so you can see them offline. Logging out removes all of it except the remembered ID number and your settings (language, text size and contrast).';
+      'Your login session is kept in the phone\'s secure storage. If you choose \"Remember my ID number\", your ID number is kept there too, never your password. A copy of your card details (with the ID number hidden) and your recent history is kept so you can see them offline. Logging out removes all of it except the remembered ID number and your settings (language, text size and contrast).';
 
   @override
   String get privacyRightsTitle => 'Your rights';
@@ -415,6 +412,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get cardRevokedTitle => 'Your card was revoked';
+
+  @override
+  String cardRevokedBody(String office) {
+    return 'Stores can no longer give your discount with this card. Contact $office.';
+  }
+
+  @override
   String get bnpcTitle => 'BNPC discount this week';
 
   @override
@@ -463,37 +468,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bnpcError => 'This week\'s balance could not be loaded.';
 
   @override
-  String get rulesTitle => 'Your discounts';
+  String get cardNumberLabel => 'ID number';
 
   @override
-  String get rulesSpecialSc =>
-      '20% discount and VAT exemption on qualified goods and services (RA 9994).';
-
-  @override
-  String get rulesSpecialPwd =>
-      '20% discount and VAT exemption on qualified goods and services (RA 7277, as amended by RA 10754).';
-
-  @override
-  String rulesBnpc(String cap, String purchases) {
-    return '5% discount on basic necessities and prime commodities, up to $cap of discount per week on $purchases of purchases (JAO 24-02).';
-  }
-
-  @override
-  String get cardTitle => 'ALALAY Beneficiary Card';
-
-  @override
-  String get cardSampleBadge => 'Sample card';
-
-  @override
-  String get cardSampleNote =>
-      'Sample card for a school project. It is not a government ID.';
-
-  @override
-  String get cardNumberLabel => 'Card number';
-
-  @override
-  String cardNumberSemantics(String masked) {
-    return 'Card number, partly hidden: $masked';
+  String cardNumberSemantics(String digits) {
+    return 'ends in $digits, the rest is hidden';
   }
 
   @override
@@ -503,45 +482,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardExpiredOnLabel => 'Expired on';
 
   @override
+  String get cardExpiryLabel => 'Expiry date';
+
+  @override
   String get cardNoExpiry => 'No expiry';
 
   @override
-  String get cardStatusLabel => 'Status';
-
-  @override
-  String get cardIssuedByLabel => 'Issued by';
-
-  @override
-  String get cardShowToCashier => 'Show this QR code to the cashier.';
-
-  @override
-  String get cardShowFullScreen => 'Show full screen';
-
-  @override
-  String get cardQrSemantics => 'QR code of your card. Show it to the cashier.';
-
-  @override
-  String get cardQrLoading => 'Loading your QR code';
-
-  @override
-  String get cardQrOffline =>
-      'Connect to the internet once to load your QR code. After that it also works offline.';
-
-  @override
-  String get cardQrError => 'Your QR code could not be loaded.';
-
-  @override
-  String cardExpiredNotice(String office) {
-    return 'This card has expired. Renew it at $office to keep getting discounts. Stores will see that it has expired.';
-  }
-
-  @override
-  String cardInactiveNotice(String office) {
-    return 'This card is inactive, so stores cannot give the discount through ALALAY. Contact $office.';
-  }
-
-  @override
-  String get qrHoldSteady => 'Hold your phone steady for the cashier to scan.';
+  String get cardStatusLabel => 'Card status';
 
   @override
   String get statusValid => 'Valid';
@@ -551,6 +498,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statusInactive => 'Inactive';
+
+  @override
+  String get statusRevoked => 'Revoked';
 
   @override
   String get cardTypeSc => 'Senior Citizen';
@@ -648,21 +598,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sourcePdao => 'PDAO';
-
-  @override
-  String dateRange(String from, String to) {
-    return '$from – $to';
-  }
-
-  @override
-  String dateFrom(String date) {
-    return 'From $date';
-  }
-
-  @override
-  String dateUntil(String date) {
-    return 'Up to $date';
-  }
 
   @override
   String get historyTotalTitle => 'Total discounts received';
@@ -921,19 +856,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profilePersonalInfo => 'My Personal Information';
 
   @override
-  String get profileBeneficiaryId => 'Beneficiary ID';
-
-  @override
   String get profileCardType => 'Card type';
 
   @override
   String get profileBarangay => 'Barangay';
-
-  @override
-  String get profileCardStatus => 'Card status';
-
-  @override
-  String get profileValidUntil => 'Valid until';
 
   @override
   String get profileActivated => 'Account activated';
@@ -978,7 +904,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsMyCard => 'My Beneficiary Card';
 
   @override
-  String get settingsMyCardSubtitle => 'Show your card and QR code';
+  String get settingsMyCardSubtitle => 'See its status and expiry';
 
   @override
   String get settingsLanguage => 'Display language';
@@ -1033,7 +959,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logoutBody =>
-      'Your card, QR code and history will be removed from this phone. Log in again to see them.';
+      'Your card details and history will be removed from this phone. Log in again to see them.';
 
   @override
   String get logoutConfirm => 'Log Out';
@@ -1046,7 +972,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpUseCardA =>
-      'At a participating store, show the cashier your card or the QR code in this app (My Card). The cashier checks your card and records the discount.';
+      'At a participating store, show the cashier your printed card. The cashier scans it and records your discount. This app is not a card and cannot be scanned.';
 
   @override
   String get helpMissingQ => 'A purchase is missing from my history';
@@ -1095,7 +1021,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutWhat =>
-      'ALALAY helps senior citizens and persons with disability show their digital card to the cashier and see the discounts recorded at participating stores.';
+      'ALALAY helps senior citizens and persons with disability check the status of their card and see the discounts recorded at participating stores.';
 
   @override
   String get aboutWho =>

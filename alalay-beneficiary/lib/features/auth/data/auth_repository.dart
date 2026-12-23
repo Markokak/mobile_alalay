@@ -96,8 +96,8 @@ class AuthRepository {
   }
 
   /// Tokens are stateless JWTs: signing out removes everything from the
-  /// device, including the QR text and cached lists. Settings and a
-  /// remembered ID number (Remember me) stay.
+  /// device, including cached lists. Settings and a remembered ID number
+  /// (Remember me) stay.
   Future<void> clear() async {
     await _storage.clearSecure();
     await _storage.remove(_sessionKey);

@@ -211,9 +211,21 @@ void main() {
       expect(p.state(DateTime.utc(2026, 1, 1)), CardState.expired);
     });
 
-    test('inactive comes before expired', () {
-      final p = card(status: 'inactive', expiryDate: '2020-01-01');
-      expect(p.state(DateTime.utc(2026, 1, 1)), CardState.inactive);
+    test('revoked and inactive come before expired', () {
+      final now = DateTime.utc(2026, 1, 1);
+      final inactive = card(status: 'inactive', expiryDate: '2020-01-01');
+      expect(inactive.state(now), CardState.inactive);
+      final revoked = card(status: 'revoked', expiryDate: '2020-01-01');
+      expect(revoked.state(now), CardState.revoked);
+      expect(
+        CardholderProfile.fromJson(revoked.toJson()).state(now),
+        CardState.revoked,
+        reason: 'the copy kept for reading without a connection',
+      );
+    });
+
+    test('a status this version does not know is never valid', () {
+      expect(card(status: 'other').state(), CardState.inactive);
     });
 
     test('expiry survives the offline cache', () {

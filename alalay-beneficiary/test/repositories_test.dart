@@ -106,35 +106,21 @@ void main() {
       expect(await storage.readSessionToken(), isNull);
     });
 
-    test('clear removes token, QR text and caches', () async {
-      adapter.handler = (o) => switch (o.path) {
-        '/auth/beneficiary/login' => jsonBody(200, loginJson()),
-        _ => jsonBody(200, {'qrPayload': 'SC-DEMO-0187-2041'}),
-      };
+    test('clear removes the token and the caches', () async {
+      adapter.handler = (o) => jsonBody(200, loginJson());
       final repo = AuthRepository(api, storage);
       await repo.login(idNumber: 'SC-DEMO-0187-2041', password: 'pw');
-      await ProfileRepository(api, storage).fetchCardQr();
       await repo.clear();
       expect(await storage.readSessionToken(), isNull);
-      expect(await storage.readCardQr(), isNull);
       expect(ProfileRepository(api, storage).cachedProfile(), isNull);
     });
   });
 
   group('ProfileRepository', () {
-    test('card QR is fetched and kept in secure storage', () async {
-      adapter.handler = (o) =>
-          jsonBody(200, {'qrPayload': 'SC-DEMO-0187-2041'});
-      final repo = ProfileRepository(api, storage);
-      expect(await repo.fetchCardQr(), 'SC-DEMO-0187-2041');
-      expect(adapter.requests.single.path, '/beneficiary/card-qr');
-      expect(await repo.cachedCardQr(), 'SC-DEMO-0187-2041');
-    });
-
     test('a malformed answer becomes an ApiException', () async {
-      adapter.handler = (o) => jsonBody(200, {'qrPayload': ''});
+      adapter.handler = (o) => jsonBody(200, {'weekStart': 'not a date'});
       await expectLater(
-        ProfileRepository(api, storage).fetchCardQr(),
+        ProfileRepository(api, storage).fetchBnpcUsage(),
         throwsA(
           isA<ApiException>().having(
             (e) => e.type,
@@ -237,23 +223,6 @@ void main() {
         expect(after?.error?.isConnectivity, isTrue);
       },
     );
-
-    test('the cached QR is used offline', () async {
-      adapter.handler = (o) => switch (o.path) {
-        '/auth/beneficiary/login' => jsonBody(200, loginJson()),
-        _ => jsonBody(200, {'qrPayload': 'SC-DEMO-0187-2041'}),
-      };
-      final c = container();
-      addTearDown(c.dispose);
-      await c
-          .read(authSessionProvider.notifier)
-          .login(idNumber: 'SC-DEMO-0187-2041', password: 'pw');
-      expect(await c.read(cardQrProvider.future), 'SC-DEMO-0187-2041');
-
-      adapter.handler = offline;
-      c.invalidate(cardQrProvider);
-      expect(await c.read(cardQrProvider.future), 'SC-DEMO-0187-2041');
-    });
 
     test('a session-ending 401 signs out; a wrong password does not', () async {
       var signOuts = 0;

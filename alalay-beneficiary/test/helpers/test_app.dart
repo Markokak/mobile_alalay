@@ -36,7 +36,6 @@ class FakeBackend {
     },
     '/beneficiary/bnpc-usage': (_) => bnpcWeekJson(),
     '/beneficiary/savings-summary': (_) => savingsSummaryJson(),
-    '/beneficiary/card-qr': (_) => {'qrPayload': 'SC-DEMO-0187-2041'},
     '/beneficiary/transactions': (_) => pageJson([
       transactionJson(),
       transactionJson(

@@ -13,7 +13,6 @@ import '../../features/establishments/presentation/stores_screen.dart';
 import '../../features/profile/presentation/home_screen.dart';
 import '../../features/profile/presentation/my_card_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
-import '../../features/profile/presentation/qr_fullscreen_screen.dart';
 import '../../features/settings/presentation/about_screen.dart';
 import '../../features/settings/presentation/help_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
@@ -38,8 +37,8 @@ Announcement? _announcement(GoRouterState state) =>
     state.extra is Announcement ? state.extra! as Announcement : null;
 
 /// Four tabs: Home, My Card, History and Profile. Screens opened from a tab
-/// stay inside it, under the bottom bar; the privacy notice and the
-/// full-screen QR cover the whole screen.
+/// stay inside it, under the bottom bar; the privacy notice covers the whole
+/// screen.
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.listen(authSessionProvider, (_, _) => refresh.value++);
@@ -62,11 +61,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/privacy',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (_, _) => const PrivacyNoticeScreen(),
-      ),
-      GoRoute(
-        path: '/qr',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, _) => const QrFullscreenScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _AppShell(shell: shell),

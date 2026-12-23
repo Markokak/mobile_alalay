@@ -12,13 +12,13 @@ import '../../../core/widgets/info_card.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../../core/widgets/key_value_row.dart';
 import '../../../core/widgets/menu_row.dart';
-import '../../../core/widgets/one_line_text.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../../l10n/l10n.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/profile_repository.dart';
 import '../domain/cardholder_profile.dart';
+import 'widgets/card_facts.dart';
 
 /// Profile: name, card type, masked ID and barangay, as the registry keeps
 /// them. The API has no way to edit them, and no street address is kept.
@@ -131,45 +131,16 @@ class _PersonalInfo extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final palette = context.palette;
-    final state = profile.state();
-    final expiry = profile.expiryDate;
     final office = l10n.office(profile.cardType);
     final rows = <Widget>[
-      LabeledValue(
-        label: l10n.profileBeneficiaryId,
-        valueWidget: OneLineText(
-          profile.idNumberMasked,
-          style: AppTextStyles.subtitle.copyWith(
-            color: palette.text,
-            letterSpacing: 1,
-          ),
-        ),
-        semanticValue: l10n.cardNumberSemantics(profile.idNumberMasked),
-      ),
+      CardNumberFact(profile),
       LabeledValue(
         label: l10n.profileCardType,
         value: l10n.cardTypeLong(profile.cardType),
       ),
       LabeledValue(label: l10n.profileBarangay, value: profile.barangay),
-      Semantics(
-        label: '${l10n.profileCardStatus}: ${l10n.cardState(state)}',
-        excludeSemantics: true,
-        child: LabeledValue(
-          label: l10n.profileCardStatus,
-          valueWidget: Align(
-            alignment: Alignment.centerLeft,
-            child: CardStateBadge(state: state),
-          ),
-        ),
-      ),
-      LabeledValue(
-        label: state == CardState.expired && expiry != null
-            ? l10n.cardExpiredOnLabel
-            : l10n.profileValidUntil,
-        value: expiry == null
-            ? l10n.cardNoExpiry
-            : ManilaTime.calendarDate(expiry),
-      ),
+      CardStatusFact(profile),
+      CardExpiryFact(profile),
       if (profile.claimedAt != null)
         LabeledValue(
           label: l10n.profileActivated,

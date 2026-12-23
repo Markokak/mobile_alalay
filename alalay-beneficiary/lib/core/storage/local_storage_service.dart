@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Local persistence. Secrets (the session token, the QR text, a remembered
-/// ID number) go to the platform keystore through [FlutterSecureStorage];
+/// Local persistence. Secrets (the session token, a remembered ID number) go
+/// to the platform keystore through [FlutterSecureStorage];
 /// everything else (masked data and settings only) to [SharedPreferences].
 class LocalStorageService {
   LocalStorageService(this._prefs, this._secure);
@@ -22,15 +22,6 @@ class LocalStorageService {
   Future<void> writeSessionToken(String token) =>
       _secure.write(key: _tokenKey, value: token);
 
-  /// Text of the cardholder's own QR code (`GET /beneficiary/card-qr`). Kept
-  /// in secure storage so the QR can be shown offline at the counter.
-  static const _cardQrKey = 'card.qrPayload';
-
-  Future<String?> readCardQr() => _secure.read(key: _cardQrKey);
-
-  Future<void> writeCardQr(String payload) =>
-      _secure.write(key: _cardQrKey, value: payload);
-
   /// ID number saved by "Remember my ID number" on the login screen. Never
   /// the password.
   static const _rememberedIdKey = 'login.rememberedId';
@@ -42,7 +33,7 @@ class LocalStorageService {
 
   Future<void> deleteRememberedId() => _secure.delete(key: _rememberedIdKey);
 
-  /// Deletes everything in secure storage (session token, QR text). The
+  /// Deletes everything in secure storage (the session token). The
   /// remembered ID number is kept unless [includeRememberedId] is set, so
   /// "Remember my ID number" still works after signing out.
   Future<void> clearSecure({bool includeRememberedId = false}) async {

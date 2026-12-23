@@ -140,12 +140,6 @@ abstract class AppLocalizations {
   /// **'Loading'**
   String get loading;
 
-  /// No description provided for @seeAll.
-  ///
-  /// In en, this message translates to:
-  /// **'See all'**
-  String get seeAll;
-
   /// No description provided for @view.
   ///
   /// In en, this message translates to:
@@ -551,7 +545,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyWhyBody.
   ///
   /// In en, this message translates to:
-  /// **'To show your digital card and its QR code, your weekly BNPC discount balance, your savings and your discount history, and to show announcements from the city, OSCA and PDAO for your card type and barangay.'**
+  /// **'To show the status of your card, your weekly BNPC discount balance, your savings and your discount history, and to show announcements from the city, OSCA and PDAO for your card type and barangay.'**
   String get privacyWhyBody;
 
   /// No description provided for @privacyWhoSeesTitle.
@@ -575,7 +569,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyPhoneBody.
   ///
   /// In en, this message translates to:
-  /// **'Your login session and the text of your QR code are kept in the phone\'s secure storage. If you choose \"Remember my ID number\", your ID number is kept there too, never your password. A copy of your card details (with the ID number hidden) and your recent history is kept so you can see them offline. Logging out removes all of it except the remembered ID number and your settings (language, text size and contrast).'**
+  /// **'Your login session is kept in the phone\'s secure storage. If you choose \"Remember my ID number\", your ID number is kept there too, never your password. A copy of your card details (with the ID number hidden) and your recent history is kept so you can see them offline. Logging out removes all of it except the remembered ID number and your settings (language, text size and contrast).'**
   String get privacyPhoneBody;
 
   /// No description provided for @privacyRightsTitle.
@@ -794,6 +788,18 @@ abstract class AppLocalizations {
   /// **'Stores cannot give your discount through ALALAY. Contact {office}.'**
   String cardInactiveBody(String office);
 
+  /// No description provided for @cardRevokedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your card was revoked'**
+  String get cardRevokedTitle;
+
+  /// No description provided for @cardRevokedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Stores can no longer give your discount with this card. Contact {office}.'**
+  String cardRevokedBody(String office);
+
   /// No description provided for @bnpcTitle.
   ///
   /// In en, this message translates to:
@@ -854,59 +860,17 @@ abstract class AppLocalizations {
   /// **'This week\'s balance could not be loaded.'**
   String get bnpcError;
 
-  /// No description provided for @rulesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your discounts'**
-  String get rulesTitle;
-
-  /// No description provided for @rulesSpecialSc.
-  ///
-  /// In en, this message translates to:
-  /// **'20% discount and VAT exemption on qualified goods and services (RA 9994).'**
-  String get rulesSpecialSc;
-
-  /// No description provided for @rulesSpecialPwd.
-  ///
-  /// In en, this message translates to:
-  /// **'20% discount and VAT exemption on qualified goods and services (RA 7277, as amended by RA 10754).'**
-  String get rulesSpecialPwd;
-
-  /// No description provided for @rulesBnpc.
-  ///
-  /// In en, this message translates to:
-  /// **'5% discount on basic necessities and prime commodities, up to {cap} of discount per week on {purchases} of purchases (JAO 24-02).'**
-  String rulesBnpc(String cap, String purchases);
-
-  /// No description provided for @cardTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'ALALAY Beneficiary Card'**
-  String get cardTitle;
-
-  /// No description provided for @cardSampleBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Sample card'**
-  String get cardSampleBadge;
-
-  /// No description provided for @cardSampleNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Sample card for a school project. It is not a government ID.'**
-  String get cardSampleNote;
-
   /// No description provided for @cardNumberLabel.
   ///
   /// In en, this message translates to:
-  /// **'Card number'**
+  /// **'ID number'**
   String get cardNumberLabel;
 
-  /// No description provided for @cardNumberSemantics.
+  /// Read by a screen reader after "ID number".
   ///
   /// In en, this message translates to:
-  /// **'Card number, partly hidden: {masked}'**
-  String cardNumberSemantics(String masked);
+  /// **'ends in {digits}, the rest is hidden'**
+  String cardNumberSemantics(String digits);
 
   /// No description provided for @cardValidUntilLabel.
   ///
@@ -920,6 +884,12 @@ abstract class AppLocalizations {
   /// **'Expired on'**
   String get cardExpiredOnLabel;
 
+  /// No description provided for @cardExpiryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry date'**
+  String get cardExpiryLabel;
+
   /// No description provided for @cardNoExpiry.
   ///
   /// In en, this message translates to:
@@ -929,68 +899,8 @@ abstract class AppLocalizations {
   /// No description provided for @cardStatusLabel.
   ///
   /// In en, this message translates to:
-  /// **'Status'**
+  /// **'Card status'**
   String get cardStatusLabel;
-
-  /// No description provided for @cardIssuedByLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Issued by'**
-  String get cardIssuedByLabel;
-
-  /// No description provided for @cardShowToCashier.
-  ///
-  /// In en, this message translates to:
-  /// **'Show this QR code to the cashier.'**
-  String get cardShowToCashier;
-
-  /// No description provided for @cardShowFullScreen.
-  ///
-  /// In en, this message translates to:
-  /// **'Show full screen'**
-  String get cardShowFullScreen;
-
-  /// No description provided for @cardQrSemantics.
-  ///
-  /// In en, this message translates to:
-  /// **'QR code of your card. Show it to the cashier.'**
-  String get cardQrSemantics;
-
-  /// No description provided for @cardQrLoading.
-  ///
-  /// In en, this message translates to:
-  /// **'Loading your QR code'**
-  String get cardQrLoading;
-
-  /// No description provided for @cardQrOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'Connect to the internet once to load your QR code. After that it also works offline.'**
-  String get cardQrOffline;
-
-  /// No description provided for @cardQrError.
-  ///
-  /// In en, this message translates to:
-  /// **'Your QR code could not be loaded.'**
-  String get cardQrError;
-
-  /// No description provided for @cardExpiredNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'This card has expired. Renew it at {office} to keep getting discounts. Stores will see that it has expired.'**
-  String cardExpiredNotice(String office);
-
-  /// No description provided for @cardInactiveNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'This card is inactive, so stores cannot give the discount through ALALAY. Contact {office}.'**
-  String cardInactiveNotice(String office);
-
-  /// No description provided for @qrHoldSteady.
-  ///
-  /// In en, this message translates to:
-  /// **'Hold your phone steady for the cashier to scan.'**
-  String get qrHoldSteady;
 
   /// No description provided for @statusValid.
   ///
@@ -1009,6 +919,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Inactive'**
   String get statusInactive;
+
+  /// No description provided for @statusRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked'**
+  String get statusRevoked;
 
   /// No description provided for @cardTypeSc.
   ///
@@ -1183,24 +1099,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'PDAO'**
   String get sourcePdao;
-
-  /// No description provided for @dateRange.
-  ///
-  /// In en, this message translates to:
-  /// **'{from} – {to}'**
-  String dateRange(String from, String to);
-
-  /// No description provided for @dateFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'From {date}'**
-  String dateFrom(String date);
-
-  /// No description provided for @dateUntil.
-  ///
-  /// In en, this message translates to:
-  /// **'Up to {date}'**
-  String dateUntil(String date);
 
   /// No description provided for @historyTotalTitle.
   ///
@@ -1622,12 +1520,6 @@ abstract class AppLocalizations {
   /// **'My Personal Information'**
   String get profilePersonalInfo;
 
-  /// No description provided for @profileBeneficiaryId.
-  ///
-  /// In en, this message translates to:
-  /// **'Beneficiary ID'**
-  String get profileBeneficiaryId;
-
   /// No description provided for @profileCardType.
   ///
   /// In en, this message translates to:
@@ -1639,18 +1531,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Barangay'**
   String get profileBarangay;
-
-  /// No description provided for @profileCardStatus.
-  ///
-  /// In en, this message translates to:
-  /// **'Card status'**
-  String get profileCardStatus;
-
-  /// No description provided for @profileValidUntil.
-  ///
-  /// In en, this message translates to:
-  /// **'Valid until'**
-  String get profileValidUntil;
 
   /// No description provided for @profileActivated.
   ///
@@ -1733,7 +1613,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsMyCardSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Show your card and QR code'**
+  /// **'See its status and expiry'**
   String get settingsMyCardSubtitle;
 
   /// No description provided for @settingsLanguage.
@@ -1841,7 +1721,7 @@ abstract class AppLocalizations {
   /// No description provided for @logoutBody.
   ///
   /// In en, this message translates to:
-  /// **'Your card, QR code and history will be removed from this phone. Log in again to see them.'**
+  /// **'Your card details and history will be removed from this phone. Log in again to see them.'**
   String get logoutBody;
 
   /// No description provided for @logoutConfirm.
@@ -1865,7 +1745,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpUseCardA.
   ///
   /// In en, this message translates to:
-  /// **'At a participating store, show the cashier your card or the QR code in this app (My Card). The cashier checks your card and records the discount.'**
+  /// **'At a participating store, show the cashier your printed card. The cashier scans it and records your discount. This app is not a card and cannot be scanned.'**
   String get helpUseCardA;
 
   /// No description provided for @helpMissingQ.
@@ -1949,7 +1829,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutWhat.
   ///
   /// In en, this message translates to:
-  /// **'ALALAY helps senior citizens and persons with disability show their digital card to the cashier and see the discounts recorded at participating stores.'**
+  /// **'ALALAY helps senior citizens and persons with disability check the status of their card and see the discounts recorded at participating stores.'**
   String get aboutWhat;
 
   /// No description provided for @aboutWho.

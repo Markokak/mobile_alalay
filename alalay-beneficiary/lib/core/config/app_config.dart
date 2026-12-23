@@ -1,6 +1,5 @@
-/// Single source of truth for business values, API settings and display
-/// rules. Values the server sends (BNPC cap, week range) always win; the
-/// fallbacks here are used only when no server value is available.
+/// Single source of truth for API settings and display rules. The weekly
+/// BNPC limit and its week come from the server.
 ///
 /// Screen text lives in the language files (lib/l10n/*.arb), not here.
 abstract final class AppConfig {
@@ -39,20 +38,12 @@ abstract final class AppConfig {
   static const int maskVisibleDigits = 3;
 
   // ---------------------------------------------------------------------------
-  // Business time and BNPC (fallbacks; the server's values are used first)
+  // Business time
   // ---------------------------------------------------------------------------
 
   /// Asia/Manila is UTC+8 with no daylight saving time. Dates are shown in
   /// business time whatever the phone's time zone.
   static const Duration businessTimeOffset = Duration(hours: 8);
-
-  /// First day of the BNPC week (backend `WEEK_STARTS_ON`).
-  static const int weekStartsOn = DateTime.monday;
-
-  /// JAO 24-02: ₱125.00 of BNPC discount per week on up to ₱2,500.00 of
-  /// purchases. Backend `BNPC_WEEKLY_CAP_*`.
-  static const int bnpcWeeklyCapDiscountCentavos = 12500;
-  static const int bnpcWeeklyCapPurchasesCentavos = 250000;
 
   // ---------------------------------------------------------------------------
   // Account
@@ -60,17 +51,6 @@ abstract final class AppConfig {
 
   /// Same minimum as the backend claim check.
   static const int passwordMinLength = 8;
-
-  // ---------------------------------------------------------------------------
-  // QR code
-  // ---------------------------------------------------------------------------
-
-  /// Raise screen brightness while the QR is shown on the My Card tab too,
-  /// not only in the full-screen view.
-  static const bool boostBrightnessOnCardTab = false;
-
-  /// Brightness used while the full-screen QR is shown (0.0 to 1.0).
-  static const double qrBrightness = 1.0;
 
   // ---------------------------------------------------------------------------
   // Text size (Settings)

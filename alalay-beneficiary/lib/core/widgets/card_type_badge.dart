@@ -75,8 +75,7 @@ class CardTypeBadge extends StatelessWidget {
   }
 }
 
-/// Valid (green), Expired (red) or Inactive (amber). There is no pending
-/// state.
+/// Valid (green), Inactive (amber), Expired or Revoked (red).
 class CardStateBadge extends StatelessWidget {
   const CardStateBadge({super.key, required this.state});
 
@@ -84,8 +83,8 @@ class CardStateBadge extends StatelessWidget {
 
   static BannerTone toneOf(CardState state) => switch (state) {
     CardState.valid => BannerTone.success,
-    CardState.expired => BannerTone.error,
     CardState.inactive => BannerTone.warning,
+    CardState.expired || CardState.revoked => BannerTone.error,
   };
 
   @override

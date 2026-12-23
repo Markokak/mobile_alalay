@@ -5,15 +5,12 @@
 //   flutter test test/contract --dart-define=CONTRACT_API_BASE_URL=http://127.0.0.1:3000/v1
 //
 // It claims seeded cards, so it needs a fresh seed each run (a second run
-// gets ALREADY_CLAIMED). The cashier check also needs
-// CONTRACT_ESTABLISHMENT_PASSWORD, the SEED_ESTABLISHMENT_PASSWORD from the
-// backend's .env. Without CONTRACT_API_BASE_URL every test is skipped.
+// gets ALREADY_CLAIMED). Without CONTRACT_API_BASE_URL every test is skipped.
 //
 // Synthetic seed data only.
 import 'dart:async';
 import 'dart:io';
 
-import 'package:alalay_beneficiary/core/config/app_config.dart';
 import 'package:alalay_beneficiary/core/network/api_client.dart';
 import 'package:alalay_beneficiary/core/network/api_exception.dart';
 import 'package:alalay_beneficiary/core/storage/local_storage_service.dart';
@@ -25,16 +22,12 @@ import 'package:alalay_beneficiary/features/profile/domain/cardholder_profile.da
 import 'package:alalay_beneficiary/features/transactions/data/transactions_repository.dart';
 import 'package:alalay_beneficiary/features/transactions/domain/beneficiary_transaction.dart';
 import 'package:alalay_beneficiary/core/utils/manila_time.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const base = String.fromEnvironment('CONTRACT_API_BASE_URL');
-const establishmentPassword = String.fromEnvironment(
-  'CONTRACT_ESTABLISHMENT_PASSWORD',
-);
 const skip = base == ''
     ? 'Set --dart-define=CONTRACT_API_BASE_URL to run against a backend.'
     : null;
@@ -199,8 +192,8 @@ void main() {
         final now = DateTime.now();
         expect(week.weekStart.isAfter(now), isFalse);
         expect(week.weekEnd.isAfter(now), isTrue);
-        // The cap comes from the server; the app's fallback matches it today.
-        expect(week.capCentavos, AppConfig.bnpcWeeklyCapDiscountCentavos);
+        // JAO 24-02: PHP 125.00 of 5% discount per week.
+        expect(week.capCentavos, 12500);
         expect(week.usedCentavos, greaterThanOrEqualTo(0));
         expect(
           week.remainingCentavos,
@@ -272,13 +265,6 @@ void main() {
       );
     });
 
-    test('card-qr: the raw ID, kept in secure storage', () async {
-      final qr = await c.read(profileRepositoryProvider).fetchCardQr();
-      expect(qr, scId);
-      expect(await storage.readCardQr(), scId);
-      expect(AppConfig.idNumberRegExp.hasMatch(qr), isTrue);
-    });
-
     test('a session-ending 401 signs the holder out', () async {
       await storage.writeSessionToken('not-a-real-token');
       await expectLater(
@@ -293,44 +279,8 @@ void main() {
       await pumpEventQueue();
       expect(c.read(authSessionProvider), isNull);
       expect(await storage.readSessionToken(), isNull);
-      expect(await storage.readCardQr(), isNull);
     });
   });
-
-  group(
-    'cashier side',
-    skip:
-        skip ??
-        (establishmentPassword == ''
-            ? 'Set --dart-define=CONTRACT_ESTABLISHMENT_PASSWORD.'
-            : null),
-    () {
-      test('the QR text from card-qr is accepted by /cards/verify', () async {
-        final container = await freshContainer();
-        addTearDown(container.dispose);
-        await container
-            .read(authSessionProvider.notifier)
-            .login(idNumber: scId, password: password);
-        final qr = await container
-            .read(profileRepositoryProvider)
-            .fetchCardQr();
-
-        final dio = Dio(BaseOptions(baseUrl: base));
-        final login = await dio.post<Map<String, dynamic>>(
-          '/auth/login',
-          data: {'username': 'botika.demo', 'password': establishmentPassword},
-        );
-        final verify = await dio.get<Map<String, dynamic>>(
-          '/cards/verify/${Uri.encodeComponent(qr)}',
-          options: Options(
-            headers: {'Authorization': 'Bearer ${login.data!['token']}'},
-          ),
-        );
-        expect(verify.data!['result'], 'valid');
-        expect(verify.data!['cardholder']['idNumber'], scId);
-      });
-    },
-  );
 
   group('PWD card', skip: skip, () {
     test('claim, profile, and PWD announcements for the barangay', () async {
@@ -361,10 +311,6 @@ void main() {
       );
       expect(news.items.map((a) => a.targetCardType), contains('pwd'));
 
-      expect(
-        await container.read(profileRepositoryProvider).fetchCardQr(),
-        pwdId,
-      );
       final week =
           (await container.read(profileRepositoryProvider).fetchBnpcUsage())
               .value;

@@ -1,5 +1,5 @@
 import 'package:alalay_beneficiary/features/announcements/domain/announcement.dart';
-import 'package:alalay_beneficiary/features/profile/presentation/widgets/card_qr_code.dart';
+import 'package:alalay_beneficiary/features/profile/presentation/my_card_screen.dart';
 import 'package:alalay_beneficiary/features/settings/domain/app_settings.dart';
 import 'package:alalay_beneficiary/features/transactions/domain/beneficiary_transaction.dart';
 import 'package:flutter/material.dart';
@@ -99,32 +99,14 @@ void main() {
   });
 
   group('My Card', () {
-    testWidgets('shows the masked number, the QR and the expiry', (
-      tester,
-    ) async {
-      final c = await pumpApp(tester, size: const Size(360, 2400));
-      routerOf(c).go('/card');
-      await settle(tester);
-
-      expect(find.text('SC-****-****-*041'), findsOneWidget);
-      expect(find.textContaining('SC-DEMO-0187-2041'), findsNothing);
-      expect(find.byType(CardQrCode), findsOneWidget);
-      expect(find.text('31 Dec 2030'), findsOneWidget);
-      expect(find.text('Sample card'), findsOneWidget);
-      expect(
-        find.textContaining('Office of Senior Citizens Affairs'),
-        findsWidgets,
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('a card without an expiry date says "No expiry"', (
-      tester,
+    Future<void> openCard(
+      WidgetTester tester,
+      Map<String, dynamic> card,
     ) async {
       final backend = FakeBackend();
       backend.routes['/beneficiary/profile'] = (_) => {
         'role': 'cardholder',
-        'cardholder': profileJson(cardType: 'pwd'),
+        'cardholder': card,
       };
       final c = await pumpApp(
         tester,
@@ -133,10 +115,72 @@ void main() {
       );
       routerOf(c).go('/card');
       await settle(tester);
+    }
+
+    testWidgets('shows only the status, the expiry and the masked ID number', (
+      tester,
+    ) async {
+      await openCard(tester, profileJson(expiryDate: '2030-12-31'));
+
+      final texts = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(MyCardScreen),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((t) => t.data);
+      expect(texts, [
+        'My Card',
+        'Card status',
+        'Valid',
+        'Valid until',
+        '31 Dec 2030',
+        'ID number',
+        'SC-****-****-*041',
+      ]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a card that cannot be used says why and who to contact', (
+      tester,
+    ) async {
+      for (final (card, badge, title, help) in [
+        (
+          profileJson(status: 'inactive'),
+          'Inactive',
+          'Your card is inactive',
+          'Contact OSCA',
+        ),
+        (
+          profileJson(status: 'revoked', cardType: 'pwd'),
+          'Revoked',
+          'Your card was revoked',
+          'Contact PDAO',
+        ),
+        (
+          profileJson(expiryDate: '2026-06-30', expired: true),
+          'Expired',
+          'Your card has expired',
+          'Renew it at OSCA',
+        ),
+      ]) {
+        await openCard(tester, card);
+        expect(find.text(badge), findsOneWidget);
+        expect(find.text(title), findsOneWidget);
+        expect(find.textContaining(help), findsOneWidget);
+        expect(find.text('Valid until'), findsNothing);
+      }
+      expect(find.text('Expired on'), findsOneWidget);
+    });
+
+    testWidgets('a card without an expiry date says "No expiry"', (
+      tester,
+    ) async {
+      await openCard(tester, profileJson(cardType: 'pwd'));
 
       expect(find.text('No expiry'), findsOneWidget);
       expect(find.text('PWD-****-****-*566'), findsOneWidget);
-      expect(find.textContaining('Persons with Disability'), findsWidgets);
     });
   });
 
@@ -275,7 +319,6 @@ void main() {
     final signedInRoutes = <(String, Object?)>[
       ('/home', null),
       ('/card', null),
-      ('/qr', null),
       ('/history', null),
       ('/history/details', tx),
       ('/history/details/receipt', tx),

@@ -129,9 +129,12 @@ final screens = <Screen>[
     at('/card'),
     backend: () => withCard(profileJson(status: 'inactive')),
   ),
+  Screen(
+    'card: revoked',
+    at('/card'),
+    backend: () => withCard(profileJson(status: 'revoked')),
+  ),
   Screen('card: no connection', at('/card'), backend: noConnection),
-  Screen('QR code, full screen', at('/qr')),
-  Screen('QR code: no connection', at('/qr'), backend: noConnection),
   Screen('history', at('/history')),
   Screen('history: filters', (tester, c, l10n) async {
     await at('/history')(tester, c, l10n);

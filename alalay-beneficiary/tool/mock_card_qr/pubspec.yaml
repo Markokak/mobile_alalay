@@ -1,0 +1,21 @@
+name: alalay_mock_card_qr
+description: >-
+  Test tool. Makes the QR code pictures for the printed mock cards and checks
+  that the apps can read them. Not shipped, and kept out of the apps' own
+  pubspecs.
+publish_to: none
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  capstone_alalay:
+    path: ../../../alalay-establishment
+  qr_flutter: ^4.1.0
+  zxing2: ^0.2.4

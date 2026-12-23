@@ -20,7 +20,7 @@ class HelpScreen extends StatelessWidget {
     final l10n = context.l10n;
     final palette = context.palette;
     final items = <(IconData, String, String)>[
-      (Icons.qr_code_2, l10n.helpUseCardQ, l10n.helpUseCardA),
+      (Icons.badge_outlined, l10n.helpUseCardQ, l10n.helpUseCardA),
       (Icons.receipt_long_outlined, l10n.helpMissingQ, l10n.helpMissingA),
       (Icons.event_busy, l10n.helpExpiredQ, l10n.helpExpiredA),
       (Icons.lock_reset, l10n.helpPasswordQ, l10n.helpPasswordA),

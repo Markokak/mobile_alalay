@@ -65,8 +65,8 @@ Future<void> runVerification(
 }
 
 /// Applies [AppConfig.qrPayloadParser] and the ID format to a QR payload.
-/// The accepted QR format is unchanged (tool/qr_interop checks it against
-/// the Beneficiary App's QR code).
+/// The test tool for the printed mock cards uses this same function
+/// (alalay-beneficiary/tool/mock_card_qr).
 String? idFromQrPayload(String payload) {
   final id = AppConfig.qrPayloadParser(payload);
   if (id == null || !AppConfig.idNumberRegExp.hasMatch(id)) return null;

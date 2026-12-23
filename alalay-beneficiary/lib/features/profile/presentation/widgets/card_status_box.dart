@@ -5,20 +5,19 @@ import '../../../../core/widgets/status_banner.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/cardholder_profile.dart';
 
-/// Valid until a date, expired (renew at OSCA or PDAO) or inactive, in the
-/// order the server checks them.
+/// Valid until a date, or why the card cannot be used and which office to
+/// contact.
 class CardStatusBox extends StatelessWidget {
-  const CardStatusBox({super.key, required this.profile, this.now});
+  const CardStatusBox({super.key, required this.profile});
 
   final CardholderProfile profile;
-  final DateTime? now;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final office = l10n.office(profile.cardType);
     final expiry = profile.expiryDate;
-    return switch (profile.state(now)) {
+    return switch (profile.state()) {
       CardState.valid => StatusBanner(
         tone: BannerTone.success,
         icon: Icons.verified,
@@ -42,6 +41,12 @@ class CardStatusBox extends StatelessWidget {
         icon: Icons.block,
         title: l10n.cardInactiveTitle,
         message: l10n.cardInactiveBody(office),
+      ),
+      CardState.revoked => StatusBanner(
+        tone: BannerTone.error,
+        icon: Icons.block,
+        title: l10n.cardRevokedTitle,
+        message: l10n.cardRevokedBody(office),
       ),
     };
   }

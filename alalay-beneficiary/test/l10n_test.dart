@@ -61,7 +61,6 @@ void main() {
         for (final t in CardType.values) {
           expect(l.cardType(t), isNotEmpty);
           expect(l.officeLong(t), isNotEmpty);
-          expect(l.specialDiscountRule(t), isNotEmpty);
         }
         for (final t in DiscountType.values) {
           expect(l.discountType(t), isNotEmpty);

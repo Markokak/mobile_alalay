@@ -6,17 +6,21 @@ import 'card_type.dart';
 /// `status` in the registry. There is no "pending" state.
 enum CardStatus {
   active,
-  inactive;
+  inactive,
+  revoked;
 
-  static CardStatus fromJson(Object? value) =>
-      value == 'active' ? CardStatus.active : CardStatus.inactive;
+  /// A value this version does not know counts as inactive, never as valid.
+  static CardStatus fromJson(Object? value) => CardStatus.values.firstWhere(
+    (s) => s.name == value,
+    orElse: () => CardStatus.inactive,
+  );
 
   String toJson() => name;
 }
 
-/// What the app shows about the card, in the same order the server checks
-/// it: inactive first, then expired.
-enum CardState { valid, expired, inactive }
+/// What the app shows about the card, checked in the same order as on the
+/// server: revoked, inactive, then expired.
+enum CardState { valid, expired, inactive, revoked }
 
 /// The signed-in cardholder (`cardholder` in the profile and login answers).
 /// Holds the masked ID and the barangay only; the API never sends the raw ID
@@ -61,10 +65,11 @@ class CardholderProfile {
     return ManilaTime.day(now ?? DateTime.now()).isAfter(expiry);
   }
 
-  CardState state([DateTime? now]) {
-    if (status == CardStatus.inactive) return CardState.inactive;
-    return isExpired(now) ? CardState.expired : CardState.valid;
-  }
+  CardState state([DateTime? now]) => switch (status) {
+    CardStatus.revoked => CardState.revoked,
+    CardStatus.inactive => CardState.inactive,
+    CardStatus.active => isExpired(now) ? CardState.expired : CardState.valid,
+  };
 
   /// Up to two initials for the avatar (the registry holds no photo).
   String get initials {

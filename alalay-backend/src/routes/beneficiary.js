@@ -50,18 +50,6 @@ router.get('/bnpc-usage', async (req, res) => {
   res.json(await weeklyBnpcUsage(cardholder._id));
 });
 
-/**
- * Text for the cardholder's own QR code (`qrPayload`, the ID number unless
- * the registry set another value). The only beneficiary response with the
- * unmasked value: it is the holder's own card, and the cashier app reads it
- * from the QR to run the card check. Not cached; no ID in the URL.
- */
-router.get('/card-qr', async (req, res) => {
-  const cardholder = await ownCardholder(req);
-  res.set('Cache-Control', 'no-store');
-  res.json({ qrPayload: cardholder.qrPayload || cardholder.idNumber });
-});
-
 const listQuery = z.object({
   from: dateBound('from'),
   to: dateBound('to'),

@@ -44,6 +44,7 @@ extension AppLabels on AppLocalizations {
     CardState.valid => statusValid,
     CardState.expired => statusExpired,
     CardState.inactive => statusInactive,
+    CardState.revoked => statusRevoked,
   };
 
   /// Short form for badges and the discount line: `20%`, `5% BNPC`.
@@ -100,11 +101,6 @@ extension AppLabels on AppLocalizations {
     'osca' => sourceOsca,
     'pdao' => sourcePdao,
     _ => null,
-  };
-
-  String specialDiscountRule(CardType type) => switch (type) {
-    CardType.sc => rulesSpecialSc,
-    CardType.pwd => rulesSpecialPwd,
   };
 
   /// Text safe to show for a failed request. Server messages are English and

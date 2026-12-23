@@ -31,9 +31,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get loading => 'Naglo-load';
 
   @override
-  String get seeAll => 'Tingnan lahat';
-
-  @override
   String get view => 'Tingnan';
 
   @override
@@ -269,7 +266,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get privacyWhyBody =>
-      'Para ipakita ang iyong digital card at ang QR code nito, ang natitira sa iyong lingguhang BNPC discount, ang iyong natipid at ang kasaysayan ng iyong mga discount, at para ipakita ang mga anunsiyo mula sa lungsod, OSCA at PDAO para sa uri ng iyong card at sa iyong barangay.';
+      'Para ipakita ang status ng iyong card, ang natitira sa iyong lingguhang BNPC discount, ang iyong natipid at ang kasaysayan ng iyong mga discount, at para ipakita ang mga anunsiyo mula sa lungsod, OSCA at PDAO para sa uri ng iyong card at sa iyong barangay.';
 
   @override
   String get privacyWhoSeesTitle => 'Sino ang nakakakita nito';
@@ -283,7 +280,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get privacyPhoneBody =>
-      'Ang iyong login session at ang teksto ng iyong QR code ay itinatago sa secure storage ng telepono. Kung pipiliin mo ang \"Tandaan ang aking numero ng ID\", doon din itatago ang iyong numero ng ID, pero hindi kailanman ang iyong password. May kopya ng mga detalye ng iyong card (nakatago ang numero ng ID) at ng iyong mga huling transaksiyon para makita mo ang mga ito kahit walang internet. Kapag nag-log out ka, buburahin ang lahat ng ito maliban sa natandaang numero ng ID at sa iyong mga setting (wika, laki ng teksto at contrast).';
+      'Ang iyong login session ay itinatago sa secure storage ng telepono. Kung pipiliin mo ang \"Tandaan ang aking numero ng ID\", doon din itatago ang iyong numero ng ID, pero hindi kailanman ang iyong password. May kopya ng mga detalye ng iyong card (nakatago ang numero ng ID) at ng iyong mga huling transaksiyon para makita mo ang mga ito kahit walang internet. Kapag nag-log out ka, buburahin ang lahat ng ito maliban sa natandaang numero ng ID at sa iyong mga setting (wika, laki ng teksto at contrast).';
 
   @override
   String get privacyRightsTitle => 'Ang iyong mga karapatan';
@@ -419,6 +416,14 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get cardRevokedTitle => 'Binawi na ang iyong card';
+
+  @override
+  String cardRevokedBody(String office) {
+    return 'Hindi na maibibigay ng mga tindahan ang iyong discount gamit ang card na ito. Makipag-ugnayan sa $office.';
+  }
+
+  @override
   String get bnpcTitle => 'BNPC discount ngayong linggo';
 
   @override
@@ -467,37 +472,11 @@ class AppLocalizationsFil extends AppLocalizations {
   String get bnpcError => 'Hindi ma-load ang natitira ngayong linggo.';
 
   @override
-  String get rulesTitle => 'Ang iyong mga discount';
+  String get cardNumberLabel => 'Numero ng ID';
 
   @override
-  String get rulesSpecialSc =>
-      '20% discount at VAT exemption sa mga kwalipikadong produkto at serbisyo (RA 9994).';
-
-  @override
-  String get rulesSpecialPwd =>
-      '20% discount at VAT exemption sa mga kwalipikadong produkto at serbisyo (RA 7277, inamyendahan ng RA 10754).';
-
-  @override
-  String rulesBnpc(String cap, String purchases) {
-    return '5% discount sa mga pangunahing bilihin (BNPC), hanggang $cap na discount bawat linggo sa $purchases na halaga ng pinamili (JAO 24-02).';
-  }
-
-  @override
-  String get cardTitle => 'ALALAY Beneficiary Card';
-
-  @override
-  String get cardSampleBadge => 'Sample na card';
-
-  @override
-  String get cardSampleNote =>
-      'Sample na card para sa isang school project. Hindi ito government ID.';
-
-  @override
-  String get cardNumberLabel => 'Numero ng card';
-
-  @override
-  String cardNumberSemantics(String masked) {
-    return 'Numero ng card, bahagyang nakatago: $masked';
+  String cardNumberSemantics(String digits) {
+    return 'nagtatapos sa $digits, nakatago ang iba';
   }
 
   @override
@@ -507,47 +486,13 @@ class AppLocalizationsFil extends AppLocalizations {
   String get cardExpiredOnLabel => 'Nag-expire noong';
 
   @override
+  String get cardExpiryLabel => 'Petsa ng pag-expire';
+
+  @override
   String get cardNoExpiry => 'Walang expiry';
 
   @override
-  String get cardStatusLabel => 'Status';
-
-  @override
-  String get cardIssuedByLabel => 'Inisyu ng';
-
-  @override
-  String get cardShowToCashier => 'Ipakita ang QR code na ito sa cashier.';
-
-  @override
-  String get cardShowFullScreen => 'Ipakita nang full screen';
-
-  @override
-  String get cardQrSemantics =>
-      'QR code ng iyong card. Ipakita ito sa cashier.';
-
-  @override
-  String get cardQrLoading => 'Nilo-load ang iyong QR code';
-
-  @override
-  String get cardQrOffline =>
-      'Kumonekta sa internet kahit minsan para ma-load ang iyong QR code. Pagkatapos noon, gagana na rin ito kahit walang internet.';
-
-  @override
-  String get cardQrError => 'Hindi ma-load ang iyong QR code.';
-
-  @override
-  String cardExpiredNotice(String office) {
-    return 'Expired na ang card na ito. I-renew ito sa $office para patuloy kang makakuha ng discount. Makikita ng mga tindahan na expired na ito.';
-  }
-
-  @override
-  String cardInactiveNotice(String office) {
-    return 'Hindi aktibo ang card na ito, kaya hindi maibibigay ng mga tindahan ang discount sa pamamagitan ng ALALAY. Makipag-ugnayan sa $office.';
-  }
-
-  @override
-  String get qrHoldSteady =>
-      'Hawakan nang matatag ang iyong telepono habang ini-scan ng cashier.';
+  String get cardStatusLabel => 'Status ng card';
 
   @override
   String get statusValid => 'May bisa';
@@ -557,6 +502,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get statusInactive => 'Hindi aktibo';
+
+  @override
+  String get statusRevoked => 'Binawi na';
 
   @override
   String get cardTypeSc => 'Senior Citizen';
@@ -654,21 +602,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get sourcePdao => 'PDAO';
-
-  @override
-  String dateRange(String from, String to) {
-    return '$from – $to';
-  }
-
-  @override
-  String dateFrom(String date) {
-    return 'Mula $date';
-  }
-
-  @override
-  String dateUntil(String date) {
-    return 'Hanggang $date';
-  }
 
   @override
   String get historyTotalTitle => 'Kabuuang discount na natanggap';
@@ -931,19 +864,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get profilePersonalInfo => 'Aking Personal na Impormasyon';
 
   @override
-  String get profileBeneficiaryId => 'Beneficiary ID';
-
-  @override
   String get profileCardType => 'Uri ng card';
 
   @override
   String get profileBarangay => 'Barangay';
-
-  @override
-  String get profileCardStatus => 'Status ng card';
-
-  @override
-  String get profileValidUntil => 'May bisa hanggang';
 
   @override
   String get profileActivated => 'Na-activate ang account';
@@ -990,7 +914,8 @@ class AppLocalizationsFil extends AppLocalizations {
   String get settingsMyCard => 'Aking Beneficiary Card';
 
   @override
-  String get settingsMyCardSubtitle => 'Ipakita ang iyong card at QR code';
+  String get settingsMyCardSubtitle =>
+      'Tingnan ang status at petsa ng pag-expire';
 
   @override
   String get settingsLanguage => 'Wika';
@@ -1048,7 +973,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get logoutBody =>
-      'Buburahin sa teleponong ito ang iyong card, QR code at kasaysayan. Mag-log in muli para makita ang mga ito.';
+      'Buburahin sa teleponong ito ang mga detalye ng iyong card at ang iyong kasaysayan. Mag-log in muli para makita ang mga ito.';
 
   @override
   String get logoutConfirm => 'Mag-log Out';
@@ -1061,7 +986,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get helpUseCardA =>
-      'Sa isang kalahok na tindahan, ipakita sa cashier ang iyong card o ang QR code sa app na ito (Aking Card). Susuriin ng cashier ang iyong card at itatala ang discount.';
+      'Sa isang kalahok na tindahan, ipakita sa cashier ang iyong nakalimbag na card. Ang cashier ang mag-i-scan nito at magtatala ng iyong discount. Hindi card ang app na ito at hindi ito maaaring i-scan.';
 
   @override
   String get helpMissingQ => 'Wala sa aking kasaysayan ang isang pagbili';
@@ -1110,7 +1035,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get aboutWhat =>
-      'Tinutulungan ng ALALAY ang mga senior citizen at taong may kapansanan na ipakita ang kanilang digital card sa cashier at makita ang mga discount na naitala sa mga kalahok na tindahan.';
+      'Tinutulungan ng ALALAY ang mga senior citizen at taong may kapansanan na tingnan ang status ng kanilang card at ang mga discount na naitala sa mga kalahok na tindahan.';
 
   @override
   String get aboutWho =>
